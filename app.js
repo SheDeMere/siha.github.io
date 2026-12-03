@@ -3726,7 +3726,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function roomLedColor(room){return {warm:'#ffb766',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ffdba0';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
-            blueprintState.activeRoomId=id;blueprintState.selectedDiagonalStartIdx=-1;
+            blueprintState.activeRoomId=id;blueprintState.selectedDiagonalStartIdx=-1;blueprintState.ledStart=null;
             blueprintState.draggingVertexIdx=-1;blueprintState.draggingItemIdx=-1;blueprintState.draggingPolygon=null;
             renderBlueprintRoomControls();if(redraw)drawBlueprintCanvas();
         }
@@ -3916,7 +3916,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const cylinder=(name,diameter,h,y,mat)=>{const mesh=B.MeshBuilder.CreateCylinder(name,{diameter,height:h,tessellation:32},scene);mesh.position=new B.Vector3(x,y,z);mesh.material=mat;return mesh;};
                     if(item.type==='gx53'){cylinder('gx53',.18,.025,height-.015,whiteFixture);cylinder('gx53Light',.135,.012,height-.035,lit);}
                     else if(item.type==='tube'){cylinder('tube',.09,.18,height-.09,blackFixture);cylinder('tubeLight',.065,.01,height-.185,lit);}
-                    else if(item.type==='track'){box('track',.8,.045,.045,x,height-.03,z,0,blackFixture);[-.23,0,.23].forEach(offset=>{const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(x+offset,height-.115,z);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(x+offset,height-.185,z);lens.material=lit;});}
+                    else if(item.type==='track'){const angle=Number(item.angle)||0;box('track',.8,.045,.045,x,height-.03,z,-angle,blackFixture);[-.23,0,.23].forEach(offset=>{const sx=x+offset*Math.cos(angle),sz=z+offset*Math.sin(angle);const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(sx,height-.115,sz);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(sx,height-.185,sz);lens.material=lit;});}
+                    else if(item.type==='led_strip'){const color=B.Color3.FromHexString(roomLedColor(room)),strip=material('individualLed'+index,roomLedColor(room),.45);strip.emissiveColor=color;strip.emissiveIntensity=.9;const mesh=box('individualLed'+index,Math.max(.01,Number(item.lengthM)||1),.012,.035,x,height-.016,z,-(Number(item.angle)||0),strip);glow.addIncludedOnlyMesh(mesh);const source=new B.PointLight('individualLedLight'+index,new B.Vector3(x,height-.15,z),scene);source.diffuse=color;source.intensity=.65;source.range=3;}
                     else if(item.type==='chandelier'){cylinder('chandelierMount',.09,.035,height-.02,whiteFixture);cylinder('chandelierCord',.012,.35,height-.2,blackFixture);cylinder('chandelier',.36,.1,height-.4,lit);}
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.PointLight('fixtureLight'+index,new B.Vector3(x,height-.2,z),scene);spot.diffuse=new B.Color3(1,.9,.73);spot.intensity=1.1;spot.range=3;}
@@ -4218,8 +4219,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function setBlueprintTool(tool) {
             blueprintState.tool = tool;
+            blueprintState.ledStart = null;
             blueprintState.selectedDiagonalStartIdx = -1;
-            ['move', 'add_corner', 'diagonal', 'gx53', 'tube', 'track', 'chandelier', 'pipe', 'erase'].forEach(t => {
+            ['move', 'add_corner', 'diagonal', 'gx53', 'tube', 'track', 'rotate_track', 'led_strip', 'chandelier', 'pipe', 'erase'].forEach(t => {
                 const btn = document.getElementById(`bp-tool-${t}`);
                 if (!btn) return;
                 btn.classList.toggle('is-active', t === tool);
@@ -4490,11 +4492,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.lineWidth = 2;
                     ctx.strokeRect(-7, -7, 14, 14);
                 } else if (item.type === 'track') {
+                    ctx.rotate(Number(item.angle)||0);ctx.scale(blueprintState.pxPerMeter/80,blueprintState.pxPerMeter/80);
                     ctx.fillStyle = '#b9c9d4';
-                    ctx.fillRect(-35, -4, 70, 8);
+                    ctx.fillRect(-32, -4, 64, 8);
                     ctx.fillStyle = '#58c7ee';
                     ctx.fillRect(-25, -2, 12, 4);
                     ctx.fillRect(13, -2, 12, 4);
+                } else if (item.type === 'led_strip') {
+                    ctx.rotate(Number(item.angle)||0);const half=(Number(item.lengthM)||1)*blueprintState.pxPerMeter/2;ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-half,0);ctx.lineTo(half,0);ctx.stroke();
                 } else if (item.type === 'chandelier') {
                     ctx.beginPath();
                     ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -4661,18 +4666,36 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return Math.round(v / step) * step;
             };
 
+            function itemHit(item,pos){
+                if(item.type==='track'||item.type==='led_strip'){
+                    const half=(item.type==='track'?.4:(Number(item.lengthM)||1)/2)*blueprintState.pxPerMeter,angle=Number(item.angle)||0,dx=Math.cos(angle)*half,dy=Math.sin(angle)*half;
+                    return distToSegment(pos.x,pos.y,item.x-dx,item.y-dy,item.x+dx,item.y+dy)<=12;
+                }
+                return Math.hypot(item.x-pos.x,item.y-pos.y)<=16;
+            }
             let pan = null;
             const onDown = (e) => {
                 if (e.button !== undefined && e.button !== 0) return;
                 const pos = getCoords(e);
                 const labelHit=(blueprintState.wallLabelBounds||[]).find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
                 const ordered=[activeBlueprintRoom(),...blueprintState.rooms.filter(room=>room.id!==blueprintState.activeRoomId).reverse()];
-                const hitRoom=labelHit ? blueprintState.rooms.find(room=>room.id===labelHit.roomId) : ordered.find(room=>room.vertices.some(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=16)||room.items.some(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=16)||blueprintContainsPoint(room.vertices,pos.x,pos.y));
+                const hitRoom=labelHit ? blueprintState.rooms.find(room=>room.id===labelHit.roomId) : ordered.find(room=>room.vertices.some(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=16)||room.items.some(p=>itemHit(p,pos))||blueprintContainsPoint(room.vertices,pos.x,pos.y));
                 if (!hitRoom && blueprintState.tool === 'move') { pan = pos; canvas.style.cursor = 'grabbing'; if(e.cancelable)e.preventDefault(); return; }
                 if(hitRoom && hitRoom.id!==blueprintState.activeRoomId) selectBlueprintRoom(hitRoom.id,true);
                 const pts = blueprintState.vertices;
 
-                if (blueprintState.tool === 'move') {
+                if (blueprintState.tool === 'rotate_track') {
+                    const track=blueprintState.items.find(item=>item.type==='track'&&itemHit(item,pos));
+                    if(track){track.angle=((Number(track.angle)||0)+Math.PI/4)%(2*Math.PI);drawBlueprintCanvas();}
+                    else showToast('Нажмите на размещённый трек');
+                } else if (blueprintState.tool === 'led_strip') {
+                    if(!hitRoom || !blueprintContainsPoint(pts,pos.x,pos.y)){showToast('Укажите точку внутри комнаты');return;}
+                    const p={x:snap(pos.x),y:snap(pos.y)};
+                    if(!blueprintState.ledStart){blueprintState.ledStart=p;showToast('Укажите конец светодиодной ленты');}
+                    else {const start=blueprintState.ledStart,dx=p.x-start.x,dy=p.y-start.y,length=Math.hypot(dx,dy);blueprintState.ledStart=null;if(length<blueprintState.pxPerMeter*.01){showToast('Лента слишком короткая');return;}
+                        if(![.25,.5,.75].every(t=>blueprintContainsPoint(pts,start.x+dx*t,start.y+dy*t))){showToast('Лента должна находиться внутри комнаты');return;}
+                        blueprintState.items.push({type:'led_strip',x:(start.x+p.x)/2,y:(start.y+p.y)/2,lengthM:length/blueprintState.pxPerMeter,angle:Math.atan2(dy,dx)});drawBlueprintCanvas();}
+                } else if (blueprintState.tool === 'move') {
                     const hitLabel = (blueprintState.wallLabelBounds || []).find(
                         b => pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h
                     );
@@ -4686,7 +4709,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         blueprintState.draggingVertexIdx = vIdx;
                         return;
                     }
-                    const iIdx = blueprintState.items.findIndex(it => Math.hypot(it.x - pos.x, it.y - pos.y) <= 16);
+                    const iIdx = blueprintState.items.findIndex(it => itemHit(it,pos));
                     if (iIdx !== -1) {
                         blueprintState.draggingItemIdx = iIdx;
                         return;
@@ -4734,7 +4757,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         }
                     }
                 } else if (blueprintState.tool === 'erase') {
-                    const iIdx = blueprintState.items.findIndex(it => Math.hypot(it.x - pos.x, it.y - pos.y) <= 16);
+                    const iIdx = blueprintState.items.findIndex(it => itemHit(it,pos));
                     if (iIdx !== -1) {
                         blueprintState.items.splice(iIdx, 1);
                         drawBlueprintCanvas();
