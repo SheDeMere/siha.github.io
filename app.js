@@ -1,0 +1,5027 @@
+const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
+        function getStoredAdminPin() {
+            try {
+                return localStorage.getItem(STORAGE_KEY_ADMIN_PIN) || '1234';
+            } catch (e) {
+                return '1234';
+            }
+        }
+        function saveStoredAdminPin(pin) {
+            try {
+                localStorage.setItem(STORAGE_KEY_ADMIN_PIN, pin);
+            } catch (e) {}
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+        }
+
+        const STORAGE_KEY_AUTH_CODE = 'decarat_cached_access_code_v1';
+        const STORAGE_KEY_ALLOWED_KEYS = 'decarat_cached_keys_v1';
+        const STORAGE_KEY_FABRICS_CATALOG = 'decarat_fabrics_catalog_v1';
+        const STORAGE_KEY_LAMP_CATALOG = 'decarat_lamp_catalog_v1';
+        const STORAGE_KEY_EXTRA_SERVICES = 'decarat_extra_services_v1';
+        const STORAGE_KEY_CURTAINS_CATALOG = 'decarat_curtains_catalog_v1';
+        const STORAGE_KEY_LIGHT_LINES_CATALOG = 'decarat_light_lines_catalog_v1';
+        const STORAGE_KEY_MASTER_PRICES_MAP = 'decarat_master_prices_map_v1';
+        const STORAGE_KEY_BLUEPRINTS_MAP = 'decarat_blueprints_map_v1';
+
+        const LAMP_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='24' fill='%23f5f5f4'/%3E%3Ccircle cx='80' cy='80' r='36' fill='%23d1fae5' stroke='%23059669' stroke-width='4'/%3E%3Ccircle cx='80' cy='80' r='14' fill='%23059669'/%3E%3C/svg%3E";
+
+        const DEFAULT_PRICES = {
+            fabrics: {
+                matte: { name: 'Матовое MSD Premium', price: 650 },
+                satin: { name: 'Сатиновое перламутр', price: 700 },
+                glossy: { name: 'Глянцевое зеркальное', price: 750 },
+                fabric: { name: 'Тканевое Descor (Германия)', price: 1450 }
+            },
+            profiles: {
+                classic: { name: 'Классический алюминий', price: 0 },
+                shadow: { name: 'Теневой EuroKraab', price: 450 },
+                floating: { name: 'Парящий контур Pro LED', price: 550 },
+                recessedTrack: { name: 'Встраиваемый трек', price: 2200 },
+                magneticTrack: { name: 'Магнитный трек', price: 2200 }
+            },
+            lamps: {
+                gx53: { name: 'Встраиваемый GX53 LED', price: 450 },
+                tube: { name: 'Накладной тубус', price: 1200 },
+                track: { name: 'Магнитный трек (1м)', price: 2200 }
+            },
+            led: {
+                single: { name: 'Одноцветная Premium 12V', price: 950 },
+                rgb: { name: 'Многоцветная RGB с пультом ДУ', price: 1350 },
+                cct: { name: 'С регулировкой температуры (CCT)', price: 1550 }
+            },
+            extras: {
+                corner: 150,
+                pipe: 350,
+                chandelier: 650,
+                cornice: 1400,
+                mask: 90,
+                vent: 450,
+                fire: 350
+            }
+        };
+
+        window.DEFAULT_PRICES = DEFAULT_PRICES;
+        window.PRICES = JSON.parse(JSON.stringify(DEFAULT_PRICES));
+
+        // Базовые (общие) эталонные цены админа, поверх которых накладываются персональные цены мастера
+        let BASE_SHARED_PRICES = JSON.parse(JSON.stringify(DEFAULT_PRICES));
+
+        const DEFAULT_FABRICS_LIST = [
+            {
+                id: 'matte',
+                name: 'Матовое MSD Premium',
+                shortName: 'Матовое MSD Premium',
+                desc: 'Идеально ровная штукатурка без бликов. Классика для спален и гостиных.',
+                price: 650,
+                badge: '',
+                img: '',
+                placeholderTitle: 'Матовое полотно',
+                placeholderStyle: 'bg-stone-100 text-stone-600'
+            },
+            {
+                id: 'satin',
+                name: 'Сатиновое перламутр',
+                shortName: 'Сатиновое перламутр',
+                desc: 'Мягкий шёлковый отблеск, деликатно рассеивающий свет светильников.',
+                price: 700,
+                badge: '',
+                img: '',
+                placeholderTitle: 'Сатиновое полотно',
+                placeholderStyle: 'bg-emerald-50 text-emerald-700'
+            },
+            {
+                id: 'glossy',
+                name: 'Глянцевое зеркальное',
+                shortName: 'Глянцевое зеркальное',
+                desc: 'Визуально увеличивает высоту потолка и наполняет комнату воздухом.',
+                price: 750,
+                badge: '',
+                img: '',
+                placeholderTitle: 'Глянцевое полотно',
+                placeholderStyle: 'bg-stone-200 text-stone-700'
+            },
+            {
+                id: 'fabric',
+                name: 'Тканевое Descor (Германия)',
+                shortName: 'Тканевое Descor',
+                desc: 'Дышащее полиэстеровое полотно премиум-класса, монтаж без нагрева.',
+                price: 1450,
+                badge: '',
+                img: '',
+                placeholderTitle: 'Ткань Descor',
+                placeholderStyle: 'bg-stone-800 text-emerald-300'
+            }
+        ];
+
+        window.DEFAULT_FABRICS_LIST = DEFAULT_FABRICS_LIST;
+
+        function loadFabricsCatalogFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_FABRICS_CATALOG);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed.map(f => ({ ...f, badge: '' }));
+                    }
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_FABRICS_LIST));
+        }
+
+        let FABRICS_LIST = loadFabricsCatalogFromCache();
+        window.FABRICS_LIST = FABRICS_LIST;
+        let BASE_SHARED_FABRICS = JSON.parse(JSON.stringify(FABRICS_LIST));
+
+        function saveFabricsCatalogToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_FABRICS_CATALOG, JSON.stringify(FABRICS_LIST));
+            } catch (e) {}
+        }
+
+        function getFabricById(fabricId) {
+            return FABRICS_LIST.find(f => f.id === fabricId) || FABRICS_LIST[0];
+        }
+
+        const DEFAULT_LAMP_VARIANTS_CATALOG = {
+            gx53: {
+                title: 'GX53 — Встраиваемые споты',
+                defaultVariantId: 'gx53_white',
+                items: [
+                    {
+                        id: 'gx53_white',
+                        name: 'GX53 Белый матовый (10W)',
+                        desc: 'Ультратонкий корпус, ровный рассеянный свет 4000K',
+                        unit: 'шт',
+                        price: 450,
+                        isBasePriceLinked: true,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/498971.webp'
+                    },
+                    {
+                        id: 'gx53_black',
+                        name: 'GX53 Чёрный матовый (10W)',
+                        desc: 'Контрастный акцент для современных интерьеров',
+                        unit: 'шт',
+                        price: 550,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/498969.webp'
+                    },
+                    {
+                        id: 'gx53_gold',
+                        name: 'GX53 Сатин / Шампань (12W)',
+                        desc: 'Мягкий металлический отблеск с диммируемой лампой',
+                        unit: 'шт',
+                        price: 650,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/498973.webp'
+                    }
+                ]
+            },
+            tube: {
+                title: 'Цилиндрические накладные тубусы',
+                defaultVariantId: 'tube_white',
+                items: [
+                    {
+                        id: 'tube_white',
+                        name: 'Тубус White цилиндр (GU10)',
+                        desc: 'Алюминиевый корпус, направленный акцентный свет',
+                        unit: 'шт',
+                        price: 1200,
+                        isBasePriceLinked: true,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/569076.webp'
+                    },
+                    {
+                        id: 'tube_black',
+                        name: 'Тубус Black матовый (GU10)',
+                        desc: 'Стильный чёрный цилиндр с глубокой посадкой лампы',
+                        unit: 'шт',
+                        price: 1350,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/569074.webp'
+                    },
+                    {
+                        id: 'tube_brass',
+                        name: 'Тубус Латунь / Золото (GU10)',
+                        desc: 'Дизайнерская отделка для акцентных зон и кухни',
+                        unit: 'шт',
+                        price: 1650,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/569078.webp'
+                    }
+                ]
+            },
+            track: {
+                title: 'Магнитные трековые системы 48V',
+                defaultVariantId: 'track_rail',
+                items: [
+                    {
+                        id: 'track_rail',
+                        name: 'Магнитный шинопровод встраиваемый (1 м)',
+                        desc: 'Скрытый монтаж в плоскость полотна + блок питания',
+                        unit: 'м',
+                        price: 2200,
+                        isBasePriceLinked: true,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/544888.webp'
+                    },
+                    {
+                        id: 'track_linear',
+                        name: 'Линейный светильник в трек (12W)',
+                        desc: 'Равномерная заливка светом, магнитная фиксация',
+                        unit: 'шт',
+                        price: 2450,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/544896.webp'
+                    },
+                    {
+                        id: 'track_spot',
+                        name: 'Поворотный магнитный спот (10W)',
+                        desc: 'Направленный световой пучок с поворотом на 360°',
+                        unit: 'шт',
+                        price: 2800,
+                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/544900.webp'
+                    }
+                ]
+            }
+        };
+
+        window.DEFAULT_LAMP_VARIANTS_CATALOG = DEFAULT_LAMP_VARIANTS_CATALOG;
+
+        function loadLampCatalogFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_LAMP_CATALOG);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.gx53 && parsed.tube && parsed.track) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_LAMP_VARIANTS_CATALOG));
+        }
+
+        let LAMP_VARIANTS_CATALOG = loadLampCatalogFromCache();
+        window.LAMP_VARIANTS_CATALOG = LAMP_VARIANTS_CATALOG;
+        let BASE_SHARED_LAMPS = JSON.parse(JSON.stringify(LAMP_VARIANTS_CATALOG));
+
+        function saveLampCatalogToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_LAMP_CATALOG, JSON.stringify(LAMP_VARIANTS_CATALOG));
+            } catch (e) {}
+        }
+
+        const DEFAULT_EXTRA_SERVICES_LIST = [
+            { id: 'led_power_supply', name: 'Блок питания светодиодной ленты', desc: 'За штуку', price: 0, unit: 'fixed', inStep4: false, isBuiltin: true },
+            { id: 'shadow_diffuser', name: 'Теневой диффузор', desc: 'За штуку', price: 0, unit: 'fixed', inStep4: false, isBuiltin: true },
+            { id: 'power_supply_grille', name: 'Решётка под блок питания', desc: 'За штуку', price: 0, unit: 'fixed', inStep4: false, isBuiltin: true },
+            { id: 'corner', name: 'Дополнительный угол (свыше 4-х)', desc: '', price: 150, unit: 'fixed', inStep4: false, isBuiltin: true },
+            { id: 'pipe', name: 'Обвод труб отопления', desc: '', price: 350, unit: 'fixed', inStep4: false, isBuiltin: true },
+            { id: 'chandelier', name: 'Монтаж центральной люстры', desc: 'Усиленная закладная платформа + подключение', price: 650, unit: 'fixed', inStep4: false, isBuiltin: true },
+            { id: 'cornice', name: 'Ниша под скрытый карниз (ПК-5)', desc: 'Скрытое крепление штор', price: 1400, unit: 'fixed', inStep4: true, isBuiltin: true },
+            { id: 'mask', name: 'Маскировочная лента по периметру', desc: 'Белая или чёрная вставка', price: 90, unit: 'per_m', inStep4: true, isBuiltin: true },
+            { id: 'vent', name: 'Вентиляционная решётка / анемостат', desc: 'Вытяжка в санузел или кухню', price: 450, unit: 'fixed', inStep4: true, isBuiltin: true },
+            { id: 'fire', name: 'Платформа под датчик пожарной сигнализации', desc: 'Аккуратный вывод датчика', price: 350, unit: 'fixed', inStep4: true, isBuiltin: true }
+        ];
+
+        window.DEFAULT_EXTRA_SERVICES_LIST = DEFAULT_EXTRA_SERVICES_LIST;
+
+        function loadExtraServicesFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_EXTRA_SERVICES);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_EXTRA_SERVICES_LIST));
+        }
+
+        let EXTRA_SERVICES_LIST = loadExtraServicesFromCache();
+        window.EXTRA_SERVICES_LIST = EXTRA_SERVICES_LIST;
+        let BASE_SHARED_EXTRAS = JSON.parse(JSON.stringify(EXTRA_SERVICES_LIST));
+
+        function saveExtraServicesToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_EXTRA_SERVICES, JSON.stringify(EXTRA_SERVICES_LIST));
+            } catch (e) {}
+        }
+
+        function getExtraServiceById(serviceId) {
+            return EXTRA_SERVICES_LIST.find(s => s.id === serviceId);
+        }
+
+        const DEFAULT_CURTAINS_LIST = [
+            { id: 'curtain_pk5', name: 'ПК-5 (двухрядная ниша)', desc: 'Скрытый алюминиевый профиль под шторы', price: 1400, isBuiltin: true },
+            { id: 'curtain_pk14', name: 'ПК-14 (трёхрядная ниша)', desc: 'Усиленный профиль с нишей для 3 рядов', price: 1850, isBuiltin: true },
+            { id: 'curtain_am1', name: 'АМ-1 (однорядная гардина)', desc: 'Компактная встроенная шина под 1 ряд', price: 1100, isBuiltin: true },
+            { id: 'curtain_slott', name: 'Ниша Slott с LED-подсветкой', desc: 'Бесщелевая ниша под шторы с местом под ленту', price: 2400, isBuiltin: true }
+        ];
+
+        window.DEFAULT_CURTAINS_LIST = DEFAULT_CURTAINS_LIST;
+
+        function loadCurtainsCatalogFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_CURTAINS_CATALOG);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_CURTAINS_LIST));
+        }
+
+        let CURTAINS_LIST = loadCurtainsCatalogFromCache();
+        window.CURTAINS_LIST = CURTAINS_LIST;
+        let BASE_SHARED_CURTAINS = JSON.parse(JSON.stringify(CURTAINS_LIST));
+
+        function saveCurtainsCatalogToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_CURTAINS_CATALOG, JSON.stringify(CURTAINS_LIST));
+            } catch (e) {}
+        }
+
+        function getCurtainById(curtainId) {
+            return CURTAINS_LIST.find(c => c.id === curtainId) || CURTAINS_LIST[0];
+        }
+
+        const DEFAULT_LIGHT_LINES_LIST = [
+            { id: 'll_warm', name: 'Тёплый (3000K)', color: '#fcd34d', price: 2500, isBuiltin: true },
+            { id: 'll_neutral', name: 'Нейтральный (4000K)', color: '#fafaf9', price: 2500, isBuiltin: true },
+            { id: 'll_cool', name: 'Холодный (6000K)', color: '#bae6fd', price: 2500, isBuiltin: true },
+            { id: 'll_cct', name: 'CCT (3000–6000K)', color: 'linear-gradient(135deg, #fcd34d 50%, #bae6fd 50%)', price: 2900, isBuiltin: true },
+            { id: 'll_rgb', name: 'RGB (многоцветный)', color: 'linear-gradient(135deg, #f43f5e, #10b981, #3b82f6)', price: 3200, isBuiltin: true }
+        ];
+
+        window.DEFAULT_LIGHT_LINES_LIST = DEFAULT_LIGHT_LINES_LIST;
+
+        function loadLightLinesCatalogFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_LIGHT_LINES_CATALOG);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_LIGHT_LINES_LIST));
+        }
+
+        let LIGHT_LINES_LIST = loadLightLinesCatalogFromCache();
+        window.LIGHT_LINES_LIST = LIGHT_LINES_LIST;
+        let BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
+
+        function saveLightLinesCatalogToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_LIGHT_LINES_CATALOG, JSON.stringify(LIGHT_LINES_LIST));
+            } catch (e) {}
+        }
+
+        function getLightLineById(shadeId) {
+            return LIGHT_LINES_LIST.find(l => l.id === shadeId) || LIGHT_LINES_LIST[0];
+        }
+
+        // ================= ИНДИВИДУАЛЬНЫЕ ЦЕНЫ МАСТЕРОВ (ПО ПИН-КОДУ МАСТЕРА) =================
+        function loadMasterPricesMapFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_MASTER_PRICES_MAP);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                }
+            } catch (e) {}
+            return {};
+        }
+
+        window.MASTER_PRICES_MAP = loadMasterPricesMapFromCache();
+
+        function saveMasterPricesMapToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_MASTER_PRICES_MAP, JSON.stringify(window.MASTER_PRICES_MAP || {}));
+            } catch (e) {}
+        }
+
+        function getCurrentMasterKeyId() {
+            // Если вошел администратор и не выбрал профиль мастера — работаем с общими базовыми ценами
+            if (window.isAdminLoggedIn && !window.isMasterEditorMode) {
+                return null;
+            }
+            if (window.activeMasterSession && window.activeMasterSession.role === 'master' && window.activeMasterSession.code) {
+                return String(window.activeMasterSession.code).trim().toUpperCase();
+            }
+            return null;
+        }
+
+        function captureCurrentPricesAsSharedBase() {
+            BASE_SHARED_PRICES = JSON.parse(JSON.stringify(window.PRICES));
+            BASE_SHARED_FABRICS = JSON.parse(JSON.stringify(FABRICS_LIST));
+            BASE_SHARED_LAMPS = JSON.parse(JSON.stringify(LAMP_VARIANTS_CATALOG));
+            BASE_SHARED_EXTRAS = JSON.parse(JSON.stringify(EXTRA_SERVICES_LIST));
+            BASE_SHARED_CURTAINS = JSON.parse(JSON.stringify(CURTAINS_LIST));
+            BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
+        }
+
+        function applyEffectivePricesForCurrentSession() {
+            window.PRICES = JSON.parse(JSON.stringify(BASE_SHARED_PRICES));
+            if (!window.PRICES.profiles) window.PRICES.profiles = {};
+            if (!BASE_SHARED_PRICES.profiles) BASE_SHARED_PRICES.profiles = {};
+            ['recessedTrack', 'magneticTrack'].forEach(pKey => {
+                if (!window.PRICES.profiles[pKey]) {
+                    window.PRICES.profiles[pKey] = JSON.parse(JSON.stringify(DEFAULT_PRICES.profiles[pKey]));
+                }
+                if (!BASE_SHARED_PRICES.profiles[pKey]) {
+                    BASE_SHARED_PRICES.profiles[pKey] = JSON.parse(JSON.stringify(DEFAULT_PRICES.profiles[pKey]));
+                }
+            });
+            FABRICS_LIST = JSON.parse(JSON.stringify(BASE_SHARED_FABRICS));
+            window.FABRICS_LIST = FABRICS_LIST;
+            LAMP_VARIANTS_CATALOG = JSON.parse(JSON.stringify(BASE_SHARED_LAMPS));
+            window.LAMP_VARIANTS_CATALOG = LAMP_VARIANTS_CATALOG;
+            // Добавляем новые позиции к ранее сохранённому или загруженному общему прайсу.
+            ['led_power_supply', 'shadow_diffuser', 'power_supply_grille'].forEach(id => {
+                if (!BASE_SHARED_EXTRAS.some(item => item.id === id)) {
+                    const item = DEFAULT_EXTRA_SERVICES_LIST.find(entry => entry.id === id);
+                    if (item) BASE_SHARED_EXTRAS.push({ ...item });
+                }
+            });
+            const oldDiffuser = BASE_SHARED_EXTRAS.find(item => item.id === 'shadow_diffuser');
+            const diffuserMigrated = oldDiffuser && oldDiffuser.unit === 'per_m';
+            if (diffuserMigrated) {
+                oldDiffuser.legacyPricePerMeter = oldDiffuser.price;
+                oldDiffuser.price = 0;
+                oldDiffuser.unit = 'fixed';
+                oldDiffuser.desc = 'За штуку';
+            }
+            EXTRA_SERVICES_LIST = JSON.parse(JSON.stringify(BASE_SHARED_EXTRAS));
+            window.EXTRA_SERVICES_LIST = EXTRA_SERVICES_LIST;
+            if (!Array.isArray(BASE_SHARED_CURTAINS) || BASE_SHARED_CURTAINS.length === 0) {
+                BASE_SHARED_CURTAINS = JSON.parse(JSON.stringify(DEFAULT_CURTAINS_LIST));
+            }
+            CURTAINS_LIST = JSON.parse(JSON.stringify(BASE_SHARED_CURTAINS));
+            window.CURTAINS_LIST = CURTAINS_LIST;
+            if (!Array.isArray(BASE_SHARED_LIGHT_LINES) || BASE_SHARED_LIGHT_LINES.length === 0) {
+                BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(DEFAULT_LIGHT_LINES_LIST));
+            }
+            LIGHT_LINES_LIST = JSON.parse(JSON.stringify(BASE_SHARED_LIGHT_LINES));
+            window.LIGHT_LINES_LIST = LIGHT_LINES_LIST;
+
+            const masterId = getCurrentMasterKeyId();
+            const custom = masterId && window.MASTER_PRICES_MAP ? window.MASTER_PRICES_MAP[masterId] : null;
+
+            if (custom && custom.shadowDiffuserUnitVersion !== 2) {
+                if (custom.extras && Object.prototype.hasOwnProperty.call(custom.extras, 'shadow_diffuser')) {
+                    custom.legacyShadowDiffuserPricePerMeter = custom.extras.shadow_diffuser;
+                    delete custom.extras.shadow_diffuser;
+                }
+                custom.shadowDiffuserUnitVersion = 2;
+                saveMasterPricesMapToCache();
+                if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.saveMasterPrices) window.cloudSync.saveMasterPrices(masterId, custom);
+            }
+            if (custom) {
+                if (custom.fabrics && typeof custom.fabrics === 'object') {
+                    FABRICS_LIST.forEach(f => {
+                        if (Object.prototype.hasOwnProperty.call(custom.fabrics, f.id) && typeof custom.fabrics[f.id] === 'number') {
+                            f.price = custom.fabrics[f.id];
+                        }
+                        if (window.PRICES.fabrics[f.id]) {
+                            window.PRICES.fabrics[f.id].price = f.price;
+                        }
+                    });
+                }
+
+                if (custom.profiles && typeof custom.profiles === 'object') {
+                    ['classic', 'shadow', 'floating', 'recessedTrack', 'magneticTrack'].forEach(pKey => {
+                        if (window.PRICES.profiles[pKey] && typeof custom.profiles[pKey] === 'number') {
+                            window.PRICES.profiles[pKey].price = custom.profiles[pKey];
+                        }
+                    });
+                }
+
+                if (custom.led && typeof custom.led === 'object') {
+                    ['single', 'rgb', 'cct'].forEach(lKey => {
+                        if (window.PRICES.led[lKey] && typeof custom.led[lKey] === 'number') {
+                            window.PRICES.led[lKey].price = custom.led[lKey];
+                        }
+                    });
+                }
+
+                if (custom.lamps && typeof custom.lamps === 'object') {
+                    ['gx53', 'tube', 'track'].forEach(catKey => {
+                        const items = LAMP_VARIANTS_CATALOG[catKey]?.items || [];
+                        items.forEach(item => {
+                            if (Object.prototype.hasOwnProperty.call(custom.lamps, item.id) && typeof custom.lamps[item.id] === 'number') {
+                                item.price = custom.lamps[item.id];
+                            }
+                        });
+                    });
+                }
+
+                if (custom.extras && typeof custom.extras === 'object') {
+                    EXTRA_SERVICES_LIST.forEach(svc => {
+                        if (Object.prototype.hasOwnProperty.call(custom.extras, svc.id) && typeof custom.extras[svc.id] === 'number') {
+                            svc.price = custom.extras[svc.id];
+                        }
+                        if (window.PRICES.extras && Object.prototype.hasOwnProperty.call(window.PRICES.extras, svc.id)) {
+                            window.PRICES.extras[svc.id] = svc.price;
+                        }
+                    });
+                }
+
+                if (custom.curtains && typeof custom.curtains === 'object') {
+                    CURTAINS_LIST.forEach(c => {
+                        if (Object.prototype.hasOwnProperty.call(custom.curtains, c.id) && typeof custom.curtains[c.id] === 'number') {
+                            c.price = custom.curtains[c.id];
+                        }
+                    });
+                }
+
+                if (custom.lightLines && typeof custom.lightLines === 'object') {
+                    LIGHT_LINES_LIST.forEach(l => {
+                        if (Object.prototype.hasOwnProperty.call(custom.lightLines, l.id) && typeof custom.lightLines[l.id] === 'number') {
+                            l.price = custom.lightLines[l.id];
+                        }
+                    });
+                }
+            }
+
+            saveFabricsCatalogToCache();
+            saveLampCatalogToCache();
+            saveExtraServicesToCache();
+            saveCurtainsCatalogToCache();
+            saveLightLinesCatalogToCache();
+        }
+
+        function persistCurrentPriceChangeToDb(changeFn) {
+            const masterId = getCurrentMasterKeyId();
+            if (masterId) {
+                if (!window.MASTER_PRICES_MAP[masterId]) {
+                    window.MASTER_PRICES_MAP[masterId] = {
+                        fabrics: {},
+                        profiles: {},
+                        led: {},
+                        lamps: {},
+                        extras: {},
+                        curtains: {},
+                        lightLines: {},
+                        shadowDiffuserUnitVersion: 2
+                    };
+                } else {
+                    if (!window.MASTER_PRICES_MAP[masterId].curtains) window.MASTER_PRICES_MAP[masterId].curtains = {};
+                    if (!window.MASTER_PRICES_MAP[masterId].lightLines) window.MASTER_PRICES_MAP[masterId].lightLines = {};
+                }
+                const targetBucket = window.MASTER_PRICES_MAP[masterId];
+                changeFn(targetBucket, true);
+                saveMasterPricesMapToCache();
+                applyEffectivePricesForCurrentSession();
+                if (window.cloudSync && window.cloudSync.saveMasterPrices) {
+                    window.cloudSync.saveMasterPrices(masterId, targetBucket);
+                }
+            } else {
+                changeFn(null, false);
+                captureCurrentPricesAsSharedBase();
+                saveFabricsCatalogToCache();
+                saveLampCatalogToCache();
+                saveExtraServicesToCache();
+                saveCurtainsCatalogToCache();
+                saveLightLinesCatalogToCache();
+                if (window.cloudSync && window.cloudSync.saveAll) {
+                    window.cloudSync.saveAll();
+                }
+            }
+        }
+
+        const calcState = {
+            area: 0,
+            perimeter: 0,
+            ledPowerCount: 0,
+            shadowDiffuserCount: 0,
+            powerGrilleCount: 0,
+            rubberInsertLength: 0,
+            rubberInsertColor: 'white',
+            shadowProfileLength: 0,
+            floatingContourLength: 0,
+            recessedTrackLength: 0,
+            magneticTrackLength: 0,
+            curtainType: CURTAINS_LIST[0] ? CURTAINS_LIST[0].id : 'curtain_pk5',
+            curtainLength: 0,
+            lightLinesShade: LIGHT_LINES_LIST[0] ? LIGHT_LINES_LIST[0].id : 'll_warm',
+            lightLinesLengthCm: 0,
+            pipes: 0,
+            fabricKey: FABRICS_LIST[0] ? FABRICS_LIST[0].id : 'matte',
+            profileKey: 'classic',
+            lampVariants: {},
+            chandelier: false,
+            ledEnabled: true,
+            ledLength: 0,
+            ledType: 'single',
+            ledTemp: 'neutral',
+            selectedExtraServices: {},
+            optCornice: false,
+            optMask: false,
+            optVent: false,
+            optFire: false,
+            paymentMethod: 'cash',
+            baseTotalPrice: 0,
+            discountAmount: 0,
+            totalPrice: 0,
+            breakdown: []
+        };
+
+        let isPerimeterManuallyEdited = false;
+        window.activeLampCategory = null;
+
+        // По умолчанию сайт закрыт и требует PIN-код мастера или админа (без гостевого режима)
+        window.isAccessRestricted = true;
+        try {
+            const rawLocked = localStorage.getItem('decarat_access_locked_v1');
+            if (rawLocked !== null) {
+                window.isAccessRestricted = rawLocked === 'true';
+            }
+        } catch (e) {}
+
+        function syncVariantBasePricesWithAdmin() {
+            ['gx53', 'tube', 'track'].forEach(catKey => {
+                const cat = LAMP_VARIANTS_CATALOG[catKey];
+                if (!cat || !Array.isArray(cat.items)) return;
+                const linked = cat.items.find(v => v.isBasePriceLinked);
+                if (linked && window.PRICES.lamps[catKey]) {
+                    window.PRICES.lamps[catKey].price = linked.price;
+                }
+            });
+        }
+
+        function getCategoryMinPrice(catKey) {
+            const items = LAMP_VARIANTS_CATALOG[catKey]?.items || [];
+            if (items.length === 0) return window.PRICES.lamps[catKey]?.price || 0;
+            return Math.min(...items.map(i => Number(i.price) || 0));
+        }
+
+        function syncCategoryCountersUI() {
+            ['gx53', 'tube', 'track'].forEach(catKey => {
+                const items = LAMP_VARIANTS_CATALOG[catKey]?.items || [];
+                const totalQty = items.reduce((sum, item) => sum + (calcState.lampVariants[item.id] || 0), 0);
+                const el = document.getElementById(`count-lamp-${catKey}`);
+                if (el) el.textContent = totalQty;
+            });
+        }
+
+        function renderFabricsGrid() {
+            const container = document.getElementById('fabrics-grid-container');
+            if (!container) return;
+
+            if (!FABRICS_LIST.some(f => f.id === calcState.fabricKey) && FABRICS_LIST[0]) {
+                calcState.fabricKey = FABRICS_LIST[0].id;
+            }
+
+            container.innerHTML = FABRICS_LIST.map(item => {
+                const isChecked = calcState.fabricKey === item.id;
+                const visualBlock = item.img
+                    ? `<div class="w-full h-20 rounded-xl overflow-hidden mb-3 bg-stone-100 border border-stone-200/70">
+                           <img src="${item.img}" alt="${item.name}" onerror="this.onerror=null;this.src=LAMP_FALLBACK_SVG" class="w-full h-full object-cover">
+                       </div>`
+                    : `<div class="w-full h-20 rounded-xl mb-3 ${item.placeholderStyle || 'bg-stone-100 text-stone-600'} flex items-center justify-center text-xs font-bold px-2 text-center">
+                           ${item.placeholderTitle || item.name}
+                       </div>`;
+
+                return `
+                    <label class="fabric-card border ${isChecked ? 'border-emerald-600 bg-emerald-50/40 shadow-sm' : 'border-stone-200 hover:border-emerald-300'} p-4 rounded-2xl cursor-pointer transition flex flex-col justify-between">
+                        <input type="radio" name="fabric_type" value="${item.id}" ${isChecked ? 'checked' : ''} onchange="selectFabricCard('${item.id}')" class="hidden">
+                        <div>
+                            ${visualBlock}
+                            <h4 class="font-bold text-sm text-stone-900 leading-snug">${item.name}</h4>
+                            <p class="text-[11px] text-stone-500 mt-1 leading-relaxed">${item.desc || ''}</p>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between">
+                            <span class="text-sm font-black text-emerald-700">${Number(item.price).toLocaleString('ru-RU')} ₽/м²</span>
+                            <span class="text-[11px] font-bold ${isChecked ? 'text-emerald-700' : 'text-stone-400'}">${isChecked ? 'Выбрано' : 'Выбрать'}</span>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        function selectFabricCard(fabricId) {
+            calcState.fabricKey = fabricId;
+            renderFabricsGrid();
+            calculateTotal();
+        }
+
+        function updateLampModalSummary() {
+            const summaryEl = document.getElementById('lamp-modal-selection-summary');
+            if (!summaryEl) return;
+
+            let totalCount = 0;
+            let totalSum = 0;
+            ['gx53', 'tube', 'track'].forEach(catKey => {
+                (LAMP_VARIANTS_CATALOG[catKey]?.items || []).forEach(v => {
+                    const q = calcState.lampVariants[v.id] || 0;
+                    if (q > 0) {
+                        totalCount += q;
+                        totalSum += q * (Number(v.price) || 0);
+                    }
+                });
+            });
+
+            if (totalCount > 0) {
+                summaryEl.textContent = `Выбрано: ${totalCount} шт./м на ${totalSum.toLocaleString('ru-RU')} ₽`;
+            } else {
+                summaryEl.textContent = 'Выберите нужное количество светильников';
+            }
+        }
+
+        function openLampCategoryVariants(catKey) {
+            const cat = LAMP_VARIANTS_CATALOG[catKey];
+            if (!cat) return;
+
+            window.activeLampCategory = catKey;
+            const modal = document.getElementById('lamp-variants-modal');
+            const titleEl = document.getElementById('lamp-variants-title');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+            if (titleEl) titleEl.textContent = cat.title;
+
+            ['gx53', 'tube', 'track'].forEach(key => {
+                const tabBtn = document.getElementById(`variant-tab-${key}`);
+                if (!tabBtn) return;
+                tabBtn.classList.toggle('is-active', key === catKey);
+                tabBtn.setAttribute('aria-pressed', key === catKey ? 'true' : 'false');
+            });
+
+            renderLampVariantsGrid(catKey);
+            updateLampModalSummary();
+        }
+
+        function closeLampVariantsModal() {
+            window.activeLampCategory = null;
+            const modal = document.getElementById('lamp-variants-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function renderLampVariantsGrid(catKey) {
+            const grid = document.getElementById('lamp-variants-grid');
+            const cat = LAMP_VARIANTS_CATALOG[catKey];
+            if (!grid || !cat) return;
+
+            grid.innerHTML = cat.items.map(variant => {
+                const qty = calcState.lampVariants[variant.id] || 0;
+                const escAttr = (str) => String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `
+                    <article class="siha-lamp-card ${qty > 0 ? 'is-selected' : ''}">
+                        <button type="button" onclick="openLampPhotoModalFromEl(this)" data-img="${escAttr(variant.img)}" data-name="${escAttr(variant.name)}" data-desc="${escAttr(variant.desc)}" data-cat="${escAttr(cat.title)}" data-price="${Number(variant.price).toLocaleString('ru-RU')} ₽/${escAttr(variant.unit)}" class="siha-lamp-image" aria-label="Увеличить фото: ${escAttr(variant.name)}">
+                            <img src="${escAttr(variant.img)}" alt="" onerror="this.onerror=null;this.src=LAMP_FALLBACK_SVG">
+                            <span class="siha-lamp-zoom">Посмотреть</span>
+                        </button>
+                        <div class="siha-lamp-card-copy"><h5>${escAttr(variant.name)}</h5><p>${escAttr(variant.desc)}</p></div>
+                        <div class="siha-lamp-card-bottom"><div class="siha-lamp-price"><small>СТОИМОСТЬ</small><strong>${Number(variant.price).toLocaleString('ru-RU')} ₽<span>/${escAttr(variant.unit)}</span></strong></div>
+                            <div class="siha-lamp-counter" aria-label="Количество: ${escAttr(variant.name)}">
+                                <button type="button" onclick="changeLampVariantQty('${catKey}', '${variant.id}', -1)" aria-label="Уменьшить количество: ${escAttr(variant.name)}">−</button><span aria-live="polite">${qty}</span><button type="button" onclick="changeLampVariantQty('${catKey}', '${variant.id}', 1)" aria-label="Увеличить количество: ${escAttr(variant.name)}">+</button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function openLampPhotoModalFromEl(el) {
+            if (!el) return;
+            openLampPhotoModal(
+                el.getAttribute('data-img') || '',
+                el.getAttribute('data-name') || '',
+                el.getAttribute('data-desc') || '',
+                el.getAttribute('data-cat') || '',
+                el.getAttribute('data-price') || ''
+            );
+        }
+
+        function changeLampVariantQty(catKey, variantId, delta) {
+            const current = calcState.lampVariants[variantId] || 0;
+            calcState.lampVariants[variantId] = Math.max(0, current + delta);
+            syncCategoryCountersUI();
+
+            if (window.activeLampCategory === catKey) {
+                renderLampVariantsGrid(catKey);
+            }
+            updateLampModalSummary();
+            calculateTotal();
+        }
+
+        function openLampPhotoModal(imgUrl, title, desc, catTitle, priceText) {
+            const modal = document.getElementById('lamp-photo-modal');
+            if (!modal) return;
+            document.getElementById('lamp-photo-modal-img').src = imgUrl || LAMP_FALLBACK_SVG;
+            document.getElementById('lamp-photo-modal-cat').textContent = catTitle || '';
+            document.getElementById('lamp-photo-modal-title').textContent = title || '';
+            document.getElementById('lamp-photo-modal-desc').textContent = desc || '';
+            document.getElementById('lamp-photo-modal-price').textContent = priceText || '';
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeLampPhotoModal() {
+            const modal = document.getElementById('lamp-photo-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const photoModal = document.getElementById('lamp-photo-modal');
+            if (photoModal && !photoModal.classList.contains('hidden')) {
+                closeLampPhotoModal();
+                return;
+            }
+            const variantsModal = document.getElementById('lamp-variants-modal');
+            if (variantsModal && !variantsModal.classList.contains('hidden')) {
+                closeLampVariantsModal();
+            }
+        });
+
+        // ================= УПРАВЛЕНИЕ ДОСТУПОМ И РОЛЯМИ (МАСТЕР / АДМИН) =================
+        window.isSessionUnlocked = false;
+        window.isAdminLoggedIn = false;
+        window.isMasterEditorMode = false;
+        window.activeMasterSession = null;
+
+        const DEFAULT_ACCESS_KEYS = [
+            { code: 'MASTER15', owner: 'Партнёр-монтажник', role: 'master', discount: 0 },
+            { code: 'DECARAT2026', owner: 'Мастер базовый', role: 'master', discount: 0 }
+        ];
+
+        function loadKeysListFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_ALLOWED_KEYS);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_ACCESS_KEYS));
+        }
+
+        window.ALLOWED_ACCESS_KEYS = loadKeysListFromCache();
+
+        function saveKeysListToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_ALLOWED_KEYS, JSON.stringify(window.ALLOWED_ACCESS_KEYS));
+            } catch (e) {}
+        }
+
+        function getSavedCachedAccessCode() {
+            try {
+                return (localStorage.getItem(STORAGE_KEY_AUTH_CODE) || '').trim().toUpperCase();
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function saveAuthCodeToCache(code) {
+            try {
+                localStorage.setItem(STORAGE_KEY_AUTH_CODE, (code || '').trim().toUpperCase());
+            } catch (e) {}
+        }
+
+        function clearSavedAuthCache() {
+            try {
+                const keysToRemove = [
+                    STORAGE_KEY_AUTH_CODE,
+                    STORAGE_KEY_ALLOWED_KEYS,
+                    STORAGE_KEY_FABRICS_CATALOG,
+                    STORAGE_KEY_LAMP_CATALOG,
+                    STORAGE_KEY_EXTRA_SERVICES,
+                    STORAGE_KEY_CURTAINS_CATALOG,
+                    STORAGE_KEY_LIGHT_LINES_CATALOG,
+                    STORAGE_KEY_MASTER_PRICES_MAP,
+                    STORAGE_KEY_BLUEPRINTS_MAP,
+                    STORAGE_KEY_ADMIN_PIN,
+                    'decarat_access_locked_v1'
+                ];
+                keysToRemove.forEach(k => localStorage.removeItem(k));
+                localStorage.clear();
+            } catch (e) {}
+            try {
+                sessionStorage.clear();
+            } catch (e) {}
+        }
+
+        function resetLocalAuthCache() {
+            clearSavedAuthCache();
+            window.MASTER_PRICES_MAP = {};
+            window.BLUEPRINTS_MAP = {};
+            const inputEl = document.getElementById('access-code-input');
+            if (inputEl) inputEl.value = '';
+            const errorEl = document.getElementById('access-code-error');
+            if (errorEl) errorEl.classList.add('hidden');
+            showToast('Весь локальный кэш полностью очищен');
+        }
+
+        function lockSiteUI() {
+            const gate = document.getElementById('access-gate-overlay');
+            if (gate) {
+                gate.classList.remove('hidden');
+                gate.style.display = 'flex';
+            }
+        }
+
+        function unlockSiteUI() {
+            const gate = document.getElementById('access-gate-overlay');
+            if (gate) {
+                gate.classList.add('hidden');
+                gate.style.display = 'none';
+            }
+        }
+
+        function updateHeaderRoleUI() {
+            const subtitleEl = document.getElementById('header-role-subtitle');
+            const btnLabelEl = document.getElementById('header-admin-btn-label');
+            if (window.isAdminLoggedIn && !window.isMasterEditorMode) {
+                if (subtitleEl) subtitleEl.textContent = 'Режим Администратора (Общий прайс)';
+                if (btnLabelEl) btnLabelEl.textContent = 'Админ-панель';
+            } else if (window.activeMasterSession && window.activeMasterSession.role === 'master') {
+                if (subtitleEl) subtitleEl.textContent = `Мастер: ${window.activeMasterSession.owner}`;
+                if (btnLabelEl) btnLabelEl.textContent = 'Мои цены';
+            } else {
+                if (subtitleEl) subtitleEl.textContent = 'Натяжные потолки & Свет';
+                if (btnLabelEl) btnLabelEl.textContent = 'Настройка цен';
+            }
+        }
+
+        function updateMasterPaymentButtonUI() {
+            updateHeaderRoleUI();
+            if (typeof updateBlueprintOwnerLabel === 'function') updateBlueprintOwnerLabel();
+            if (typeof renderSavedBlueprintsList === 'function') renderSavedBlueprintsList();
+        }
+
+        function refreshPricesForSessionAndUi() {
+            applyEffectivePricesForCurrentSession();
+            updateUiPriceLabels();
+            updateActiveCardStyles();
+            calculateTotal();
+            updateHeroQuickPrice();
+            if (window.isAdminLoggedIn || window.isMasterEditorMode) {
+                refreshAdminDashboardData();
+            }
+        }
+
+        const SUBSCRIPTION_DURATIONS = { '1m': 60 * 1000, '7d': 7 * 86400000, '30d': 30 * 86400000, '90d': 90 * 86400000, '365d': 365 * 86400000 };
+        let subscriptionTimer = null;
+
+        function isSubscriptionExpired(profile, now = Date.now()) {
+            if (!profile || profile.subscriptionExpiresAt == null) return false;
+            const expires = Number(profile.subscriptionExpiresAt);
+            return !Number.isFinite(expires) || expires <= now;
+        }
+
+        function updateSubscriptionGate() {
+            if (subscriptionTimer) clearTimeout(subscriptionTimer);
+            subscriptionTimer = null;
+            const overlay = document.getElementById('subscription-expired-overlay');
+            const profile = window.activeMasterSession;
+            if (!profile || window.isAdminLoggedIn) {
+                if (overlay) { overlay.classList.add('hidden'); overlay.style.display = 'none'; }
+                return true;
+            }
+            if (isSubscriptionExpired(profile)) {
+                window.isSessionUnlocked = false;
+                window.isMasterEditorMode = false;
+                window.subscriptionExpiredCode = String(profile.code || '').toUpperCase();
+                // Экран блокировки показываем до закрытия открытых панелей.
+                if (overlay) { overlay.classList.remove('hidden'); overlay.style.display = 'flex'; overlay.style.zIndex = '2147483647'; }
+                try { if (typeof closeAdminModal === 'function') closeAdminModal(); } catch (e) { console.warn('Не удалось закрыть панель:', e); }
+                try { if (typeof closeBlueprintPage === 'function') closeBlueprintPage(); } catch (e) { console.warn('Не удалось закрыть чертёжник:', e); }
+                const dateEl = document.getElementById('subscription-expired-date');
+                const expiry = Number(profile.subscriptionExpiresAt);
+                if (dateEl) dateEl.textContent = Number.isFinite(expiry) ? 'Окончание: ' + new Date(expiry).toLocaleString('ru-RU') : '';
+                updateLogoutButtonVisibility();
+                return false;
+            }
+            if (overlay) { overlay.classList.add('hidden'); overlay.style.display = 'none'; }
+            if (profile.subscriptionExpiresAt != null) {
+                const delay = Math.min(2147483647, Math.max(1, Number(profile.subscriptionExpiresAt) - Date.now() + 20));
+                subscriptionTimer = setTimeout(updateSubscriptionGate, delay);
+            }
+            return true;
+        }
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateSubscriptionGate(); refreshActiveSubscription(); } });
+        window.addEventListener('focus', () => { updateSubscriptionGate(); refreshActiveSubscription(); });
+        // Повторная проверка не зависит только от одного отложенного таймера браузера.
+        setInterval(() => {
+            if (window.activeMasterSession && !window.isAdminLoggedIn && isSubscriptionExpired(window.activeMasterSession)) updateSubscriptionGate();
+        }, 1000);
+        setInterval(() => { if ((window.activeMasterSession || window.subscriptionExpiredCode) && !window.isAdminLoggedIn) refreshActiveSubscription(); }, 10000);
+
+        let subscriptionRefreshInProgress = false;
+        async function refreshActiveSubscription() {
+            const code=String(window.activeMasterSession?.code || window.subscriptionExpiredCode || '').toUpperCase();
+            if (!code || window.isAdminLoggedIn || subscriptionRefreshInProgress || typeof refreshPublicAccessKeys !== 'function') return 'unavailable';
+            subscriptionRefreshInProgress=true;
+            try {
+                const ok=await refreshPublicAccessKeys();
+                if (!ok) return 'unavailable';
+                const currentCode=String(window.activeMasterSession?.code || window.subscriptionExpiredCode || '').toUpperCase();
+                if (window.isAdminLoggedIn || currentCode !== code) return 'cancelled';
+                const updated=window.ALLOWED_ACCESS_KEYS.find(item=>String(item.code || '').toUpperCase()===code);
+                if (!updated) return 'missing';
+                window.activeMasterSession={...window.activeMasterSession,...updated,role:'master'};
+                if (!isSubscriptionExpired(window.activeMasterSession) && !window.isSessionUnlocked) {
+                    saveAuthCodeToCache(updated.code);
+                    window.subscriptionExpiredCode = null;
+                    unlockSiteUI();
+                    applyUserAccessProfile(updated);
+                    updateLogoutButtonVisibility();
+                    return 'active';
+                }
+                updateSubscriptionGate();
+                return isSubscriptionExpired(updated) ? 'expired' : 'active';
+            } finally { subscriptionRefreshInProgress=false; }
+        }
+        async function checkSubscriptionRenewal() {
+            const status=document.getElementById('subscription-renewal-status');
+            if(status){status.textContent='Проверяем продление…';status.classList.remove('hidden');}
+            const result=await refreshActiveSubscription();
+            if(status && result !== 'active') {
+                status.textContent=result==='expired' ? 'Подписка ещё не продлена. Проверьте срок в админ-панели.' : result==='missing' ? 'Аккаунт не найден в базе. Обратитесь к администратору.' : 'Не удалось получить срок из базы. Проверьте интернет и повторите.';
+            }
+        }
+
+        function switchSubscriptionAccount() {
+            try { localStorage.removeItem(STORAGE_KEY_AUTH_CODE); } catch(e) {}
+            window.activeMasterSession = null;
+            window.subscriptionExpiredCode = null;
+            window.isSessionUnlocked = false;
+            window.isMasterEditorMode = false;
+            updateSubscriptionGate();
+            const input=document.getElementById('access-code-input'); if(input) input.value='';
+            lockSiteUI();
+        }
+
+        async function setMasterSubscription(index) {
+            if (!window.isAdminLoggedIn || window.isMasterEditorMode) return;
+            const profile=window.ALLOWED_ACCESS_KEYS[index];
+            const select=document.getElementById('subscription-term-'+index);
+            const duration=select && SUBSCRIPTION_DURATIONS[select.value];
+            if (!profile || !duration) return;
+            profile.subscriptionExpiresAt=Date.now()+duration;
+            saveKeysListToCache(); renderAccessKeysList();
+            if (!window.cloudSync || !window.cloudSync.enabled) {
+                showToast('Срок изменён только на этом устройстве: нет подключения к базе');
+                return;
+            }
+            const saved=await Promise.race([window.cloudSync.saveAll(),new Promise(resolve=>setTimeout(()=>resolve(null),12000))]);
+            showToast(saved === true ? `Срок подписки для «${profile.owner}» сохранён в базе` : 'Срок изменён локально, но сохранение в базе не подтверждено');
+        }
+
+        function applyUserAccessProfile(keyObj) {
+            if (!keyObj) return;
+            window.isMasterEditorMode = true;
+            window.activeMasterSession = { ...keyObj, role: 'master' };
+            if (!updateSubscriptionGate()) return;
+            window.isSessionUnlocked = true;
+            window.isMasterEditorMode = true;
+            updateMasterPaymentButtonUI();
+            refreshPricesForSessionAndUi();
+            if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.loadMasterPrices) {
+                window.cloudSync.loadMasterPrices(keyObj.code);
+            }
+            if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.loadMasterBlueprints) {
+                window.cloudSync.loadMasterBlueprints(keyObj.code);
+            }
+            calculateTotal();
+        }
+
+        function initAccessControl() {
+            const params = new URLSearchParams(window.location.search);
+            const urlKey = (params.get('key') || params.get('code') || '').trim().toUpperCase();
+            const savedCode = getSavedCachedAccessCode();
+            const candidateCode = urlKey || savedCode;
+
+            if (candidateCode) {
+                // Проверяем, не PIN ли это администратора
+                if (candidateCode === getStoredAdminPin().toUpperCase()) {
+                    window.isAdminLoggedIn = true;
+                    window.isMasterEditorMode = false;
+                    window.isSessionUnlocked = true;
+                    unlockSiteUI();
+                    updateHeaderRoleUI();
+                    updateLogoutButtonVisibility();
+                    return;
+                }
+
+                // Ищем мастера по PIN-коду
+                const found = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === candidateCode);
+                if (found) {
+                    saveAuthCodeToCache(found.code);
+                    window.isSessionUnlocked = true;
+                    unlockSiteUI();
+                    applyUserAccessProfile(found);
+                    return;
+                }
+            }
+
+            if (window.isAccessRestricted && !window.isAdminLoggedIn) {
+                window.isSessionUnlocked = false;
+                lockSiteUI();
+            } else {
+                unlockSiteUI();
+            }
+        }
+
+        async function verifyAccessCode(e) {
+            if (e) e.preventDefault();
+            const input = document.getElementById('access-code-input');
+            const errorEl = document.getElementById('access-code-error');
+            const code = (input ? input.value : '').trim().toUpperCase();
+
+            // 1. Вход по PIN-коду администратора
+            if (code === getStoredAdminPin().toUpperCase()) {
+                if (errorEl) errorEl.classList.add('hidden');
+                saveAuthCodeToCache(code);
+                window.isAdminLoggedIn = true;
+                window.isMasterEditorMode = false;
+                window.isSessionUnlocked = true;
+                window.activeMasterSession = null;
+                updateSubscriptionGate();
+                unlockSiteUI();
+                updateMasterPaymentButtonUI();
+                updateLogoutButtonVisibility();
+                refreshPricesForSessionAndUi();
+                showToast('Вы вошли как Администратор');
+                return;
+            }
+
+            // Дождаться серверного списка: локальный кэш может ещё не содержать новый PIN.
+            if (errorEl) { errorEl.textContent = 'Проверяем подключение к базе…'; errorEl.classList.remove('hidden'); }
+            const connected = await waitForCloudAccessKeys(true);
+            if (input && (input.value || '').trim().toUpperCase() !== code) return;
+            const found = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === code);
+            if (!connected && !found) {
+                if (errorEl) { errorEl.textContent = 'Не удалось проверить PIN. Проверьте подключение к интернету и попробуйте снова.'; errorEl.classList.remove('hidden'); }
+                return;
+            }
+            // 2. Вход по PIN-коду мастера
+            if (found) {
+                if (errorEl) errorEl.classList.add('hidden');
+                saveAuthCodeToCache(found.code);
+                window.isSessionUnlocked = true;
+                window.isAdminLoggedIn = false;
+                unlockSiteUI();
+                applyUserAccessProfile(found);
+                updateLogoutButtonVisibility();
+                if (!window.isSessionUnlocked) return;
+                showToast(`Добро пожаловать, ${found.owner}! Загружены ваши личные цены.`);
+            } else {
+                if (errorEl) { errorEl.textContent = 'Неверный или заблокированный PIN-код доступа'; errorEl.classList.remove('hidden'); }
+            }
+        }
+
+        function lockSiteSession() {
+            clearSavedAuthCache();
+            window.activeMasterSession = null;
+            window.isSessionUnlocked = false;
+            window.isAdminLoggedIn = false;
+            window.isMasterEditorMode = false;
+            window.MASTER_PRICES_MAP = {};
+            window.BLUEPRINTS_MAP = {};
+            blueprintState.rooms = [{id:'room_1',name:'Комната 1',vertices:[{x:100,y:100},{x:420,y:100},{x:420,y:340},{x:100,y:340}],items:[],diagonals:[]}];
+            blueprintState.activeRoomId='room_1';
+            blueprintState.pxPerMeter=80;blueprintState.zoom=1;
+            blueprintInitialViewCentered=false;
+            blueprintState.activeBlueprintId = null;
+
+            const accessInput = document.getElementById('access-code-input');
+            if (accessInput) accessInput.value = '';
+            const adminPinInput = document.getElementById('admin-pin-input');
+            if (adminPinInput) adminPinInput.value = '';
+            const bpNameInput = document.getElementById('blueprint-project-name');
+            if (bpNameInput) bpNameInput.value = '';
+
+            if (typeof closeAdminModal === 'function') closeAdminModal();
+            updateMasterPaymentButtonUI();
+            updateLogoutButtonVisibility();
+            refreshPricesForSessionAndUi();
+            lockSiteUI();
+        }
+
+        function updateLogoutButtonVisibility() {
+            const logoutBtn = document.getElementById('header-logout-btn');
+            if (!logoutBtn) return;
+            if (window.isSessionUnlocked || window.isAdminLoggedIn) {
+                logoutBtn.classList.remove('hidden');
+            } else {
+                logoutBtn.classList.add('hidden');
+            }
+        }
+
+        function toggleAccessRestriction(enabled) {
+            window.isAccessRestricted = Boolean(enabled);
+            try {
+                localStorage.setItem('decarat_access_locked_v1', String(window.isAccessRestricted));
+            } catch (e) {}
+            updateLogoutButtonVisibility();
+            if (!window.isAccessRestricted) {
+                unlockSiteUI();
+            }
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(window.isAccessRestricted ? 'Закрытый доступ по PIN-коду включён' : 'Свободный доступ к сайту открыт');
+        }
+
+        let creatingAccessKey = false;
+        async function createNewAccessKey() {
+            if (creatingAccessKey) return;
+            creatingAccessKey = true;
+            try {
+                const connected = await waitForCloudAccessKeys();
+                if (!connected) { showToast('База недоступна: новый доступ не создан. Проверьте подключение и повторите.'); return; }
+            const ownerInp = document.getElementById('new-key-owner');
+            const codeInp = document.getElementById('new-key-code');
+
+            const owner = (ownerInp ? ownerInp.value : '').trim() || 'Новый мастер';
+            const rawCode = (codeInp ? codeInp.value : '').trim().toUpperCase().replace(/\s+/g, '-');
+            const code = rawCode || `M${Math.floor(1000 + Math.random() * 9000)}`;
+
+            if (code === getStoredAdminPin().toUpperCase() || window.ALLOWED_ACCESS_KEYS.some(k => k.code.toUpperCase() === code)) {
+                showToast('Этот PIN-код уже занят');
+                return;
+            }
+
+            const term = document.getElementById('new-key-subscription')?.value || '30d';
+            const duration = SUBSCRIPTION_DURATIONS[term] || SUBSCRIPTION_DURATIONS['30d'];
+            window.ALLOWED_ACCESS_KEYS.push({ code, owner, role: 'master', discount: 0, subscriptionExpiresAt: Date.now() + duration });
+            saveKeysListToCache();
+            renderAccessKeysList();
+            updateAdminSidebarCounts();
+            // Дождаться подтверждения сервера; при задержке сохранить локальную запись и сообщить об этом.
+            const saved = await Promise.race([window.cloudSync.saveAll(), new Promise(resolve => setTimeout(() => resolve(null), 12000))]);
+            if (ownerInp) ownerInp.value = '';
+            if (codeInp) codeInp.value = '';
+            if (saved === true) showToast(`PIN-код «${code}» для мастера ${owner} сохранён в базе`);
+            else showToast(`PIN-код «${code}» создан локально, но запись в базе не подтверждена`);
+            } finally { creatingAccessKey = false; }
+        }
+
+        function deleteAccessKey(code) {
+            if (window.ALLOWED_ACCESS_KEYS.length <= 1) {
+                showToast('Должен оставаться хотя бы один PIN-код доступа');
+                return;
+            }
+            window.ALLOWED_ACCESS_KEYS = window.ALLOWED_ACCESS_KEYS.filter(k => k.code !== code);
+            saveKeysListToCache();
+            renderAccessKeysList();
+            updateAdminSidebarCounts();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(`PIN-код «${code}» удалён`);
+        }
+
+        function copyInviteLink(code) {
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            const inviteUrl = `${baseUrl}?key=${encodeURIComponent(code)}`;
+            const temp = document.createElement('textarea');
+            temp.value = inviteUrl;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`Ссылка входа для ${code} скопирована!`);
+        }
+
+        function renderAccessKeysList() {
+            const container = document.getElementById('admin-keys-list');
+            if (!container) return;
+
+            container.innerHTML = window.ALLOWED_ACCESS_KEYS.map((item, index) => {
+                const expires = item.subscriptionExpiresAt == null ? null : Number(item.subscriptionExpiresAt);
+                const status = expires === null ? 'Срок не задан (действующий доступ)' : isSubscriptionExpired(item) ? 'Подписка закончилась' : 'Действует до: ' + new Date(expires).toLocaleString('ru-RU');
+                return `
+                    <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.owner}</span>
+                            <span class="text-xs font-mono font-bold text-emerald-800 block">PIN: ${item.code}</span>
+                            <span class="text-xs font-bold ${isSubscriptionExpired(item) ? 'text-rose-600' : 'text-stone-600'} block">${status}</span>
+                            <div class="flex flex-wrap items-center gap-2 pt-2">
+                                <select id="subscription-term-${index}" aria-label="Срок подписки для ${item.owner}" class="admin-input-sm"><option value="30d">30 дней</option><option value="7d">7 дней</option><option value="90d">90 дней</option><option value="365d">365 дней</option><option value="1m">1 минута — тест</option></select>
+                                <button type="button" onclick="setMasterSubscription(${index})" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Назначить срок</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <button type="button" onclick="copyInviteLink('${item.code}')" class="px-3 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 transition whitespace-nowrap">
+                                Ссылка
+                            </button>
+                            <button type="button" onclick="openAdminEditModal('key', '', '${item.code}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center transition" title="Редактировать доступ">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            </button>
+                            <button type="button" onclick="deleteAccessKey('${item.code}')" class="w-9 h-9 rounded-xl bg-white border border-stone-200 hover:border-rose-300 hover:bg-rose-50 text-stone-400 hover:text-rose-600 flex items-center justify-center transition" title="Удалить доступ">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ================= МОДАЛЬНОЕ ОКНО И ВКЛАДКИ РЕДАКТОРА ЦЕН (АДМИН + МАСТЕР) =================
+        function configureDashboardRoleVisibility() {
+            const isMasterOnly = !window.isAdminLoggedIn && window.isMasterEditorMode && window.activeMasterSession;
+            
+            document.querySelectorAll('.admin-only-el').forEach(el => {
+                if (isMasterOnly) {
+                    el.classList.add('hidden');
+                } else {
+                    el.classList.remove('hidden');
+                }
+            });
+
+            const banner = document.getElementById('master-personal-prices-banner');
+            const titleEl = document.getElementById('dashboard-header-title');
+            const badgeEl = document.getElementById('dashboard-role-badge');
+            const subEl = document.getElementById('dashboard-header-subtitle');
+
+            if (isMasterOnly) {
+                if (banner) banner.classList.remove('hidden');
+                const bannerTitle = document.getElementById('master-banner-title');
+                if (bannerTitle) bannerTitle.textContent = `Персональный прайс-лист: ${window.activeMasterSession.owner}`;
+                if (titleEl) titleEl.textContent = `Настройка цен — ${window.activeMasterSession.owner}`;
+                if (badgeEl) badgeEl.textContent = 'МАСТЕР';
+                if (subEl) subEl.textContent = 'Ваши индивидуальные цены на полотна, светильники, профили и услуги';
+            } else {
+                if (banner) banner.classList.add('hidden');
+                if (titleEl) titleEl.textContent = 'Панель управления SIHA';
+                if (badgeEl) badgeEl.textContent = 'АДМИН';
+                if (subEl) subEl.textContent = 'Общий базовый каталог полотен, светильники, прайс-лист и PIN-коды мастеров';
+            }
+        }
+
+        function openAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            const authView = document.getElementById('admin-auth-view');
+            const dashView = document.getElementById('admin-dashboard-view');
+            if (!modal) return;
+
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+
+            // Если уже авторизован Админ или Мастер — открываем сразу их панель
+            if (window.isAdminLoggedIn || (window.isMasterEditorMode && window.activeMasterSession)) {
+                if (authView) authView.classList.add('hidden');
+                if (dashView) dashView.classList.remove('hidden');
+                configureDashboardRoleVisibility();
+                switchAdminTab('fabrics');
+                refreshAdminDashboardData();
+            } else {
+                if (authView) authView.classList.remove('hidden');
+                if (dashView) dashView.classList.add('hidden');
+                const pinInp = document.getElementById('admin-pin-input');
+                if (pinInp) {
+                    pinInp.value = '';
+                    setTimeout(() => pinInp.focus(), 50);
+                }
+            }
+        }
+
+        function closeAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+
+        async function handleAdminLogin(e) {
+            if (e) e.preventDefault();
+            const pinInp = document.getElementById('admin-pin-input');
+            const errEl = document.getElementById('admin-pin-error');
+            const entered = (pinInp ? pinInp.value : '').trim().toUpperCase();
+
+            // 1. Проверка PIN-кода администратора
+            if (entered === getStoredAdminPin().toUpperCase()) {
+                window.isAdminLoggedIn = true;
+                window.isMasterEditorMode = false;
+                window.isSessionUnlocked = true;
+                window.activeMasterSession = null;
+                updateSubscriptionGate();
+                saveAuthCodeToCache(entered);
+                if (errEl) errEl.classList.add('hidden');
+                unlockSiteUI();
+                updateMasterPaymentButtonUI();
+                updateLogoutButtonVisibility();
+                refreshPricesForSessionAndUi();
+
+                document.getElementById('admin-auth-view').classList.add('hidden');
+                document.getElementById('admin-dashboard-view').classList.remove('hidden');
+                configureDashboardRoleVisibility();
+                switchAdminTab('fabrics');
+                refreshAdminDashboardData();
+                showToast('Вы вошли в панель управления администратора!');
+                return;
+            }
+
+            // 2. Проверка PIN-кода мастера после загрузки актуального списка.
+            const connected = await waitForCloudAccessKeys(true);
+            if (pinInp && (pinInp.value || '').trim().toUpperCase() !== entered) return;
+            const foundMaster = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === entered);
+            if (!connected && !foundMaster) {
+                if (errEl) { errEl.textContent = 'База недоступна. Проверьте подключение и повторите.'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            if (errEl) errEl.textContent = 'Неверный пин-код';
+            if (foundMaster && isSubscriptionExpired(foundMaster)) {
+                if (errEl) errEl.classList.add('hidden');
+                window.isAdminLoggedIn = false;
+                saveAuthCodeToCache(foundMaster.code);
+                window.activeMasterSession = { ...foundMaster, role: 'master' };
+                updateSubscriptionGate();
+                return;
+            }
+            if (foundMaster) {
+                window.isAdminLoggedIn = false;
+                window.isMasterEditorMode = true;
+                window.isSessionUnlocked = true;
+                saveAuthCodeToCache(foundMaster.code);
+                if (errEl) errEl.classList.add('hidden');
+                unlockSiteUI();
+                applyUserAccessProfile(foundMaster, true);
+                updateLogoutButtonVisibility();
+
+                document.getElementById('admin-auth-view').classList.add('hidden');
+                document.getElementById('admin-dashboard-view').classList.remove('hidden');
+                configureDashboardRoleVisibility();
+                switchAdminTab('fabrics');
+                refreshAdminDashboardData();
+                showToast(`Открыт персональный редактор цен для мастера: ${foundMaster.owner}`);
+                return;
+            }
+
+            if (errEl) errEl.classList.remove('hidden');
+        }
+
+        function updateAdminPinCode() {
+            const newPinEl = document.getElementById('admin-new-pin-input');
+            const confirmPinEl = document.getElementById('admin-confirm-pin-input');
+            const newPin = (newPinEl ? newPinEl.value : '').trim();
+            const confirmPin = (confirmPinEl ? confirmPinEl.value : '').trim();
+
+            if (!newPin || newPin.length < 4) {
+                showToast('PIN-код должен содержать минимум 4 символа');
+                if (newPinEl) newPinEl.focus();
+                return;
+            }
+            if (newPin !== confirmPin) {
+                showToast('Введенные PIN-коды не совпадают');
+                if (confirmPinEl) confirmPinEl.focus();
+                return;
+            }
+
+            saveStoredAdminPin(newPin);
+            if (newPinEl) newPinEl.value = '';
+            if (confirmPinEl) confirmPinEl.value = '';
+            showToast('PIN-код администратора успешно обновлён и сохранён в БД');
+        }
+
+        function refreshAdminDashboardData() {
+            const lockCheckbox = document.getElementById('toggle-access-lock');
+            if (lockCheckbox) lockCheckbox.checked = Boolean(window.isAccessRestricted);
+            renderAdminFabricsList();
+            renderAdminLampsList();
+            populateAdminForm();
+            renderAccessKeysList();
+            updateAdminSidebarCounts();
+        }
+
+        function updateAdminSidebarCounts() {
+            const fEl = document.getElementById('nav-count-fabrics');
+            const lEl = document.getElementById('nav-count-lamps');
+            const kEl = document.getElementById('nav-count-keys');
+
+            if (fEl) fEl.textContent = `${FABRICS_LIST.length} поз.`;
+            if (lEl) {
+                const totalLamps = ['gx53', 'tube', 'track'].reduce((sum, k) => sum + (LAMP_VARIANTS_CATALOG[k]?.items?.length || 0), 0);
+                lEl.textContent = `${totalLamps} мод.`;
+            }
+            if (kEl) kEl.textContent = `${window.ALLOWED_ACCESS_KEYS.length} шт.`;
+        }
+
+        function switchAdminTab(tabKey) {
+            const sectionCopy = {
+                fabrics: ['Полотна', 'Управляйте ассортиментом и стоимостью материалов.'],
+                lamps: ['Светильники', 'Добавляйте модели и настраивайте цены на освещение.'],
+                prices: ['Профили и услуги', 'Изменяйте стоимость профилей, линий и дополнительных работ.'],
+                access: ['Доступ и подписки', 'Создавайте доступ мастерам и управляйте сроками подписки.'],
+                security: ['Безопасность', 'Изменяйте PIN-код администратора.']
+            };
+            const section = sectionCopy[tabKey];
+            const title = document.getElementById('siha-admin-section-title');
+            const description = document.getElementById('siha-admin-section-desc');
+            if (section && title) title.textContent = section[0];
+            if (section && description) description.textContent = section[1];
+            ['fabrics', 'lamps', 'prices', 'access', 'security'].forEach(key => {
+                const btn = document.getElementById(`tab-btn-${key}`);
+                const panel = document.getElementById(`admin-tab-${key}`);
+                if (btn) {
+                    if (key === tabKey) btn.classList.add('is-active');
+                    else btn.classList.remove('is-active');
+                }
+                if (panel) {
+                    if (key === tabKey) panel.classList.remove('hidden');
+                    else panel.classList.add('hidden');
+                }
+            });
+        }
+
+        function handleAdminImageFileUpload(inputEl, targetUrlInputId, onUploadedCallback) {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                const imgObj = new Image();
+                imgObj.onload = function () {
+                    const maxSide = 640;
+                    let w = imgObj.width;
+                    let h = imgObj.height;
+                    if (w > maxSide || h > maxSide) {
+                        if (w > h) {
+                            h = Math.round((h * maxSide) / w);
+                            w = maxSide;
+                        } else {
+                            w = Math.round((w * maxSide) / h);
+                            h = maxSide;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#f5f5f4';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(imgObj, 0, 0, w, h);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+                    if (targetUrlInputId) {
+                        const targetInp = document.getElementById(targetUrlInputId);
+                        if (targetInp) targetInp.value = compressedDataUrl;
+                    }
+                    if (typeof onUploadedCallback === 'function') {
+                        onUploadedCallback(compressedDataUrl);
+                    }
+                    inputEl.value = '';
+                    showToast('Фотография загружена');
+                };
+                imgObj.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function addNewFabricFromAdmin() {
+            const nameInput = document.getElementById('new-fabric-name');
+            const priceInput = document.getElementById('new-fabric-price');
+            const descInput = document.getElementById('new-fabric-desc');
+            const imgInput = document.getElementById('new-fabric-img');
+
+            const name = (nameInput ? nameInput.value : '').trim();
+            const badge = '';
+            const price = parseInt(priceInput ? priceInput.value : '0', 10);
+            const desc = (descInput ? descInput.value : '').trim() || 'Премиальное полотно для натяжного потолка';
+            const img = (imgInput ? imgInput.value : '').trim();
+
+            if (!name) {
+                showToast('Введите название нового полотна');
+                if (nameInput) nameInput.focus();
+                return;
+            }
+            if (isNaN(price) || price <= 0) {
+                showToast('Укажите корректную цену за м²');
+                if (priceInput) priceInput.focus();
+                return;
+            }
+
+            const newId = `fabric_custom_${Date.now()}`;
+            const newItem = {
+                id: newId,
+                name,
+                shortName: name,
+                desc,
+                price,
+                badge,
+                img,
+                placeholderTitle: name,
+                placeholderStyle: 'bg-stone-100 text-stone-600'
+            };
+
+            persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                if (isMaster) {
+                    if (!BASE_SHARED_FABRICS.some(f => f.id === newId)) {
+                        BASE_SHARED_FABRICS.push({ ...newItem });
+                    }
+                    if (!BASE_SHARED_PRICES.fabrics[newId]) {
+                        BASE_SHARED_PRICES.fabrics[newId] = { name, price };
+                    }
+                    bucket.fabrics[newId] = price;
+                } else {
+                    FABRICS_LIST.push(newItem);
+                    window.PRICES.fabrics[newId] = { name, price };
+                }
+            });
+
+            renderFabricsGrid();
+            renderAdminFabricsList();
+            updateAdminSidebarCounts();
+            calculateTotal();
+            updateHeroQuickPrice();
+
+            if (nameInput) nameInput.value = '';
+            if (priceInput) priceInput.value = '';
+            if (descInput) descInput.value = '';
+            if (imgInput) imgInput.value = '';
+
+            showToast(`Полотно «${name}» добавлено в каталог`);
+        }
+
+        function deleteFabricFromAdmin(fabricId) {
+            if (FABRICS_LIST.length <= 1) {
+                showToast('В каталоге должно оставаться хотя бы одно полотно');
+                return;
+            }
+
+            const target = FABRICS_LIST.find(f => f.id === fabricId);
+            FABRICS_LIST = FABRICS_LIST.filter(f => f.id !== fabricId);
+            window.FABRICS_LIST = FABRICS_LIST;
+            BASE_SHARED_FABRICS = BASE_SHARED_FABRICS.filter(f => f.id !== fabricId);
+            delete window.PRICES.fabrics[fabricId];
+            if (BASE_SHARED_PRICES.fabrics) delete BASE_SHARED_PRICES.fabrics[fabricId];
+
+            if (calcState.fabricKey === fabricId && FABRICS_LIST[0]) {
+                calcState.fabricKey = FABRICS_LIST[0].id;
+            }
+
+            saveFabricsCatalogToCache();
+            renderFabricsGrid();
+            renderAdminFabricsList();
+            updateAdminSidebarCounts();
+            calculateTotal();
+            updateHeroQuickPrice();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(`Полотно «${target ? target.name : ''}» удалено`);
+        }
+
+        function resetFabricsCatalogToDefault() {
+            const masterId = getCurrentMasterKeyId();
+            if (masterId) {
+                if (window.MASTER_PRICES_MAP && window.MASTER_PRICES_MAP[masterId]) {
+                    window.MASTER_PRICES_MAP[masterId].fabrics = {};
+                    saveMasterPricesMapToCache();
+                    if (window.cloudSync && window.cloudSync.enabled) {
+                        window.cloudSync.saveMasterPrices(masterId, window.MASTER_PRICES_MAP[masterId]);
+                    }
+                }
+                applyEffectivePricesForCurrentSession();
+                renderFabricsGrid();
+                renderAdminFabricsList();
+                calculateTotal();
+                updateHeroQuickPrice();
+                showToast('Ваши цены на полотна сброшены к базовым');
+                return;
+            }
+
+            FABRICS_LIST = JSON.parse(JSON.stringify(DEFAULT_FABRICS_LIST));
+            window.FABRICS_LIST = FABRICS_LIST;
+            BASE_SHARED_FABRICS = JSON.parse(JSON.stringify(DEFAULT_FABRICS_LIST));
+            FABRICS_LIST.forEach(f => {
+                window.PRICES.fabrics[f.id] = { name: f.shortName || f.name, price: f.price };
+                BASE_SHARED_PRICES.fabrics[f.id] = { name: f.shortName || f.name, price: f.price };
+            });
+            if (!FABRICS_LIST.some(f => f.id === calcState.fabricKey) && FABRICS_LIST[0]) {
+                calcState.fabricKey = FABRICS_LIST[0].id;
+            }
+
+            saveFabricsCatalogToCache();
+            renderFabricsGrid();
+            renderAdminFabricsList();
+            updateAdminSidebarCounts();
+            calculateTotal();
+            updateHeroQuickPrice();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast('Полотна восстановлены к стандартным');
+        }
+
+        function renderAdminFabricsList() {
+            const container = document.getElementById('admin-fabrics-list');
+            if (!container) return;
+            const isMasterMode = Boolean(getCurrentMasterKeyId());
+
+            container.innerHTML = FABRICS_LIST.map(item => {
+                const thumbHtml = item.img
+                    ? `<img src="${item.img}" alt="${item.name}" onerror="this.onerror=null;this.src=LAMP_FALLBACK_SVG" class="w-12 h-12 rounded-xl object-cover bg-stone-100 border border-stone-200 shrink-0">`
+                    : `<div class="w-12 h-12 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-[10px] font-bold text-stone-400 text-center px-1 shrink-0">Нет фото</div>`;
+
+                const deleteBtn = !isMasterMode ? `
+                    <button type="button" onclick="deleteFabricFromAdmin('${item.id}')" class="w-9 h-9 rounded-xl bg-white border border-stone-200 hover:border-rose-300 hover:bg-rose-50 text-stone-400 hover:text-rose-600 flex items-center justify-center transition" title="Удалить полотно">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                ` : '';
+
+                return `
+                    <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-4 min-w-0 flex-1 pr-2">
+                            ${thumbHtml}
+                            <div class="min-w-0 space-y-1.5 py-0.5">
+                                <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate leading-snug">${item.name}</span>
+                                <span class="text-[11px] text-stone-500 block truncate leading-relaxed">${item.desc || ''}</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4 shrink-0">
+                            <div class="flex items-center justify-center bg-stone-50 border border-stone-200 rounded-xl px-3.5 h-9">
+                                <span class="text-xs font-extrabold text-stone-900 whitespace-nowrap">${Number(item.price).toLocaleString('ru-RU')} ₽/м²</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button type="button" onclick="openAdminEditModal('fabric', '', '${item.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center transition" title="Изменить цену" aria-label="Изменить цену">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                                ${deleteBtn}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAdminLampsList() {
+            const container = document.getElementById('admin-lamps-list');
+            if (!container) return;
+            const isMasterMode = Boolean(getCurrentMasterKeyId());
+
+            const categories = [
+                { key: 'gx53', title: 'Встраиваемые споты GX53' },
+                { key: 'tube', title: 'Цилиндрические тубусы' },
+                { key: 'track', title: 'Магнитные трековые системы' }
+            ];
+
+            container.innerHTML = categories.map(catMeta => {
+                const items = LAMP_VARIANTS_CATALOG[catMeta.key]?.items || [];
+                const rowsHtml = items.map(item => {
+                    const deleteBtn = !isMasterMode ? `
+                        <button type="button" onclick="deleteLampVariantFromAdmin('${catMeta.key}', '${item.id}')" class="w-9 h-9 rounded-xl bg-white border border-stone-200 hover:border-rose-300 hover:bg-rose-50 text-stone-400 hover:text-rose-600 flex items-center justify-center transition" title="Удалить светильник">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    ` : '';
+
+                    return `
+                        <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                            <div class="flex items-center gap-4 min-w-0 flex-1 pr-2">
+                                <img src="${item.img}" alt="${item.name}" onerror="this.onerror=null;this.src=LAMP_FALLBACK_SVG" class="w-12 h-12 rounded-xl object-cover bg-stone-100 border border-stone-200 shrink-0">
+                                <div class="min-w-0 space-y-1.5 py-0.5">
+                                    <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate leading-snug">${item.name}</span>
+                                    <span class="text-[11px] text-stone-500 block truncate leading-relaxed">${item.desc}</span>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-4 shrink-0">
+                                <div class="flex items-center justify-center bg-stone-50 border border-stone-200 rounded-xl px-3.5 h-9">
+                                    <span class="text-xs font-extrabold text-stone-900 whitespace-nowrap">${Number(item.price).toLocaleString('ru-RU')} ₽/${item.unit}</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <button type="button" onclick="openAdminEditModal('lamp', '${catMeta.key}', '${item.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center transition" title="Изменить цену" aria-label="Изменить цену">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    ${deleteBtn}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between px-1">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">${catMeta.title}</span>
+                            <span class="text-[11px] font-semibold text-stone-400">${items.length} шт.</span>
+                        </div>
+                        <div class="space-y-4">${rowsHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        let currentEditModalImg = '';
+
+        function renderEditModalPhotoPreview() {
+            const previewBox = document.getElementById('edit-item-photo-preview');
+            const removeBtn = document.getElementById('edit-item-remove-photo-btn');
+            if (!previewBox) return;
+
+            if (currentEditModalImg) {
+                previewBox.innerHTML = `<img src="${currentEditModalImg}" alt="Фото" onerror="this.onerror=null;this.src=LAMP_FALLBACK_SVG" class="w-full h-full object-cover">`;
+                if (removeBtn) removeBtn.classList.remove('hidden');
+            } else {
+                previewBox.innerHTML = `<span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span>`;
+                if (removeBtn) removeBtn.classList.add('hidden');
+            }
+        }
+
+        function handleEditModalFileUpload(inputEl) {
+            handleAdminImageFileUpload(inputEl, null, (dataUrl) => {
+                currentEditModalImg = dataUrl;
+                renderEditModalPhotoPreview();
+            });
+        }
+
+        function clearEditModalPhoto() {
+            currentEditModalImg = '';
+            renderEditModalPhotoPreview();
+        }
+
+        function openAdminEditModal(itemType, catKey, itemId) {
+            const modal = document.getElementById('admin-edit-item-modal');
+            if (!modal) return;
+
+            const isMasterMode = Boolean(getCurrentMasterKeyId());
+
+            document.getElementById('edit-item-type').value = itemType;
+            document.getElementById('edit-item-cat').value = catKey || '';
+            document.getElementById('edit-item-id').value = itemId;
+
+            const nameLabel = document.getElementById('edit-item-name-label');
+            const nameInput = document.getElementById('edit-item-name');
+            const descLabel = document.getElementById('edit-item-desc-label');
+            const descWrap = descLabel ? descLabel.parentElement : null;
+            const unitWrap = document.getElementById('edit-item-unit-wrap');
+            const serviceUnitWrap = document.getElementById('edit-item-service-unit-wrap');
+            const photoBox = document.getElementById('edit-item-photo-box');
+            const priceRow = document.getElementById('edit-item-price-row');
+            const priceLabel = document.getElementById('edit-item-price-label');
+            const priceInput = document.getElementById('edit-item-price');
+            const codeInput = document.getElementById('edit-item-desc');
+
+            priceInput.disabled = false;
+            priceInput.step = '10';
+            priceInput.max = '';
+            nameInput.disabled = isMasterMode && itemType !== 'key';
+            codeInput.disabled = isMasterMode && itemType !== 'key';
+            codeInput.classList.remove('uppercase', 'font-mono');
+            if (descWrap) descWrap.classList.remove('hidden');
+            if (priceRow) priceRow.classList.remove('hidden');
+            if (serviceUnitWrap) serviceUnitWrap.classList.add('hidden');
+
+            if (itemType === 'fabric') {
+                const item = FABRICS_LIST.find(f => f.id === itemId);
+                if (!item) return;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на полотно' : 'Каталог полотен';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать полотно';
+                if (nameLabel) nameLabel.textContent = 'Название полотна';
+                if (descLabel) descLabel.textContent = 'Краткое описание';
+                nameInput.value = item.name || '';
+                codeInput.value = item.desc || '';
+                priceInput.value = item.price || 0;
+                if (priceLabel) priceLabel.textContent = isMasterMode ? 'Ваша цена (₽ / м²)' : 'Цена (₽ / м²)';
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) {
+                    if (isMasterMode) photoBox.classList.add('hidden');
+                    else photoBox.classList.remove('hidden');
+                }
+
+                currentEditModalImg = item.img || '';
+                renderEditModalPhotoPreview();
+            } else if (itemType === 'lamp') {
+                const cat = LAMP_VARIANTS_CATALOG[catKey];
+                const item = cat && cat.items.find(v => v.id === itemId);
+                if (!item) return;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на светильник' : 'Каталог светильников';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать светильник';
+                if (nameLabel) nameLabel.textContent = 'Название модели';
+                if (descLabel) descLabel.textContent = 'Краткое описание';
+                nameInput.value = item.name || '';
+                codeInput.value = item.desc || '';
+                priceInput.value = item.price || 0;
+                document.getElementById('edit-item-unit').value = item.unit || 'шт';
+                if (priceLabel) priceLabel.textContent = isMasterMode ? `Ваша цена (₽ / ${item.unit || 'шт'})` : 'Цена (₽)';
+                if (unitWrap) {
+                    if (isMasterMode) unitWrap.classList.add('hidden');
+                    else unitWrap.classList.remove('hidden');
+                }
+                if (photoBox) {
+                    if (isMasterMode) photoBox.classList.add('hidden');
+                    else photoBox.classList.remove('hidden');
+                }
+
+                currentEditModalImg = (item.img && item.img !== LAMP_FALLBACK_SVG) ? item.img : '';
+                renderEditModalPhotoPreview();
+            } else if (itemType === 'profile') {
+                const profObj = window.PRICES.profiles[itemId];
+                if (!profObj) return;
+
+                const currentPrice = profObj.price || 0;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на профиль' : 'Профильные системы';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать профиль';
+                if (nameLabel) nameLabel.textContent = 'Название профиля';
+                if (descWrap) descWrap.classList.add('hidden');
+                nameInput.value = profObj.name || '';
+                priceInput.value = currentPrice;
+                if (priceLabel) priceLabel.textContent = isMasterMode ? 'Ваша цена (₽ / пог. м)' : 'Цена (₽ / пог. м)';
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) photoBox.classList.add('hidden');
+            } else if (itemType === 'led') {
+                const ledObj = window.PRICES.led[itemId];
+                if (!ledObj) return;
+
+                const currentPrice = ledObj.price || 0;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на LED-ленту' : 'Светодиодная подсветка';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать LED-ленту';
+                if (nameLabel) nameLabel.textContent = 'Название LED-ленты';
+                if (descWrap) descWrap.classList.add('hidden');
+                nameInput.value = ledObj.name || '';
+                priceInput.value = currentPrice;
+                if (priceLabel) priceLabel.textContent = isMasterMode ? 'Ваша цена (₽ / пог. м)' : 'Цена (₽ / пог. м)';
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) photoBox.classList.add('hidden');
+            } else if (itemType === 'service') {
+                const svc = getExtraServiceById(itemId);
+                if (!svc) return;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на услугу' : 'Дополнительные услуги';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать услугу';
+                if (nameLabel) nameLabel.textContent = 'Название услуги';
+                if (descLabel) descLabel.textContent = 'Краткое описание';
+                nameInput.value = svc.name || '';
+                codeInput.value = svc.desc || '';
+                priceInput.value = svc.price || 0;
+                if (priceLabel) priceLabel.textContent = isMasterMode ? 'Ваша цена (₽)' : 'Цена (₽)';
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) photoBox.classList.add('hidden');
+                if (serviceUnitWrap) {
+                    if (svc.inStep4 && !isMasterMode) {
+                        serviceUnitWrap.classList.remove('hidden');
+                        document.getElementById('edit-item-service-unit').value = svc.unit || 'fixed';
+                    } else {
+                        serviceUnitWrap.classList.add('hidden');
+                    }
+                }
+            } else if (itemType === 'curtain') {
+                const curtainItem = CURTAINS_LIST.find(c => c.id === itemId);
+                if (!curtainItem) return;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на гардину' : 'Каталог гардин';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать гардину';
+                if (nameLabel) nameLabel.textContent = 'Название гардины';
+                if (descLabel) descLabel.textContent = 'Краткое описание';
+                nameInput.value = curtainItem.name || '';
+                codeInput.value = curtainItem.desc || '';
+                priceInput.value = curtainItem.price || 0;
+                if (priceLabel) priceLabel.textContent = isMasterMode ? 'Ваша цена (₽ / пог. м)' : 'Цена (₽ / пог. м)';
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) photoBox.classList.add('hidden');
+            } else if (itemType === 'lightline') {
+                const llItem = LIGHT_LINES_LIST.find(l => l.id === itemId);
+                if (!llItem) return;
+
+                document.getElementById('edit-modal-subtitle').textContent = isMasterMode ? 'Моя цена на световые линии' : 'Световые линии';
+                document.getElementById('edit-modal-title').textContent = isMasterMode ? 'Указать свою цену' : 'Редактировать оттенок';
+                if (nameLabel) nameLabel.textContent = 'Название оттенка';
+                if (descWrap) descWrap.classList.add('hidden');
+                nameInput.value = llItem.name || '';
+                priceInput.value = llItem.price || 0;
+                if (priceLabel) priceLabel.textContent = isMasterMode ? 'Ваша цена (₽ / пог. м)' : 'Цена (₽ / пог. м)';
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) photoBox.classList.add('hidden');
+            } else if (itemType === 'key') {
+                const keyItem = window.ALLOWED_ACCESS_KEYS.find(k => k.code === itemId);
+                if (!keyItem) return;
+
+                nameInput.disabled = false;
+                codeInput.disabled = false;
+                document.getElementById('edit-modal-subtitle').textContent = 'Доступ мастеров';
+                document.getElementById('edit-modal-title').textContent = 'Редактировать доступ мастера';
+                if (nameLabel) nameLabel.textContent = 'Имя мастера';
+                if (descLabel) descLabel.textContent = 'PIN-код / Ключ входа';
+                nameInput.value = keyItem.owner || '';
+                codeInput.value = keyItem.code || '';
+                codeInput.classList.add('uppercase', 'font-mono');
+                if (priceRow) priceRow.classList.add('hidden');
+                if (unitWrap) unitWrap.classList.add('hidden');
+                if (photoBox) photoBox.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+            setTimeout(() => {
+                if (itemType === 'key') {
+                    nameInput.focus();
+                    nameInput.select();
+                } else {
+                    priceInput.focus();
+                    priceInput.select();
+                }
+            }, 50);
+        }
+
+        function closeAdminEditModal() {
+            const modal = document.getElementById('admin-edit-item-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+
+        function saveAdminEditedItem(e) {
+            if (e) e.preventDefault();
+
+            const itemType = document.getElementById('edit-item-type').value;
+            const catKey = document.getElementById('edit-item-cat').value;
+            const itemId = document.getElementById('edit-item-id').value;
+
+            const name = document.getElementById('edit-item-name').value.trim();
+            const desc = document.getElementById('edit-item-desc').value.trim();
+            const price = Math.max(0, parseInt(document.getElementById('edit-item-price').value, 10) || 0);
+
+            if (!name) {
+                showToast('Заполните обязательное поле');
+                return;
+            }
+
+            if (itemType === 'fabric') {
+                const item = FABRICS_LIST.find(f => f.id === itemId);
+                if (!item) return;
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.fabrics[itemId] = price;
+                    } else {
+                        item.name = name;
+                        item.shortName = name;
+                        item.placeholderTitle = name;
+                        item.desc = desc;
+                        item.price = price;
+                        item.badge = '';
+                        item.img = currentEditModalImg;
+
+                        if (window.PRICES.fabrics[itemId]) {
+                            window.PRICES.fabrics[itemId].name = name;
+                            window.PRICES.fabrics[itemId].price = price;
+                        } else {
+                            window.PRICES.fabrics[itemId] = { name, price };
+                        }
+                    }
+                });
+
+                renderFabricsGrid();
+                renderAdminFabricsList();
+                calculateTotal();
+                updateHeroQuickPrice();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на «${name}» сохранена в БД` : `Товар «${name}» обновлён`);
+            } else if (itemType === 'lamp') {
+                const cat = LAMP_VARIANTS_CATALOG[catKey];
+                const item = cat && cat.items.find(v => v.id === itemId);
+                if (!item) return;
+
+                const unit = document.getElementById('edit-item-unit').value || 'шт';
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.lamps[itemId] = price;
+                    } else {
+                        item.name = name;
+                        item.desc = desc;
+                        item.price = price;
+                        item.unit = unit;
+                        item.img = currentEditModalImg || LAMP_FALLBACK_SVG;
+
+                        if (item.isBasePriceLinked && window.PRICES.lamps[catKey]) {
+                            window.PRICES.lamps[catKey].price = price;
+                        }
+                    }
+                });
+
+                updateUiPriceLabels();
+                renderAdminLampsList();
+                if (window.activeLampCategory === catKey) {
+                    renderLampVariantsGrid(catKey);
+                }
+                calculateTotal();
+                updateHeroQuickPrice();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на «${name}» сохранена в БД` : `Товар «${name}» обновлён`);
+            } else if (itemType === 'profile') {
+                const profObj = window.PRICES.profiles[itemId];
+                if (!profObj) return;
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.profiles[itemId] = price;
+                    } else {
+                        profObj.name = name;
+                        profObj.price = price;
+                    }
+                });
+
+                populateAdminForm();
+                updateUiPriceLabels();
+                calculateTotal();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на профиль сохранена в БД` : `Профиль «${name}» обновлён`);
+            } else if (itemType === 'led') {
+                const ledObj = window.PRICES.led[itemId];
+                if (!ledObj) return;
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.led[itemId] = price;
+                    } else {
+                        ledObj.name = name;
+                        ledObj.price = price;
+                    }
+                });
+
+                populateAdminForm();
+                updateUiPriceLabels();
+                calculateTotal();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на LED-ленту сохранена в БД` : `LED-лента «${name}» обновлена`);
+            } else if (itemType === 'service') {
+                const svc = getExtraServiceById(itemId);
+                if (!svc) return;
+
+                const nextUnit = svc.inStep4
+                    ? ((document.getElementById('edit-item-service-unit')?.value) || svc.unit || 'fixed')
+                    : (svc.unit || 'fixed');
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.extras[itemId] = price;
+                    } else {
+                        svc.name = name;
+                        svc.desc = desc;
+                        svc.price = price;
+                        svc.unit = nextUnit;
+                        if (window.PRICES.extras && Object.prototype.hasOwnProperty.call(window.PRICES.extras, itemId)) {
+                            window.PRICES.extras[itemId] = price;
+                        }
+                    }
+                });
+
+                renderAdminExtraServicesList();
+                updateUiPriceLabels();
+                calculateTotal();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на услугу сохранена в БД` : `Услуга «${name}» обновлена`);
+            } else if (itemType === 'curtain') {
+                const curtainItem = CURTAINS_LIST.find(c => c.id === itemId);
+                if (!curtainItem) return;
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.curtains[itemId] = price;
+                    } else {
+                        curtainItem.name = name;
+                        curtainItem.desc = desc;
+                        curtainItem.price = price;
+                    }
+                });
+
+                renderAdminCurtainsList();
+                updateUiPriceLabels();
+                calculateTotal();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на гардину сохранена в БД` : `Гардина «${name}» обновлена`);
+            } else if (itemType === 'lightline') {
+                const llItem = LIGHT_LINES_LIST.find(l => l.id === itemId);
+                if (!llItem) return;
+
+                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                    if (isMaster) {
+                        bucket.lightLines[itemId] = price;
+                    } else {
+                        llItem.name = name;
+                        llItem.price = price;
+                    }
+                });
+
+                renderAdminLightLinesList();
+                updateUiPriceLabels();
+                calculateTotal();
+                showToast(getCurrentMasterKeyId() ? `Ваша цена на световые линии сохранена в БД` : `Оттенок «${name}» обновлён`);
+            } else if (itemType === 'key') {
+                const keyItem = window.ALLOWED_ACCESS_KEYS.find(k => k.code === itemId);
+                if (!keyItem) return;
+
+                const newCode = desc.toUpperCase().replace(/\s+/g, '-') || keyItem.code;
+                if (newCode !== keyItem.code && (newCode === getStoredAdminPin().toUpperCase() || window.ALLOWED_ACCESS_KEYS.some(k => k.code.toUpperCase() === newCode))) {
+                    showToast('Такой PIN-код уже существует');
+                    return;
+                }
+
+                if (newCode !== keyItem.code && window.MASTER_PRICES_MAP && window.MASTER_PRICES_MAP[keyItem.code.toUpperCase()]) {
+                    window.MASTER_PRICES_MAP[newCode] = JSON.parse(JSON.stringify(window.MASTER_PRICES_MAP[keyItem.code.toUpperCase()]));
+                    delete window.MASTER_PRICES_MAP[keyItem.code.toUpperCase()];
+                    saveMasterPricesMapToCache();
+                }
+
+                keyItem.owner = name;
+                keyItem.code = newCode;
+                keyItem.role = 'master';
+                keyItem.discount = 0;
+
+                saveKeysListToCache();
+                renderAccessKeysList();
+                if (window.activeMasterSession && window.activeMasterSession.code === itemId) {
+                    applyUserAccessProfile(keyItem, false);
+                }
+                if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+                showToast(`Доступ мастера «${name}» обновлён`);
+            }
+
+            closeAdminEditModal();
+        }
+
+        let newLampUploadedImg = '';
+
+        function renderNewLampPhotoPreview() {
+            const previewBox = document.getElementById('new-lamp-photo-preview');
+            const removeBtn = document.getElementById('new-lamp-remove-photo-btn');
+            const urlInput = document.getElementById('new-lamp-photo-url');
+            if (!previewBox) return;
+            const img = (urlInput && urlInput.value.trim()) || newLampUploadedImg;
+            previewBox.textContent = '';
+            if (img) {
+                const photo = document.createElement('img');
+                photo.alt = 'Фото'; photo.className = 'w-full h-full object-cover';
+                photo.onerror = () => { photo.onerror = null; photo.src = LAMP_FALLBACK_SVG; };
+                photo.src = img; previewBox.appendChild(photo);
+                if (removeBtn) removeBtn.classList.remove('hidden');
+            } else {
+                previewBox.innerHTML = '<span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span>';
+                if (removeBtn) removeBtn.classList.add('hidden');
+            }
+        }
+        function handleNewLampPhotoUrl() {
+            const input = document.getElementById('new-lamp-photo-url');
+            if (input && input.value.trim()) {
+                newLampUploadedImg = '';
+                const file = document.getElementById('new-lamp-photo-file');
+                if (file) file.value = '';
+            }
+            renderNewLampPhotoPreview();
+        }
+        function handleNewLampFileUpload(inputEl) {
+            handleAdminImageFileUpload(inputEl, null, (dataUrl) => {
+                newLampUploadedImg = dataUrl;
+                const url = document.getElementById('new-lamp-photo-url');
+                if (url) url.value = '';
+                renderNewLampPhotoPreview();
+            });
+        }
+        function clearNewLampPhoto() {
+            newLampUploadedImg = '';
+            const url = document.getElementById('new-lamp-photo-url');
+            const file = document.getElementById('new-lamp-photo-file');
+            if (url) url.value = ''; if (file) file.value = '';
+            renderNewLampPhotoPreview();
+        }
+
+        function addNewLampVariantFromAdmin() {
+            const catSelect = document.getElementById('new-lamp-category');
+            const nameInput = document.getElementById('new-lamp-name');
+            const priceInput = document.getElementById('new-lamp-price');
+            const unitSelect = document.getElementById('new-lamp-unit');
+            const descInput = document.getElementById('new-lamp-desc');
+
+            const catKey = catSelect ? catSelect.value : 'gx53';
+            const name = (nameInput ? nameInput.value : '').trim();
+            const price = parseInt(priceInput ? priceInput.value : '0', 10);
+            const unit = unitSelect ? unitSelect.value : 'шт';
+            const desc = (descInput ? descInput.value : '').trim() || 'Светильник для натяжного потолка';
+            const urlInput = document.getElementById('new-lamp-photo-url');
+            const photoUrl = urlInput ? urlInput.value.trim() : '';
+            if (photoUrl) {
+                try { const parsed = new URL(photoUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('protocol'); }
+                catch (e) { showToast('Укажите ссылку на фото, начинающуюся с http:// или https://'); if (urlInput) urlInput.focus(); return; }
+            }
+            const img = photoUrl || newLampUploadedImg || LAMP_FALLBACK_SVG;
+
+            if (!name) {
+                showToast('Введите название светильника');
+                if (nameInput) nameInput.focus();
+                return;
+            }
+            if (isNaN(price) || price <= 0) {
+                showToast('Укажите корректную цену светильника');
+                if (priceInput) priceInput.focus();
+                return;
+            }
+
+            const newId = `${catKey}_custom_${Date.now()}`;
+            const newItem = {
+                id: newId,
+                name,
+                desc,
+                unit,
+                price,
+                img
+            };
+
+            persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                if (isMaster) {
+                    if (BASE_SHARED_LAMPS[catKey] && !BASE_SHARED_LAMPS[catKey].items.some(v => v.id === newId)) {
+                        BASE_SHARED_LAMPS[catKey].items.push({ ...newItem });
+                    }
+                    bucket.lamps[newId] = price;
+                } else {
+                    LAMP_VARIANTS_CATALOG[catKey].items.push(newItem);
+                }
+            });
+            calcState.lampVariants[newId] = 0;
+
+            updateUiPriceLabels();
+            renderAdminLampsList();
+            updateAdminSidebarCounts();
+            if (window.activeLampCategory === catKey) {
+                renderLampVariantsGrid(catKey);
+            }
+
+            if (nameInput) nameInput.value = '';
+            if (priceInput) priceInput.value = '';
+            if (descInput) descInput.value = '';
+            clearNewLampPhoto();
+
+            showToast(`Светильник «${name}» добавлен`);
+        }
+
+        function deleteLampVariantFromAdmin(catKey, variantId) {
+            const cat = LAMP_VARIANTS_CATALOG[catKey];
+            if (!cat) return;
+            if (cat.items.length <= 1) {
+                showToast('В разделе должен оставаться хотя бы один светильник');
+                return;
+            }
+
+            const target = cat.items.find(v => v.id === variantId);
+            cat.items = cat.items.filter(v => v.id !== variantId);
+            if (BASE_SHARED_LAMPS[catKey]) {
+                BASE_SHARED_LAMPS[catKey].items = BASE_SHARED_LAMPS[catKey].items.filter(v => v.id !== variantId);
+            }
+            delete calcState.lampVariants[variantId];
+            if (cat.defaultVariantId === variantId && cat.items[0]) {
+                cat.defaultVariantId = cat.items[0].id;
+            }
+
+            saveLampCatalogToCache();
+            syncCategoryCountersUI();
+            updateUiPriceLabels();
+            renderAdminLampsList();
+            updateAdminSidebarCounts();
+            calculateTotal();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(`Светильник «${target ? target.name : ''}» удалён`);
+        }
+
+        function resetLampCatalogToDefault() {
+            const masterId = getCurrentMasterKeyId();
+            if (masterId) {
+                if (window.MASTER_PRICES_MAP && window.MASTER_PRICES_MAP[masterId]) {
+                    window.MASTER_PRICES_MAP[masterId].lamps = {};
+                    saveMasterPricesMapToCache();
+                    if (window.cloudSync && window.cloudSync.enabled) {
+                        window.cloudSync.saveMasterPrices(masterId, window.MASTER_PRICES_MAP[masterId]);
+                    }
+                }
+                applyEffectivePricesForCurrentSession();
+                syncCategoryCountersUI();
+                updateUiPriceLabels();
+                renderAdminLampsList();
+                calculateTotal();
+                showToast('Ваши цены на светильники сброшены к базовым');
+                return;
+            }
+
+            LAMP_VARIANTS_CATALOG = JSON.parse(JSON.stringify(DEFAULT_LAMP_VARIANTS_CATALOG));
+            window.LAMP_VARIANTS_CATALOG = LAMP_VARIANTS_CATALOG;
+            BASE_SHARED_LAMPS = JSON.parse(JSON.stringify(DEFAULT_LAMP_VARIANTS_CATALOG));
+            saveLampCatalogToCache();
+            syncCategoryCountersUI();
+            updateUiPriceLabels();
+            renderAdminLampsList();
+            updateAdminSidebarCounts();
+            calculateTotal();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast('Каталог светильников сброшен к стандартному');
+        }
+
+        function updateActiveCardStyles() {
+            document.querySelectorAll('.fabric-card').forEach(card => {
+                const radio = card.querySelector('input[type="radio"]');
+                if (radio && radio.checked) {
+                    card.classList.remove('border-stone-200', 'hover:border-emerald-300');
+                    card.classList.add('border-emerald-600', 'bg-emerald-50/40', 'shadow-sm');
+                } else {
+                    card.classList.remove('border-emerald-600', 'bg-emerald-50/40', 'shadow-sm');
+                    card.classList.add('border-stone-200', 'hover:border-emerald-300');
+                }
+            });
+
+            document.querySelectorAll('.led-temp-card').forEach(card => {
+                const radio = card.querySelector('input[type="radio"]');
+                if (radio && radio.checked) {
+                    card.classList.remove('border-stone-700', 'bg-stone-850');
+                    card.classList.add('border-emerald-400', 'bg-stone-800');
+                } else {
+                    card.classList.remove('border-emerald-400', 'bg-stone-800');
+                    card.classList.add('border-stone-700', 'bg-stone-850');
+                }
+            });
+        }
+
+        const TRACK_SLIDER_META = [
+            {
+                profileKey: 'recessedTrack',
+                stateKey: 'recessedTrackLength',
+                titleId: 'lbl-recessed-track-slider-title',
+                priceId: 'lbl-recessed-track-price',
+                adminLabelId: 'lbl-admin-profile-recessedTrack',
+                adminValueId: 'val-admin-profile-recessedTrack'
+            },
+            {
+                profileKey: 'magneticTrack',
+                stateKey: 'magneticTrackLength',
+                titleId: 'lbl-magnetic-track-slider-title',
+                priceId: 'lbl-magnetic-track-price',
+                adminLabelId: 'lbl-admin-profile-magneticTrack',
+                adminValueId: 'val-admin-profile-magneticTrack'
+            }
+        ];
+
+        function getProfileConfig(profileKey) {
+            return window.PRICES.profiles[profileKey] || DEFAULT_PRICES.profiles[profileKey];
+        }
+
+        function renderCurtainsSelect() {
+            const selectEl = document.getElementById('curtain-type-select');
+            const priceEl = document.getElementById('lbl-curtain-price');
+            if (!CURTAINS_LIST.some(c => c.id === calcState.curtainType) && CURTAINS_LIST[0]) {
+                calcState.curtainType = CURTAINS_LIST[0].id;
+            }
+            if (selectEl) {
+                selectEl.innerHTML = CURTAINS_LIST.map(c =>
+                    `<option value="${c.id}">${c.name} — ${Number(c.price).toLocaleString('ru-RU')} ₽/м.п.</option>`
+                ).join('');
+                selectEl.value = calcState.curtainType;
+            }
+            const activeCurtain = getCurtainById(calcState.curtainType);
+            if (priceEl && activeCurtain) {
+                priceEl.textContent = Number(activeCurtain.price).toLocaleString('ru-RU');
+            }
+        }
+
+        function renderLightLinesShades() {
+            const box = document.getElementById('light-lines-shades-box');
+            const priceEl = document.getElementById('lbl-light-lines-price');
+            if (!LIGHT_LINES_LIST.some(l => l.id === calcState.lightLinesShade) && LIGHT_LINES_LIST[0]) {
+                calcState.lightLinesShade = LIGHT_LINES_LIST[0].id;
+            }
+            if (box) {
+                box.innerHTML = LIGHT_LINES_LIST.map(item => {
+                    const isActive = item.id === calcState.lightLinesShade;
+                    const cls = isActive
+                        ? 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-900 border border-emerald-500 shadow-sm flex items-center gap-1.5 transition'
+                        : 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-stone-50 text-stone-600 hover:text-stone-900 border border-stone-200 hover:border-stone-300 flex items-center gap-1.5 transition';
+                    return `
+                        <button type="button" onclick="selectLightLinesShade('${item.id}')" aria-pressed="${isActive}" class="${cls}">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: ${item.color || '#fcd34d'}; border: 1px solid rgba(0,0,0,0.18);"></span>
+                            <span>${item.name}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+            const activeShade = getLightLineById(calcState.lightLinesShade);
+            if (priceEl && activeShade) {
+                priceEl.textContent = Number(activeShade.price).toLocaleString('ru-RU');
+            }
+        }
+
+        function updateUiPriceLabels() {
+            syncVariantBasePricesWithAdmin();
+
+            const setTxt = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+
+            renderFabricsGrid();
+            renderCurtainsSelect();
+            renderLightLinesShades();
+
+            // Синхронизация названий и цен новых ползунков 1-го шага с профилями из админки
+            setTxt('lbl-shadow-profile-slider-title', `${window.PRICES.profiles.shadow.name}:`);
+            setTxt('lbl-shadow-profile-price', window.PRICES.profiles.shadow.price);
+            setTxt('lbl-floating-contour-slider-title', `${window.PRICES.profiles.floating.name}:`);
+            setTxt('lbl-floating-contour-price', window.PRICES.profiles.floating.price);
+            TRACK_SLIDER_META.forEach(item => {
+                const prof = getProfileConfig(item.profileKey);
+                setTxt(item.titleId, `${prof.name}:`);
+                setTxt(item.priceId, Number(prof.price).toLocaleString('ru-RU'));
+            });
+
+            const ledSelect = document.getElementById('led-type');
+            if (ledSelect) {
+                const optSingle = ledSelect.querySelector('option[value="single"]');
+                const optRgb = ledSelect.querySelector('option[value="rgb"]');
+                const optCct = ledSelect.querySelector('option[value="cct"]');
+                if (optSingle) optSingle.textContent = `${window.PRICES.led.single.name} — ${window.PRICES.led.single.price.toLocaleString('ru-RU')} ₽/м`;
+                if (optRgb) optRgb.textContent = `${window.PRICES.led.rgb.name} — ${window.PRICES.led.rgb.price.toLocaleString('ru-RU')} ₽/м`;
+                if (optCct) optCct.textContent = `${window.PRICES.led.cct.name} — ${window.PRICES.led.cct.price.toLocaleString('ru-RU')} ₽/м`;
+            }
+
+            const chandelierSvc = getExtraServiceById('chandelier');
+            const chandelierPrice = chandelierSvc ? chandelierSvc.price : window.PRICES.extras.chandelier;
+            const chandelierName = chandelierSvc ? chandelierSvc.name : 'Монтаж центральной люстры';
+            const chandelierDesc = chandelierSvc && chandelierSvc.desc ? chandelierSvc.desc : 'Усиленная закладная платформа + подключение';
+
+            const chandelierCb = document.getElementById('has-chandelier');
+            if (chandelierCb && chandelierCb.parentElement) {
+                const chTitle = chandelierCb.parentElement.querySelector('span.text-sm');
+                if (chTitle) chTitle.textContent = chandelierName;
+            }
+
+            setTxt('price-display-chandelier', `${chandelierDesc} (+${chandelierPrice.toLocaleString('ru-RU')} ₽)`);
+
+            const cornerSvc = getExtraServiceById('corner');
+            const pipeSvc = getExtraServiceById('pipe');
+            const maskSvc = getExtraServiceById('mask');
+            setTxt('lbl-extra-corner', cornerSvc ? cornerSvc.price : window.PRICES.extras.corner);
+            setTxt('lbl-extra-pipe', pipeSvc ? pipeSvc.price : window.PRICES.extras.pipe);
+            const ledPowerPrice = Number(getExtraServiceById('led_power_supply')?.price) || 0;
+            const diffuserPrice = Number(getExtraServiceById('shadow_diffuser')?.price) || 0;
+            const grillePrice = Number(getExtraServiceById('power_supply_grille')?.price) || 0;
+            setTxt('lbl-led-power-price', ledPowerPrice ? `${ledPowerPrice.toLocaleString('ru-RU')} ₽/шт.` : 'Цена не указана');
+            setTxt('lbl-shadow-diffuser-price', diffuserPrice ? `${diffuserPrice.toLocaleString('ru-RU')} ₽/шт.` : 'Цена не указана');
+            setTxt('lbl-power-grille-price', grillePrice ? `${grillePrice.toLocaleString('ru-RU')} ₽/шт.` : 'Цена не указана');
+            setTxt('lbl-rubber-insert-price', maskSvc ? maskSvc.price : window.PRICES.extras.mask);
+            setTxt('lbl-admin-rubber-insert', maskSvc ? maskSvc.name : 'Маскировочная лента по периметру');
+            setTxt('val-admin-rubber-insert', `${Number(maskSvc ? maskSvc.price : window.PRICES.extras.mask).toLocaleString('ru-RU')} ₽/м`);
+
+            renderExtraServicesGrid();
+
+            if (window.activeLampCategory) {
+                renderLampVariantsGrid(window.activeLampCategory);
+            }
+        }
+
+        function renderExtraServicesGrid() {
+            const container = document.getElementById('extra-services-grid');
+            if (!container) return;
+
+            const step4Services = EXTRA_SERVICES_LIST.filter(s => s.inStep4);
+            container.innerHTML = step4Services.map(svc => {
+                const isChecked = Boolean(calcState.selectedExtraServices[svc.id]);
+                const unitSuffix = svc.unit === 'per_m' ? ' ₽/м.п.' : ' ₽';
+                const descPart = svc.desc ? ` (${svc.desc})` : '';
+                return `
+                    <label class="flex items-center gap-3 p-3 rounded-xl border border-stone-200 hover:bg-stone-50 cursor-pointer">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleExtraServiceSelection('${svc.id}', this.checked)" class="w-4 h-4 rounded">
+                        <div>
+                            <span class="font-bold text-stone-800 block">${svc.name}</span>
+                            <span class="text-stone-500 text-[11px]">+${Number(svc.price).toLocaleString('ru-RU')}${unitSuffix}${descPart}</span>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        function toggleExtraServiceSelection(serviceId, checked) {
+            calcState.selectedExtraServices[serviceId] = Boolean(checked);
+            if (serviceId === 'cornice') calcState.optCornice = Boolean(checked);
+            if (serviceId === 'mask') calcState.optMask = Boolean(checked);
+            if (serviceId === 'vent') calcState.optVent = Boolean(checked);
+            if (serviceId === 'fire') calcState.optFire = Boolean(checked);
+            calculateTotal();
+        }
+
+        function renderAdminExtraServicesList() {
+            const container = document.getElementById('admin-extra-services-list');
+            if (!container) return;
+            const isMasterMode = Boolean(getCurrentMasterKeyId());
+
+            container.innerHTML = EXTRA_SERVICES_LIST.map(svc => {
+                const unitLabel = svc.unit === 'per_m' ? '₽/м' : '₽';
+                const deleteBtnHtml = (!svc.isBuiltin && !isMasterMode)
+                    ? `<button type="button" onclick="deleteExtraServiceFromAdmin('${svc.id}')" class="w-9 h-9 rounded-xl bg-white border border-stone-200 hover:border-rose-300 hover:bg-rose-50 text-stone-400 hover:text-rose-600 flex items-center justify-center shrink-0 transition" title="Удалить услугу">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                       </button>`
+                    : '';
+
+                return `
+                    <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                        <div class="min-w-0 flex-1 pr-2 space-y-1">
+                            <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate">${svc.name}</span>
+                            ${svc.desc ? `<span class="text-[11px] text-stone-500 block truncate">${svc.desc}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-4 shrink-0">
+                            <div class="flex items-center justify-center bg-stone-50 border border-stone-200 rounded-xl px-3.5 h-9 shrink-0">
+                                <span class="text-xs font-extrabold text-stone-900 whitespace-nowrap">${Number(svc.price).toLocaleString('ru-RU')} ${unitLabel}</span>
+                            </div>
+                            <div class="flex items-center gap-3.5">
+                                <button type="button" onclick="openAdminEditModal('service', '', '${svc.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Изменить цену">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                                ${deleteBtnHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addNewExtraServiceFromAdmin() {
+            const nameInput = document.getElementById('new-service-name');
+            const priceInput = document.getElementById('new-service-price');
+            const unitSelect = document.getElementById('new-service-unit');
+            const descInput = document.getElementById('new-service-desc');
+
+            const name = (nameInput ? nameInput.value : '').trim();
+            const price = parseInt(priceInput ? priceInput.value : '0', 10);
+            const unit = unitSelect ? unitSelect.value : 'fixed';
+            const desc = (descInput ? descInput.value : '').trim();
+
+            if (!name) {
+                showToast('Введите название новой услуги');
+                if (nameInput) nameInput.focus();
+                return;
+            }
+            if (isNaN(price) || price < 0) {
+                showToast('Укажите корректную цену услуги');
+                if (priceInput) priceInput.focus();
+                return;
+            }
+
+            const newId = `service_custom_${Date.now()}`;
+            const newSvc = {
+                id: newId,
+                name,
+                desc,
+                price,
+                unit,
+                inStep4: true,
+                isBuiltin: false
+            };
+
+            persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                if (isMaster) {
+                    if (!BASE_SHARED_EXTRAS.some(s => s.id === newId)) {
+                        BASE_SHARED_EXTRAS.push({ ...newSvc });
+                    }
+                    bucket.extras[newId] = price;
+                } else {
+                    EXTRA_SERVICES_LIST.push(newSvc);
+                }
+            });
+
+            renderAdminExtraServicesList();
+            renderExtraServicesGrid();
+            calculateTotal();
+
+            if (nameInput) nameInput.value = '';
+            if (priceInput) priceInput.value = '';
+            if (descInput) descInput.value = '';
+
+            showToast(`Услуга «${name}» добавлена`);
+        }
+
+        function deleteExtraServiceFromAdmin(serviceId) {
+            const target = getExtraServiceById(serviceId);
+            if (!target || target.isBuiltin) return;
+
+            EXTRA_SERVICES_LIST = EXTRA_SERVICES_LIST.filter(s => s.id !== serviceId);
+            window.EXTRA_SERVICES_LIST = EXTRA_SERVICES_LIST;
+            BASE_SHARED_EXTRAS = BASE_SHARED_EXTRAS.filter(s => s.id !== serviceId);
+            delete calcState.selectedExtraServices[serviceId];
+
+            saveExtraServicesToCache();
+            renderAdminExtraServicesList();
+            renderExtraServicesGrid();
+            calculateTotal();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(`Услуга «${target.name}» удалена`);
+        }
+
+        function renderAdminCurtainsList() {
+            const container = document.getElementById('admin-curtains-list');
+            if (!container) return;
+            const isMasterMode = Boolean(getCurrentMasterKeyId());
+
+            container.innerHTML = CURTAINS_LIST.map(item => {
+                const deleteBtnHtml = (!isMasterMode && CURTAINS_LIST.length > 1)
+                    ? `<button type="button" onclick="deleteCurtainFromAdmin('${item.id}')" class="w-9 h-9 rounded-xl bg-white border border-stone-200 hover:border-rose-300 hover:bg-rose-50 text-stone-400 hover:text-rose-600 flex items-center justify-center shrink-0 transition" title="Удалить гардину">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                       </button>`
+                    : '';
+
+                return `
+                    <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                        <div class="min-w-0 flex-1 pr-2 space-y-1">
+                            <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.name}</span>
+                            ${item.desc ? `<span class="text-[11px] text-stone-500 block truncate">${item.desc}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-4 shrink-0">
+                            <div class="flex items-center justify-center bg-stone-50 border border-stone-200 rounded-xl px-3.5 h-9 shrink-0">
+                                <span class="text-xs font-extrabold text-stone-900 whitespace-nowrap">${Number(item.price).toLocaleString('ru-RU')} ₽/м</span>
+                            </div>
+                            <div class="flex items-center gap-3.5">
+                                <button type="button" onclick="openAdminEditModal('curtain', '', '${item.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать гардину">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                                ${deleteBtnHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addNewCurtainFromAdmin() {
+            const nameInput = document.getElementById('new-curtain-name');
+            const priceInput = document.getElementById('new-curtain-price');
+            const descInput = document.getElementById('new-curtain-desc');
+
+            const name = (nameInput ? nameInput.value : '').trim();
+            const price = parseInt(priceInput ? priceInput.value : '0', 10);
+            const desc = (descInput ? descInput.value : '').trim();
+
+            if (!name) {
+                showToast('Введите название гардины');
+                if (nameInput) nameInput.focus();
+                return;
+            }
+            if (isNaN(price) || price < 0) {
+                showToast('Укажите корректную цену за пог. метр');
+                if (priceInput) priceInput.focus();
+                return;
+            }
+
+            const newId = `curtain_custom_${Date.now()}`;
+            const newCurtain = {
+                id: newId,
+                name,
+                desc,
+                price,
+                isBuiltin: false
+            };
+
+            persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                if (isMaster) {
+                    if (!BASE_SHARED_CURTAINS.some(c => c.id === newId)) {
+                        BASE_SHARED_CURTAINS.push({ ...newCurtain });
+                    }
+                    bucket.curtains[newId] = price;
+                } else {
+                    CURTAINS_LIST.push(newCurtain);
+                }
+            });
+
+            renderAdminCurtainsList();
+            updateUiPriceLabels();
+            calculateTotal();
+
+            if (nameInput) nameInput.value = '';
+            if (priceInput) priceInput.value = '';
+            if (descInput) descInput.value = '';
+
+            showToast(`Гардина «${name}» добавлена и сохранена в БД`);
+        }
+
+        function deleteCurtainFromAdmin(curtainId) {
+            if (CURTAINS_LIST.length <= 1) {
+                showToast('В списке должна оставаться хотя бы одна гардина');
+                return;
+            }
+            const target = CURTAINS_LIST.find(c => c.id === curtainId);
+            CURTAINS_LIST = CURTAINS_LIST.filter(c => c.id !== curtainId);
+            window.CURTAINS_LIST = CURTAINS_LIST;
+            BASE_SHARED_CURTAINS = BASE_SHARED_CURTAINS.filter(c => c.id !== curtainId);
+
+            if (calcState.curtainType === curtainId && CURTAINS_LIST[0]) {
+                calcState.curtainType = CURTAINS_LIST[0].id;
+            }
+
+            saveCurtainsCatalogToCache();
+            renderAdminCurtainsList();
+            updateUiPriceLabels();
+            calculateTotal();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(`Гардина «${target ? target.name : ''}» удалена`);
+        }
+
+        function renderAdminLightLinesList() {
+            const container = document.getElementById('admin-light-lines-list');
+            if (!container) return;
+            const isMasterMode = Boolean(getCurrentMasterKeyId());
+
+            container.innerHTML = LIGHT_LINES_LIST.map(item => {
+                const deleteBtnHtml = (!isMasterMode && LIGHT_LINES_LIST.length > 1)
+                    ? `<button type="button" onclick="deleteLightLineFromAdmin('${item.id}')" class="w-9 h-9 rounded-xl bg-white border border-stone-200 hover:border-rose-300 hover:bg-rose-50 text-stone-400 hover:text-rose-600 flex items-center justify-center shrink-0 transition" title="Удалить оттенок">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                       </button>`
+                    : '';
+
+                return `
+                    <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                        <div class="min-w-0 flex-1 pr-2 flex items-center gap-3">
+                            <span class="w-4 h-4 rounded-full shrink-0" style="background: ${item.color || '#fcd34d'}; border: 1px solid rgba(0,0,0,0.2);"></span>
+                            <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.name}</span>
+                        </div>
+                        <div class="flex items-center gap-4 shrink-0">
+                            <div class="flex items-center justify-center bg-stone-50 border border-stone-200 rounded-xl px-3.5 h-9 shrink-0">
+                                <span class="text-xs font-extrabold text-stone-900 whitespace-nowrap">${Number(item.price).toLocaleString('ru-RU')} ₽/м</span>
+                            </div>
+                            <div class="flex items-center gap-3.5">
+                                <button type="button" onclick="openAdminEditModal('lightline', '', '${item.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать оттенок">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                                ${deleteBtnHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addNewLightLineFromAdmin() {
+            const nameInput = document.getElementById('new-light-line-name');
+            const priceInput = document.getElementById('new-light-line-price');
+            const colorSelect = document.getElementById('new-light-line-color');
+
+            const name = (nameInput ? nameInput.value : '').trim();
+            const price = parseInt(priceInput ? priceInput.value : '0', 10);
+            const color = colorSelect ? colorSelect.value : '#fcd34d';
+
+            if (!name) {
+                showToast('Введите название оттенка');
+                if (nameInput) nameInput.focus();
+                return;
+            }
+            if (isNaN(price) || price < 0) {
+                showToast('Укажите корректную цену за пог. метр');
+                if (priceInput) priceInput.focus();
+                return;
+            }
+
+            const newId = `ll_custom_${Date.now()}`;
+            const newItem = {
+                id: newId,
+                name,
+                color,
+                price,
+                isBuiltin: false
+            };
+
+            persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                if (isMaster) {
+                    if (!BASE_SHARED_LIGHT_LINES.some(l => l.id === newId)) {
+                        BASE_SHARED_LIGHT_LINES.push({ ...newItem });
+                    }
+                    bucket.lightLines[newId] = price;
+                } else {
+                    LIGHT_LINES_LIST.push(newItem);
+                }
+            });
+
+            renderAdminLightLinesList();
+            updateUiPriceLabels();
+            calculateTotal();
+
+            if (nameInput) nameInput.value = '';
+            if (priceInput) priceInput.value = '';
+
+            showToast(`Оттенок «${name}» добавлен и сохранён в БД`);
+        }
+
+        function deleteLightLineFromAdmin(shadeId) {
+            if (LIGHT_LINES_LIST.length <= 1) {
+                showToast('В списке должен оставаться хотя бы один оттенок');
+                return;
+            }
+            const target = LIGHT_LINES_LIST.find(l => l.id === shadeId);
+            LIGHT_LINES_LIST = LIGHT_LINES_LIST.filter(l => l.id !== shadeId);
+            window.LIGHT_LINES_LIST = LIGHT_LINES_LIST;
+            BASE_SHARED_LIGHT_LINES = BASE_SHARED_LIGHT_LINES.filter(l => l.id !== shadeId);
+
+            if (calcState.lightLinesShade === shadeId && LIGHT_LINES_LIST[0]) {
+                calcState.lightLinesShade = LIGHT_LINES_LIST[0].id;
+            }
+
+            saveLightLinesCatalogToCache();
+            renderAdminLightLinesList();
+            updateUiPriceLabels();
+            calculateTotal();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast(`Оттенок «${target ? target.name : ''}» удалён`);
+        }
+
+        function populateAdminForm() {
+            const lblShadow = document.getElementById('lbl-admin-profile-shadow');
+            const lblFloating = document.getElementById('lbl-admin-profile-floating');
+            if (lblShadow) lblShadow.textContent = window.PRICES.profiles.shadow.name;
+            if (lblFloating) lblFloating.textContent = window.PRICES.profiles.floating.name;
+
+            const valShadow = document.getElementById('val-admin-profile-shadow');
+            const valFloating = document.getElementById('val-admin-profile-floating');
+            if (valShadow) valShadow.textContent = `${Number(window.PRICES.profiles.shadow.price).toLocaleString('ru-RU')} ₽/м`;
+            if (valFloating) valFloating.textContent = `${Number(window.PRICES.profiles.floating.price).toLocaleString('ru-RU')} ₽/м`;
+
+            TRACK_SLIDER_META.forEach(item => {
+                const prof = getProfileConfig(item.profileKey);
+                const lblEl = document.getElementById(item.adminLabelId);
+                const valEl = document.getElementById(item.adminValueId);
+                if (lblEl) lblEl.textContent = prof.name;
+                if (valEl) valEl.textContent = `${Number(prof.price).toLocaleString('ru-RU')} ₽/м`;
+            });
+
+            const lblLedSingle = document.getElementById('lbl-admin-led-single');
+            const lblLedRgb = document.getElementById('lbl-admin-led-rgb');
+            const lblLedCct = document.getElementById('lbl-admin-led-cct');
+            if (lblLedSingle) lblLedSingle.textContent = window.PRICES.led.single.name;
+            if (lblLedRgb) lblLedRgb.textContent = window.PRICES.led.rgb.name;
+            if (lblLedCct) lblLedCct.textContent = window.PRICES.led.cct.name;
+
+            const valLedSingle = document.getElementById('val-admin-led-single');
+            const valLedRgb = document.getElementById('val-admin-led-rgb');
+            const valLedCct = document.getElementById('val-admin-led-cct');
+            if (valLedSingle) valLedSingle.textContent = `${Number(window.PRICES.led.single.price).toLocaleString('ru-RU')} ₽/м`;
+            if (valLedRgb) valLedRgb.textContent = `${Number(window.PRICES.led.rgb.price).toLocaleString('ru-RU')} ₽/м`;
+            if (valLedCct) valLedCct.textContent = `${Number(window.PRICES.led.cct.price).toLocaleString('ru-RU')} ₽/м`;
+
+            const maskSvc = getExtraServiceById('mask');
+            const lblRubber = document.getElementById('lbl-admin-rubber-insert');
+            const valRubber = document.getElementById('val-admin-rubber-insert');
+            if (lblRubber) lblRubber.textContent = maskSvc ? maskSvc.name : 'Маскировочная лента по периметру';
+            if (valRubber) valRubber.textContent = `${Number(maskSvc ? maskSvc.price : window.PRICES.extras.mask).toLocaleString('ru-RU')} ₽/м`;
+
+            renderAdminExtraServicesList();
+            renderAdminCurtainsList();
+            renderAdminLightLinesList();
+        }
+
+        function resetPricesToDefault() {
+            const masterId = getCurrentMasterKeyId();
+            if (masterId) {
+                if (window.MASTER_PRICES_MAP && window.MASTER_PRICES_MAP[masterId]) {
+                    delete window.MASTER_PRICES_MAP[masterId];
+                    saveMasterPricesMapToCache();
+                }
+                applyEffectivePricesForCurrentSession();
+                populateAdminForm();
+                updateUiPriceLabels();
+                calculateTotal();
+                updateHeroQuickPrice();
+                if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.deleteMasterPrices) {
+                    window.cloudSync.deleteMasterPrices(masterId);
+                }
+                showToast('Персональные цены мастера сброшены к базовым');
+                return;
+            }
+
+            window.PRICES = JSON.parse(JSON.stringify(DEFAULT_PRICES));
+            EXTRA_SERVICES_LIST = JSON.parse(JSON.stringify(DEFAULT_EXTRA_SERVICES_LIST));
+            window.EXTRA_SERVICES_LIST = EXTRA_SERVICES_LIST;
+            CURTAINS_LIST = JSON.parse(JSON.stringify(DEFAULT_CURTAINS_LIST));
+            window.CURTAINS_LIST = CURTAINS_LIST;
+            LIGHT_LINES_LIST = JSON.parse(JSON.stringify(DEFAULT_LIGHT_LINES_LIST));
+            window.LIGHT_LINES_LIST = LIGHT_LINES_LIST;
+            captureCurrentPricesAsSharedBase();
+            saveExtraServicesToCache();
+            saveCurtainsCatalogToCache();
+            saveLightLinesCatalogToCache();
+            populateAdminForm();
+            updateUiPriceLabels();
+            calculateTotal();
+            updateHeroQuickPrice();
+            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
+            showToast('Цены и услуги сброшены к стандартным значениям');
+        }
+
+        // ================= СИНХРОНИЗАЦИЯ ПОЛЗУНКОВ И ПОЛЕЙ ПЛОЩАДИ / ПЕРИМЕТРА =================
+        function syncAreaFromSlider(val) {
+            const area = Math.max(0, parseFloat(val) || 0);
+            document.getElementById('input-area').value = area;
+            document.getElementById('area-val-label').textContent = area;
+            calcState.area = area;
+
+            if (!isPerimeterManuallyEdited) {
+                const autoPerimeter = area > 0 ? Math.round(4 * Math.sqrt(area) * 1.05) : 0;
+                document.getElementById('slider-perimeter').value = Math.min(autoPerimeter, 120);
+                document.getElementById('input-perimeter').value = autoPerimeter;
+                document.getElementById('perimeter-val-label').textContent = autoPerimeter;
+                calcState.perimeter = autoPerimeter;
+            }
+            calculateTotal();
+        }
+
+        function syncAreaFromInput(val) {
+            if (val === '') {
+                document.getElementById('slider-area').value = 0;
+                document.getElementById('area-val-label').textContent = 0;
+                calcState.area = 0;
+                calculateTotal();
+                return;
+            }
+            const area = Math.max(0, parseFloat(val) || 0);
+            document.getElementById('slider-area').value = Math.min(area, 100);
+            document.getElementById('area-val-label').textContent = area;
+            calcState.area = area;
+
+            if (!isPerimeterManuallyEdited) {
+                const autoPerimeter = area > 0 ? Math.round(4 * Math.sqrt(area) * 1.05) : 0;
+                document.getElementById('slider-perimeter').value = Math.min(autoPerimeter, 120);
+                document.getElementById('input-perimeter').value = autoPerimeter;
+                document.getElementById('perimeter-val-label').textContent = autoPerimeter;
+                calcState.perimeter = autoPerimeter;
+            }
+            calculateTotal();
+        }
+
+        function syncPerimeterFromSlider(val) {
+            isPerimeterManuallyEdited = true;
+            const perim = Math.max(0, parseFloat(val) || 0);
+            document.getElementById('input-perimeter').value = perim;
+            document.getElementById('perimeter-val-label').textContent = perim;
+            calcState.perimeter = perim;
+            calculateTotal();
+        }
+
+        function syncPerimeterFromInput(val) {
+            isPerimeterManuallyEdited = true;
+            if (val === '') {
+                document.getElementById('slider-perimeter').value = 0;
+                document.getElementById('perimeter-val-label').textContent = 0;
+                calcState.perimeter = 0;
+                calculateTotal();
+                return;
+            }
+            const perim = Math.max(0, parseFloat(val) || 0);
+            document.getElementById('slider-perimeter').value = Math.min(perim, 120);
+            document.getElementById('perimeter-val-label').textContent = perim;
+            calcState.perimeter = perim;
+            calculateTotal();
+        }
+
+        function syncRubberInsertFromSlider(val) {
+            const len = Math.max(0, parseFloat(val) || 0);
+            const inp = document.getElementById('input-rubber-insert');
+            const lbl = document.getElementById('rubber-insert-val-label');
+            if (inp) inp.value = len;
+            if (lbl) lbl.textContent = len;
+            calcState.rubberInsertLength = len;
+            calculateTotal();
+        }
+
+        function syncRubberInsertFromInput(val) {
+            const slider = document.getElementById('slider-rubber-insert');
+            const lbl = document.getElementById('rubber-insert-val-label');
+            if (val === '') {
+                if (slider) slider.value = 0;
+                if (lbl) lbl.textContent = 0;
+                calcState.rubberInsertLength = 0;
+                calculateTotal();
+                return;
+            }
+            const len = Math.max(0, parseFloat(val) || 0);
+            if (slider) slider.value = Math.min(len, 120);
+            if (lbl) lbl.textContent = len;
+            calcState.rubberInsertLength = len;
+            calculateTotal();
+        }
+
+        function syncShadowProfileFromSlider(val) {
+            const len = Math.max(0, parseFloat(val) || 0);
+            const inp = document.getElementById('input-shadow-profile');
+            const lbl = document.getElementById('shadow-profile-val-label');
+            if (inp) inp.value = len;
+            if (lbl) lbl.textContent = len;
+            calcState.shadowProfileLength = len;
+            calculateTotal();
+        }
+
+        function syncShadowProfileFromInput(val) {
+            const slider = document.getElementById('slider-shadow-profile');
+            const lbl = document.getElementById('shadow-profile-val-label');
+            if (val === '') {
+                if (slider) slider.value = 0;
+                if (lbl) lbl.textContent = 0;
+                calcState.shadowProfileLength = 0;
+                calculateTotal();
+                return;
+            }
+            const len = Math.max(0, parseFloat(val) || 0);
+            if (slider) slider.value = Math.min(len, 120);
+            if (lbl) lbl.textContent = len;
+            calcState.shadowProfileLength = len;
+            calculateTotal();
+        }
+
+        function syncFloatingContourFromSlider(val) {
+            const len = Math.max(0, parseFloat(val) || 0);
+            const inp = document.getElementById('input-floating-contour');
+            const lbl = document.getElementById('floating-contour-val-label');
+            if (inp) inp.value = len;
+            if (lbl) lbl.textContent = len;
+            calcState.floatingContourLength = len;
+            calculateTotal();
+        }
+
+        function syncFloatingContourFromInput(val) {
+            const slider = document.getElementById('slider-floating-contour');
+            const lbl = document.getElementById('floating-contour-val-label');
+            if (val === '') {
+                if (slider) slider.value = 0;
+                if (lbl) lbl.textContent = 0;
+                calcState.floatingContourLength = 0;
+                calculateTotal();
+                return;
+            }
+            const len = Math.max(0, parseFloat(val) || 0);
+            if (slider) slider.value = Math.min(len, 120);
+            if (lbl) lbl.textContent = len;
+            calcState.floatingContourLength = len;
+            calculateTotal();
+        }
+
+        function syncProfileSliderControl(stateKey, sliderId, inputId, labelId, rawVal, fromSlider) {
+            const slider = document.getElementById(sliderId);
+            const inp = document.getElementById(inputId);
+            const lbl = document.getElementById(labelId);
+
+            if (!fromSlider && rawVal === '') {
+                if (slider) slider.value = 0;
+                if (lbl) lbl.textContent = 0;
+                calcState[stateKey] = 0;
+                calculateTotal();
+                return;
+            }
+
+            const len = Math.max(0, parseFloat(rawVal) || 0);
+            if (fromSlider) {
+                if (inp) inp.value = len;
+            } else {
+                if (slider) slider.value = Math.min(len, 120);
+            }
+            if (lbl) lbl.textContent = len;
+            calcState[stateKey] = len;
+            calculateTotal();
+        }
+
+        function applyRecessedTrackLength(rawVal, fromSlider) {
+            syncProfileSliderControl('recessedTrackLength', 'slider-recessed-track', 'input-recessed-track', 'recessed-track-val-label', rawVal, fromSlider);
+        }
+
+        function applyMagneticTrackLength(rawVal, fromSlider) {
+            syncProfileSliderControl('magneticTrackLength', 'slider-magnetic-track', 'input-magnetic-track', 'magnetic-track-val-label', rawVal, fromSlider);
+        }
+
+        function applyCurtainLength(rawVal, fromSlider) {
+            syncProfileSliderControl('curtainLength', 'slider-curtain', 'input-curtain', 'curtain-val-label', rawVal, fromSlider);
+        }
+
+        function applyLightLinesLength(rawVal, fromSlider) {
+            const length = Math.min(50000, Math.max(0, Math.round(Number(rawVal) || 0)));
+            const slider = document.getElementById('slider-light-lines');
+            const input = document.getElementById('input-light-lines');
+            const label = document.getElementById('light-lines-val-label');
+            if (slider) slider.value = Math.min(length, Number(slider.max));
+            if (input && (fromSlider || rawVal !== '')) input.value = length;
+            if (label) label.textContent = length;
+            calcState.lightLinesLengthCm = length;
+            calculateTotal();
+        }
+
+        function selectLightLinesShade(shadeId) {
+            if (!LIGHT_LINES_LIST.some(item => item.id === shadeId)) return;
+            calcState.lightLinesShade = shadeId;
+            renderLightLinesShades();
+            calculateTotal();
+        }
+
+        function selectCurtainType(curtainId) {
+            calcState.curtainType = curtainId;
+            const activeCurtain = getCurtainById(curtainId);
+            const priceEl = document.getElementById('lbl-curtain-price');
+            if (priceEl && activeCurtain) {
+                priceEl.textContent = Number(activeCurtain.price).toLocaleString('ru-RU');
+            }
+            calculateTotal();
+        }
+
+        function setRubberInsertColor(color) {
+            calcState.rubberInsertColor = color === 'black' ? 'black' : 'white';
+            const whiteBtn = document.getElementById('btn-insert-white');
+            const blackBtn = document.getElementById('btn-insert-black');
+
+            const activeClass = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-stone-900 shadow-sm border border-stone-200 flex items-center gap-1.5 transition';
+            const inactiveClass = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-stone-900 flex items-center gap-1.5 transition';
+
+            if (whiteBtn) whiteBtn.className = calcState.rubberInsertColor === 'white' ? activeClass : inactiveClass;
+            if (blackBtn) blackBtn.className = calcState.rubberInsertColor === 'black' ? activeClass : inactiveClass;
+
+            calculateTotal();
+        }
+
+        function changeLedPowerCount(delta) {
+            calcState.ledPowerCount = Math.max(0, Math.min(999, calcState.ledPowerCount + delta));
+            const el = document.getElementById('led-power-count'); if (el) el.textContent = calcState.ledPowerCount;
+            calculateTotal();
+        }
+
+        function changeItemCount(key, delta) {
+            const ids = { shadowDiffuserCount: 'shadow-diffuser-count', powerGrilleCount: 'power-grille-count' };
+            if (!Object.prototype.hasOwnProperty.call(ids, key)) return;
+            calcState[key] = Math.max(0, Math.min(999, (Number(calcState[key]) || 0) + delta));
+            const el=document.getElementById(ids[key]); if(el) el.textContent=calcState[key];
+            calculateTotal();
+        }
+
+        function syncLedLength(val) {
+            const len = Math.max(0, parseInt(val, 10) || 0);
+            calcState.ledLength = len;
+            const disp = document.getElementById('led-len-display');
+            if (disp) disp.textContent = len;
+            calculateTotal();
+        }
+
+        function changeExtraCorners(delta) {
+            let newVal = calcState.corners + delta;
+            if (newVal < 0) newVal = 0;
+            calcState.corners = newVal;
+            document.getElementById('corners-count').textContent = newVal;
+            calculateTotal();
+        }
+
+        function changePipes(delta) {
+            let newVal = calcState.pipes + delta;
+            if (newVal < 0) newVal = 0;
+            calcState.pipes = newVal;
+            document.getElementById('pipes-count').textContent = newVal;
+            calculateTotal();
+        }
+
+        function changeLampCount(type, delta) {
+            const cat = LAMP_VARIANTS_CATALOG[type];
+            if (!cat) return;
+
+            if (delta > 0) {
+                const defaultId = cat.defaultVariantId;
+                calcState.lampVariants[defaultId] = (calcState.lampVariants[defaultId] || 0) + delta;
+            } else if (delta < 0) {
+                const defaultId = cat.defaultVariantId;
+                if ((calcState.lampVariants[defaultId] || 0) > 0) {
+                    calcState.lampVariants[defaultId] = Math.max(0, calcState.lampVariants[defaultId] + delta);
+                } else {
+                    for (let i = cat.items.length - 1; i >= 0; i--) {
+                        const vId = cat.items[i].id;
+                        if ((calcState.lampVariants[vId] || 0) > 0) {
+                            calcState.lampVariants[vId] = Math.max(0, calcState.lampVariants[vId] + delta);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            syncCategoryCountersUI();
+
+            if (window.activeLampCategory === type) {
+                renderLampVariantsGrid(type);
+            }
+            updateLampModalSummary();
+
+            calculateTotal();
+        }
+
+        function scrollToTextures(event) {
+            if (event) event.preventDefault();
+            const el = document.getElementById('catalog');
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function calculateTotal() {
+            updateSihaRangePaint();
+            updateActiveCardStyles();
+            syncVariantBasePricesWithAdmin();
+            syncCategoryCountersUI();
+
+            const fabricEl = document.querySelector('input[name="fabric_type"]:checked');
+            calcState.fabricKey = fabricEl ? fabricEl.value : 'matte';
+
+            calcState.profileKey = 'classic';
+
+            const chandelierInput = document.getElementById('has-chandelier');
+            if (chandelierInput) calcState.chandelier = chandelierInput.checked;
+
+            calcState.ledType = document.getElementById('led-type')?.value || 'single';
+            const ledTempEl = document.querySelector('input[name="led_temp"]:checked');
+            calcState.ledTemp = ledTempEl ? ledTempEl.value : 'neutral';
+
+            calcState.optCornice = Boolean(calcState.selectedExtraServices.cornice);
+            calcState.optMask = Boolean(calcState.selectedExtraServices.mask);
+            calcState.optVent = Boolean(calcState.selectedExtraServices.vent);
+            calcState.optFire = Boolean(calcState.selectedExtraServices.fire);
+
+            let total = 0;
+            let breakdown = [];
+
+            const fabricObj = getFabricById(calcState.fabricKey) || window.PRICES.fabrics[calcState.fabricKey] || window.PRICES.fabrics.matte;
+            const fabricTitle = fabricObj.shortName || fabricObj.name;
+            const fabricCost = Math.round(calcState.area * fabricObj.price);
+            if (calcState.area > 0) {
+                total += fabricCost;
+                breakdown.push({
+                    name: `Полотно: ${fabricTitle} (${calcState.area} м²)`,
+                    cost: fabricCost
+                });
+            }
+
+            if (calcState.rubberInsertLength > 0) {
+                const maskSvc = getExtraServiceById('mask');
+                const maskPrice = maskSvc ? maskSvc.price : window.PRICES.extras.mask;
+                const colorText = calcState.rubberInsertColor === 'black' ? 'чёрная' : 'белая';
+                const insertCost = Math.round(calcState.rubberInsertLength * maskPrice);
+                total += insertCost;
+                breakdown.push({
+                    name: `Резиновая вставка (${colorText}, ${calcState.rubberInsertLength} м.п.)`,
+                    cost: insertCost
+                });
+            }
+
+            if (calcState.shadowProfileLength > 0) {
+                const shadowObj = window.PRICES.profiles.shadow;
+                const shadowCost = Math.round(calcState.shadowProfileLength * shadowObj.price);
+                total += shadowCost;
+                breakdown.push({
+                    name: `${shadowObj.name} (${calcState.shadowProfileLength} м.п.)`,
+                    cost: shadowCost
+                });
+            }
+
+            if (calcState.floatingContourLength > 0) {
+                const floatingObj = window.PRICES.profiles.floating;
+                const floatingCost = Math.round(calcState.floatingContourLength * floatingObj.price);
+                total += floatingCost;
+                breakdown.push({
+                    name: `${floatingObj.name} (${calcState.floatingContourLength} м.п.)`,
+                    cost: floatingCost
+                });
+            }
+
+            TRACK_SLIDER_META.forEach(item => {
+                const len = calcState[item.stateKey] || 0;
+                if (len > 0) {
+                    const trackObj = getProfileConfig(item.profileKey);
+                    const trackCost = Math.round(len * trackObj.price);
+                    total += trackCost;
+                    breakdown.push({
+                        name: `${trackObj.name} (${len} м.п.)`,
+                        cost: trackCost
+                    });
+                }
+            });
+
+            [['led_power_supply', calcState.ledPowerCount, 'шт.'], ['shadow_diffuser', calcState.shadowDiffuserCount, 'шт.'], ['power_supply_grille', calcState.powerGrilleCount, 'шт.']].forEach(([id, quantity, unit]) => {
+                const item=getExtraServiceById(id);
+                if (!item || quantity <= 0) return;
+                const price=Number(item.price) || 0, cost=Math.round(quantity*price);
+                total+=cost;
+                breakdown.push({name:`${item.name} (${quantity} ${unit})${price ? '' : ' — цена не указана'}`,cost});
+            });
+
+            if (calcState.curtainLength > 0) {
+                const curtainObj = getCurtainById(calcState.curtainType);
+                if (curtainObj) {
+                    const curtainCost = Math.round(calcState.curtainLength * curtainObj.price);
+                    total += curtainCost;
+                    breakdown.push({
+                        name: `Гардина: ${curtainObj.name} (${calcState.curtainLength} м.п.)`,
+                        cost: curtainCost
+                    });
+                }
+            }
+
+            if (calcState.corners > 0) {
+                const cornerSvc = getExtraServiceById('corner');
+                const cornerPrice = cornerSvc ? cornerSvc.price : window.PRICES.extras.corner;
+                const cornerTitle = cornerSvc ? cornerSvc.name : 'Дополнительные углы';
+                const cornerCost = calcState.corners * cornerPrice;
+                total += cornerCost;
+                breakdown.push({
+                    name: `${cornerTitle} (${calcState.corners} шт.)`,
+                    cost: cornerCost
+                });
+            }
+
+            if (calcState.pipes > 0) {
+                const pipeSvc = getExtraServiceById('pipe');
+                const pipePrice = pipeSvc ? pipeSvc.price : window.PRICES.extras.pipe;
+                const pipeTitle = pipeSvc ? pipeSvc.name : 'Обвод труб отопления';
+                const pipeCost = calcState.pipes * pipePrice;
+                total += pipeCost;
+                breakdown.push({
+                    name: `${pipeTitle} (${calcState.pipes} шт.)`,
+                    cost: pipeCost
+                });
+            }
+
+            ['gx53', 'tube', 'track'].forEach(catKey => {
+                const cat = LAMP_VARIANTS_CATALOG[catKey];
+                cat.items.forEach(variant => {
+                    const qty = calcState.lampVariants[variant.id] || 0;
+                    if (qty > 0) {
+                        const cost = qty * variant.price;
+                        total += cost;
+                        breakdown.push({
+                            name: `${variant.name} (${qty} ${variant.unit}.)`,
+                            cost: cost
+                        });
+                    }
+                });
+            });
+
+            if (calcState.chandelier) {
+                const chandelierSvc = getExtraServiceById('chandelier');
+                const chandelierPrice = chandelierSvc ? chandelierSvc.price : window.PRICES.extras.chandelier;
+                const chandelierTitle = chandelierSvc ? chandelierSvc.name : 'Закладная платформа + монтаж люстры';
+                total += chandelierPrice;
+                breakdown.push({
+                    name: chandelierTitle,
+                    cost: chandelierPrice
+                });
+            }
+
+            if (calcState.lightLinesLengthCm > 0) {
+                const shade = getLightLineById(calcState.lightLinesShade);
+                if (shade) {
+                    const cost = Math.round(calcState.lightLinesLengthCm / 100 * Number(shade.price));
+                    total += cost;
+                    breakdown.push({ name: `Световая линия: ${shade.name} (${calcState.lightLinesLengthCm} см)`, cost });
+                }
+            }
+
+            if (calcState.ledEnabled && calcState.ledLength > 0) {
+                const ledObj = window.PRICES.led[calcState.ledType] || window.PRICES.led.single;
+                const ledCost = calcState.ledLength * ledObj.price;
+                total += ledCost;
+                breakdown.push({
+                    name: `${ledObj.name} (${calcState.ledLength} м) + БП`,
+                    cost: ledCost
+                });
+            }
+
+            EXTRA_SERVICES_LIST.filter(s => s.inStep4).forEach(svc => {
+                if (!calcState.selectedExtraServices[svc.id]) return;
+                if (svc.unit === 'per_m') {
+                    if (calcState.perimeter > 0) {
+                        const cost = Math.round(calcState.perimeter * svc.price);
+                        total += cost;
+                        breakdown.push({
+                            name: `${svc.name} (${calcState.perimeter} м)`,
+                            cost: cost
+                        });
+                    }
+                } else {
+                    total += svc.price;
+                    breakdown.push({
+                        name: svc.name,
+                        cost: svc.price
+                    });
+                }
+            });
+
+            calcState.baseTotalPrice = total;
+            calcState.totalPrice = total;
+            calcState.discountAmount = 0;
+            calcState.breakdown = breakdown;
+
+            const totalEl = document.getElementById('total-price');
+            const perM2El = document.getElementById('price-per-m2');
+            const breakdownEl = document.getElementById('breakdown-list');
+
+            if (total === 0) {
+                totalEl.textContent = '0 ₽';
+                perM2El.textContent = '0 ₽ / м²';
+                breakdownEl.innerHTML = `
+                    <div class="py-4 text-center text-stone-400 italic">
+                        Укажите площадь или выберите светильники для начала расчёта
+                    </div>
+                `;
+            } else {
+                totalEl.textContent = `${total.toLocaleString('ru-RU')} ₽`;
+
+                const perM2 = calcState.area > 0 ? Math.round(total / calcState.area) : 0;
+                perM2El.textContent = perM2 > 0 ? `≈ ${perM2.toLocaleString('ru-RU')} ₽ / м²` : '—';
+
+                breakdownEl.innerHTML = breakdown.map(item => `
+                    <div class="flex justify-between items-center text-xs py-1.5 border-b border-emerald-200/60 last:border-0">
+                        <span class="text-stone-700 pr-2">${item.name}</span>
+                        <span class="font-extrabold text-emerald-800 whitespace-nowrap">${item.cost.toLocaleString('ru-RU')} ₽</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function updateHeroQuickPrice() {
+            const area = 18;
+            const baseFabricPrice = (getFabricById('matte') || FABRICS_LIST[0])?.price || window.PRICES.fabrics.matte.price;
+            const cost = (area * baseFabricPrice) + (6 * window.PRICES.lamps.gx53.price);
+            const el = document.getElementById('hero-quick-price');
+            if (el) el.textContent = `${cost.toLocaleString('ru-RU')} ₽`;
+        }
+
+        // ================= WHATSAPP ОТПРАВКА =================
+        const WHATSAPP_PHONE = '79389049668';
+
+        function openWhatsAppUrl(msg) {
+            const encodedMsg = encodeURIComponent(msg);
+            const waUrl = `https://api.whatsapp.com/send?phone=${WHATSAPP_PHONE}&text=${encodedMsg}`;
+
+            try {
+                const tempLink = document.createElement('a');
+                tempLink.href = waUrl;
+                tempLink.target = '_blank';
+                tempLink.rel = 'noopener noreferrer';
+                document.body.appendChild(tempLink);
+                tempLink.click();
+                document.body.removeChild(tempLink);
+            } catch (err) {
+                window.location.href = waUrl;
+            }
+        }
+
+        function requestMeasurementInWhatsApp() {
+            let msg = 'Здравствуйте! Хочу вызвать замерщика от компании SIHA на бесплатный замер потолков.';
+            if (calcState.totalPrice > 0) {
+                msg += ` Предварительный расчет на сайте: ${calcState.totalPrice.toLocaleString('ru-RU')} ₽ (Площадь: ${calcState.area} м²). Когда мастер сможет приехать?`;
+            } else {
+                msg += ' Подскажите, когда мастер сможет приехать с образцами полотен и светильников?';
+            }
+            openWhatsAppUrl(msg);
+        }
+
+        function sendCalculationToWhatsApp() {
+            if (calcState.totalPrice === 0) {
+                requestMeasurementInWhatsApp();
+                return;
+            }
+
+            let msg = `Здравствуйте! Рассчитал(а) смету натяжного потолка на сайте компании SIHA:\n\n`;
+            if (window.activeMasterSession && window.activeMasterSession.role === 'master') {
+                msg += `🛠 Мастер: ${window.activeMasterSession.owner}\n`;
+            }
+            msg += ` Площадь: ${calcState.area} м²\n`;
+            msg += ` Периметр: ${calcState.perimeter} м.п.\n`;
+            msg += ` Полотно: ${getFabricById(calcState.fabricKey)?.shortName || getFabricById(calcState.fabricKey)?.name || 'Матовое'}\n`;
+
+            ['gx53', 'tube', 'track'].forEach(catKey => {
+                LAMP_VARIANTS_CATALOG[catKey].items.forEach(variant => {
+                    const qty = calcState.lampVariants[variant.id] || 0;
+                    if (qty > 0) {
+                        msg += ` ${variant.name}: ${qty} ${variant.unit}.\n`;
+                    }
+                });
+            });
+
+            if (calcState.ledPowerCount > 0) msg += ` Блок питания светодиодной ленты: ${calcState.ledPowerCount} шт.\n`;
+            if (calcState.shadowDiffuserCount > 0) msg += ` Теневой диффузор: ${calcState.shadowDiffuserCount} шт.\n`;
+            if (calcState.powerGrilleCount > 0) msg += ` Решётка под блок питания: ${calcState.powerGrilleCount} шт.\n`;
+            if (calcState.chandelier) msg += `🌟 Центральная люстра: да\n`;
+            if (calcState.lightLinesLengthCm > 0) {
+                const shade = getLightLineById(calcState.lightLinesShade);
+                if (shade) msg += ` Световая линия: ${calcState.lightLinesLengthCm} см (${shade.name})\n`;
+            }
+
+            if (calcState.ledEnabled && calcState.ledLength > 0) {
+                msg += ` LED-лента: ${calcState.ledLength} м (${window.PRICES.led[calcState.ledType]?.name || 'Одноцветная'})\n`;
+            }
+
+            if (calcState.pipes > 0) msg += ` Обвод труб: ${calcState.pipes} шт.\n`;
+            if (calcState.corners > 0) msg += ` Доп. углы: ${calcState.corners} шт.\n`;
+            if (calcState.rubberInsertLength > 0) {
+                const colorLabel = calcState.rubberInsertColor === 'black' ? 'чёрная' : 'белая';
+                msg += ` Резиновая вставка (${colorLabel}): ${calcState.rubberInsertLength} м.п.\n`;
+            }
+            if (calcState.shadowProfileLength > 0) {
+                msg += ` ${window.PRICES.profiles.shadow.name}: ${calcState.shadowProfileLength} м.п.\n`;
+            }
+            if (calcState.floatingContourLength > 0) {
+                msg += ` ${window.PRICES.profiles.floating.name}: ${calcState.floatingContourLength} м.п.\n`;
+            }
+            TRACK_SLIDER_META.forEach(item => {
+                const len = calcState[item.stateKey] || 0;
+                if (len > 0) {
+                    msg += ` ${getProfileConfig(item.profileKey).name}: ${len} м.п.\n`;
+                }
+            });
+            if (calcState.curtainLength > 0) {
+                const curtainObj = getCurtainById(calcState.curtainType);
+                msg += ` Гардина (${curtainObj ? curtainObj.name : ''}): ${calcState.curtainLength} м.п.\n`;
+            }
+            if (calcState.optCornice) msg += ` Скрытый карниз ПК-5: да\n`;
+            if (calcState.optMask) msg += ` Маскировочная лента: да\n`;
+
+            msg += `\n ИТОГОВАЯ СТОИМОСТЬ: ${calcState.totalPrice.toLocaleString('ru-RU')} ₽\n\n`;
+            msg += `Хочу подтвердить замер и проконсультироваться с мастером.`;
+
+            openWhatsAppUrl(msg);
+        }
+
+        function copyEstimateToClipboard() {
+            if (calcState.totalPrice === 0) {
+                showToast('Сначала заполните параметры калькулятора');
+                return;
+            }
+
+            let text = `Смета натяжного потолка от компании SIHA:\n`;
+            if (window.activeMasterSession && window.activeMasterSession.role === 'master') {
+                text += `Мастер: ${window.activeMasterSession.owner}\n`;
+            }
+            text += `Площадь: ${calcState.area} м² | Периметр: ${calcState.perimeter} м.п.\n`;
+            text += `Полотно: ${getFabricById(calcState.fabricKey)?.shortName || getFabricById(calcState.fabricKey)?.name}\n`;
+            text += `------------------------------------\n`;
+            calcState.breakdown.forEach(item => {
+                text += `• ${item.name}: ${item.cost.toLocaleString('ru-RU')} ₽\n`;
+            });
+            text += `------------------------------------\n`;
+            text += `ИТОГО К ОПЛАТЕ: ${calcState.totalPrice.toLocaleString('ru-RU')} ₽\n`;
+            text += `Телефон для связи: +7 (929) 896-67-36`;
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showToast('Смета скопирована в буфер обмена!');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-message');
+            const textEl = document.getElementById('toast-text');
+            if (!toast || !textEl) return;
+            textEl.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // ================= ИНТЕРАКТИВНЫЙ ЧЕРТЁЖНИК ПОМЕЩЕНИЯ =================
+        const blueprintState = {
+            vertices: [
+                { x: 100, y: 100 },
+                { x: 420, y: 100 },
+                { x: 420, y: 340 },
+                { x: 100, y: 340 }
+            ],
+            items: [],
+            diagonals: [],
+            tool: 'move',
+            draggingVertexIdx: -1,
+            draggingItemIdx: -1,
+            draggingPolygon: null,
+            selectedDiagonalStartIdx: -1,
+            hoverSegmentIdx: -1,
+            wallLabelBounds: [],
+            zoom: 1,
+            pxPerMeter: 80,
+            activeBlueprintId: null,
+            roomHeightCm: 270,
+            ceilingFinish: 'matte', lightPattern: 'none', lightTone: 'warm'
+        };
+
+        // Старые функции редактируют активную комнату через те же свойства состояния.
+        blueprintState.rooms = [{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];
+        blueprintState.activeRoomId = 'room_1';
+        function activeBlueprintRoom() { return blueprintState.rooms.find(room=>room.id===blueprintState.activeRoomId) || blueprintState.rooms[0]; }
+        ['vertices','items','diagonals'].forEach(key=>Object.defineProperty(blueprintState,key,{get(){return activeBlueprintRoom()[key];},set(value){activeBlueprintRoom()[key]=value;},enumerable:true,configurable:true}));
+        function allBlueprintVertices() { return blueprintState.rooms.flatMap(room=>room.vertices); }
+        function allBlueprintItems() { return blueprintState.rooms.flatMap(room=>room.items); }
+        function renderBlueprintRoomControls() {
+            const select=document.getElementById('bp-room-select'), input=document.getElementById('bp-room-name');
+            if(select){
+                select.innerHTML='';
+                blueprintState.rooms.forEach(room=>{const option=document.createElement('option');option.value=room.id;option.textContent=room.name;select.appendChild(option);});
+                select.value=blueprintState.activeRoomId;
+            }
+            if(input) input.value=activeBlueprintRoom().name;
+        }
+        function roomLedSegments(room){
+            const pts=room.vertices,pattern=room.lightPattern||'none';if(pattern==='none'||pts.length<3)return [];
+            const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
+            const point=(x,y)=>({x:left+x*w,y:top+y*h});
+            const lines=[];const add=(x1,y1,x2,y2)=>lines.push([point(x1,y1),point(x2,y2)]);
+            const rect=(a,b,c,d)=>{add(a,b,c,b);add(c,b,c,d);add(c,d,a,d);add(a,d,a,b);};
+            if(pattern==='line')add(.2,.5,.8,.5);
+            if(pattern==='parallel'){add(.2,.38,.8,.38);add(.2,.62,.8,.62);}
+            if(pattern==='frame')rect(.2,.22,.8,.78);
+            if(pattern==='double'){rect(.15,.16,.58,.68);rect(.42,.32,.85,.84);}
+            if(pattern==='cross'){add(.2,.5,.8,.5);add(.5,.2,.5,.8);}
+            if(pattern==='triangle'){add(.5,.18,.15,.78);add(.15,.78,.85,.78);add(.85,.78,.5,.18);}
+            if(pattern==='diamond'){add(.5,.15,.85,.5);add(.85,.5,.5,.85);add(.5,.85,.15,.5);add(.15,.5,.5,.15);}
+            if(pattern==='zigzag'){add(.12,.7,.32,.3);add(.32,.3,.5,.7);add(.5,.7,.68,.3);add(.68,.3,.88,.7);}
+            if(pattern==='triple'){add(.16,.3,.84,.3);add(.16,.5,.84,.5);add(.16,.7,.84,.7);}
+            if(pattern==='hexagon'){add(.3,.18,.7,.18);add(.7,.18,.86,.5);add(.86,.5,.7,.82);add(.7,.82,.3,.82);add(.3,.82,.14,.5);add(.14,.5,.3,.18);}
+            // Разбиваем линии по пересечениям с контуром: для Г- и П-образных комнат лента остаётся внутри.
+            return lines.flatMap(([a,b])=>{const dx=b.x-a.x,dy=b.y-a.y,ts=[0,1];for(let i=0;i<pts.length;i++){const c=pts[i],d=pts[(i+1)%pts.length],ex=d.x-c.x,ey=d.y-c.y,den=dx*ey-dy*ex;if(Math.abs(den)<1e-8)continue;const t=((c.x-a.x)*ey-(c.y-a.y)*ex)/den,u=((c.x-a.x)*dy-(c.y-a.y)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1)ts.push(t);}ts.sort((x,y)=>x-y);const out=[];for(let i=0;i<ts.length-1;i++){const t=ts[i],v=ts[i+1],m=(t+v)/2;if(v-t>1e-7&&blueprintContainsPoint(pts,a.x+dx*m,a.y+dy*m))out.push([{x:a.x+dx*t,y:a.y+dy*t},{x:a.x+dx*v,y:a.y+dy*v}]);}return out;});
+        }
+        function roomLedColor(room){return {warm:'#ffb766',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ffdba0';}
+        function selectBlueprintRoom(id, redraw=true) {
+            if(!blueprintState.rooms.some(room=>room.id===id))return;
+            blueprintState.activeRoomId=id;blueprintState.selectedDiagonalStartIdx=-1;
+            blueprintState.draggingVertexIdx=-1;blueprintState.draggingItemIdx=-1;blueprintState.draggingPolygon=null;
+            renderBlueprintRoomControls();if(redraw)drawBlueprintCanvas();
+        }
+        function renameBlueprintRoom(value) {
+            activeBlueprintRoom().name=String(value||'').trim().slice(0,80)||'Комната';
+            renderBlueprintRoomControls();drawBlueprintCanvas();
+        }
+        function addBlueprintRoom() {
+            const points=allBlueprintVertices(),ppm=blueprintState.pxPerMeter;
+            const left=Math.max(...points.map(p=>p.x))+ppm*0.75,top=Math.min(...points.map(p=>p.y));
+            const room={id:'room_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name:'Комната '+(blueprintState.rooms.length+1),vertices:[{x:left,y:top},{x:left+4*ppm,y:top},{x:left+4*ppm,y:top+3*ppm},{x:left,y:top+3*ppm}],items:[],diagonals:[]};
+            blueprintState.rooms.push(room);blueprintState.activeRoomId=room.id;
+            blueprintState.selectedDiagonalStartIdx=-1;renderBlueprintRoomControls();fitBlueprintRooms();
+        }
+        function removeBlueprintRoom() {
+            if (blueprintState.rooms.length <= 1) { showToast('В плане должна оставаться хотя бы одна комната'); return; }
+            const roomId = blueprintState.activeRoomId;
+            const overlay = document.createElement('div');
+            overlay.className = 'cad-dimension-overlay';
+            overlay.innerHTML = `<div class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-labelledby="remove-room-title"><div class="cad-dimension-header"><span class="cad-dimension-kicker">УДАЛЕНИЕ КОМНАТЫ</span></div><p id="remove-room-title" class="cad-dimension-label"></p><div class="cad-dimension-actions"><button type="button" data-cancel>Отмена</button><button type="button" data-delete>Удалить</button></div></div>`;
+            overlay.querySelector('#remove-room-title').textContent = 'Удалить комнату «' + activeBlueprintRoom().name + '» со всеми элементами?';
+            document.body.appendChild(overlay);
+            overlay.querySelector('[data-cancel]').onclick = () => overlay.remove();
+            overlay.querySelector('[data-delete]').onclick = () => {
+                if (blueprintState.rooms.length > 1 && blueprintState.rooms.some(room => room.id === roomId)) {
+                    blueprintState.rooms = blueprintState.rooms.filter(room => room.id !== roomId);
+                    selectBlueprintRoom(blueprintState.rooms[0].id, false);
+                    fitBlueprintRooms();
+                    showToast('Комната удалена');
+                }
+                overlay.remove();
+            };
+            overlay.onclick = ev => { if (ev.target === overlay) overlay.remove(); };
+            overlay.querySelector('[data-cancel]').focus();
+        }
+        function fitBlueprintRooms() {
+            const canvas=document.getElementById('blueprint-canvas');if(!canvas)return;
+            const rect=canvas.getBoundingClientRect(),points=allBlueprintVertices();
+            if(!rect.width||!rect.height||!points.length)return;
+            const xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),minY=Math.min(...ys),width=Math.max(...xs)-minX,height=Math.max(...ys)-minY;
+            const ratio=Math.min(Math.max(60,rect.width-100)/Math.max(width,1),Math.max(60,rect.height-110)/Math.max(height,1));
+            [...points,...allBlueprintItems()].forEach(p=>{p.x=(p.x-minX)*ratio+50;p.y=(p.y-minY)*ratio+55;});
+            blueprintState.pxPerMeter*=ratio;blueprintState.zoom=blueprintState.pxPerMeter/80;
+            centerBlueprintView();updateBlueprintZoomUI();drawBlueprintCanvas();
+        }
+        function blueprintContainsPoint(points,x,y) {
+            let inside=false;
+            for(let i=0,j=points.length-1;i<points.length;j=i++){
+                const a=points[i],b=points[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+            }
+            return inside;
+        }
+
+        let room3dEngine = null;
+        function load3dLibrary(url, name) {
+            if (window[name]) return Promise.resolve();
+            return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить 3D-библиотеку. Проверьте подключение к интернету.'));document.head.appendChild(script);});
+        }
+        async function openRoom3D() {
+            const room=activeBlueprintRoom();
+            const overlay=document.createElement('div');
+            overlay.style.cssText='position:fixed;inset:0;z-index:200;background:#10151d;display:flex;flex-direction:column;color:white';
+            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto;font-size:12px;color:#b9c9d4">Удерживайте мышь и двигайте для обзора</span><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
+            overlay.querySelector('[data-name]').textContent=room.name;
+            const panel=document.createElement('div');
+            panel.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 18px;background:#202a35;color:#e3eaf0;font:13px sans-serif';
+            panel.innerHTML='<label for="room3d-pattern">Рисунок ленты</label><select id="room3d-pattern" style="background:#303c49;color:white;padding:8px;border:1px solid #536474;border-radius:6px"><option value="none">Без ленты</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option></select><label for="room3d-tone">Оттенок</label><select id="room3d-tone" style="background:#303c49;color:white;padding:8px;border:1px solid #536474;border-radius:6px"><option value="warm">Тёплый белый · 2700 K</option><option value="neutral">Нейтральный белый · 4000 K</option><option value="cool">Холодный белый · 6500 K</option></select>';
+            overlay.insertBefore(panel,overlay.children[1]);
+            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone');
+            patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
+            let refreshLed=null;
+            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;drawBlueprintCanvas();if(refreshLed)refreshLed();};
+            patternSelect.addEventListener('change',updateLed);toneSelect.addEventListener('change',updateLed);
+
+            document.body.appendChild(overlay);
+            let closed=false,engine=null;const close=()=>{closed=true;if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
+            overlay.querySelector('[data-close]').onclick=close;
+            try {
+                await Promise.all([load3dLibrary('https://cdn.jsdelivr.net/npm/babylonjs@8.31.0/babylon.js','BABYLON'),load3dLibrary('https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js','earcut')]);
+                if(closed)return;
+                const B=window.BABYLON, canvas=overlay.querySelector('[data-canvas]');
+                engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});room3dEngine=engine;
+                const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.77,.78,.79,1);
+                const ppm=blueprintState.pxPerMeter, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
+                if(pts.length<3)throw new Error('Для 3D необходимо не менее трёх углов.');
+                const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cz=pts.reduce((a,p)=>a+p.z,0)/pts.length;
+                const height=Math.max(2,Math.min(6,(blueprintState.roomHeightCm||270)/100));
+                // Камера располагается у вершины напротив самой длинной стены с окном.
+                const cameraEdges=pts.map((p,i)=>{const q=pts[(i+1)%pts.length];return {p,q,len:Math.hypot(q.x-p.x,q.z-p.z)};});
+                const windowWall=cameraEdges.reduce((best,e)=>e.len>best.len?e:best,cameraEdges[0]);
+                const wx=(windowWall.p.x+windowWall.q.x)/2,wz=(windowWall.p.z+windowWall.q.z)/2;
+                const farthest=pts.reduce((best,p)=>Math.hypot(p.x-wx,p.z-wz)>Math.hypot(best.x-wx,best.z-wz)?p:best,pts[0]);
+                const cornerIndex=pts.indexOf(farthest), next=pts[(cornerIndex+1)%pts.length], prev=pts[(cornerIndex+pts.length-1)%pts.length];
+                let viewX=cx,viewZ=cz;
+                for(const distance of [.5,.35,.2,.1]){
+                    const dl=Math.hypot(next.x-farthest.x,next.z-farthest.z),dr=Math.hypot(prev.x-farthest.x,prev.z-farthest.z);
+                    if(!dl||!dr)break;
+                    const x=farthest.x+(next.x-farthest.x)/dl*distance+(prev.x-farthest.x)/dr*distance;
+                    const z=farthest.z+(next.z-farthest.z)/dl*distance+(prev.z-farthest.z)/dr*distance;
+                    if(blueprintContainsPoint(pts.map(p=>({x:p.x,y:p.z})),x,z)){viewX=x;viewZ=z;break;}
+                }
+                const camera=new B.UniversalCamera('camera',new B.Vector3(viewX,Math.min(.95,height*.35),viewZ),scene);camera.attachControl(canvas,true);camera.fov=1.4;camera.setTarget(new B.Vector3(wx,height*.72,wz));camera.speed=.08;
+                scene.imageProcessingConfiguration.toneMappingEnabled=true;
+                scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+                scene.imageProcessingConfiguration.exposure=1.05;
+                scene.imageProcessingConfiguration.contrast=1.08;
+                const hemi=new B.HemisphericLight('ambient',new B.Vector3(0,1,0),scene);
+                hemi.intensity=.17;hemi.groundColor=new B.Color3(.38,.36,.33);
+                const daylight=new B.DirectionalLight('daylight',new B.Vector3(-.6,-1,.4),scene);
+                daylight.intensity=.07;daylight.diffuse=new B.Color3(1,.97,.92);
+                const light=new B.PointLight('ceilingLight',new B.Vector3(cx,height-.22,cz),scene);
+                light.intensity=.05;light.diffuse=new B.Color3(1,.91,.8);light.range=18;
+                function material(name,color,roughness){const m=new B.PBRMaterial(name,scene);m.albedoColor=B.Color3.FromHexString(color);m.roughness=roughness;m.metallic=0;return m;}
+                const wall=material('wall','#ededeb',.96),ceiling=material('ceiling','#fafafa',blueprintState.ceilingFinish==='glossy'?.2:.93),floor=material('floor','#ffffff',.72);
+                // Текстуры генерируются локально и не требуют внешних изображений.
+                function makeTexture(name,size,paint){const texture=new B.DynamicTexture(name,{width:size,height:size},scene,false);const ctx=texture.getContext();paint(ctx,size);texture.update();texture.wrapU=B.Texture.WRAP_ADDRESSMODE;texture.wrapV=B.Texture.WRAP_ADDRESSMODE;return texture;}
+                let seed=3417;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+                wall.albedoTexture=makeTexture('plaster',512,(ctx,n)=>{ctx.fillStyle='#dededb';ctx.fillRect(0,0,n,n);for(let i=0;i<24000;i++){const shade=Math.floor(110+random()*100);ctx.fillStyle=`rgba(${shade},${shade},${shade},${random()*.08})`;ctx.fillRect(random()*n,random()*n,1+random()*2,1+random()*2);}});
+                floor.albedoTexture=makeTexture('parquet',1024,(ctx,n)=>{ctx.fillStyle='#b79873';ctx.fillRect(0,0,n,n);const rows=8,rowH=n/rows;for(let row=0;row<rows;row++){const offset=row%2?256:0;for(let x=-offset;x<n;x+=512){const shade=Math.floor(165+random()*25);ctx.fillStyle=`rgb(${shade+24},${shade},${Math.floor(shade*.75)})`;ctx.fillRect(x,row*rowH,511,rowH-1);ctx.strokeStyle='rgba(64,43,29,.28)';ctx.lineWidth=2;ctx.strokeRect(x,row*rowH,512,rowH);for(let k=0;k<24;k++){const y=row*rowH+random()*rowH;ctx.strokeStyle=`rgba(92,62,41,${.02+random()*.07})`;ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+160,y-3+random()*6,x+350,y-3+random()*6,x+512,y);ctx.stroke();}}}});
+                // Текстуры Poly Haven (CC0); до загрузки используются резервные материалы.
+                function applyDownloadedTexture(mat,slot,url,strength){
+                    const texture=new B.Texture(url,scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{mat[slot]=texture;if(mat===floor && slot==='albedoTexture'){mat.emissiveTexture=texture;mat.emissiveColor=new B.Color3(.16,.16,.16);}if(strength!==undefined)texture.level=strength;},()=>{texture.dispose();});
+                }
+                applyDownloadedTexture(wall,'albedoTexture','textures/wall.jpg');
+                applyDownloadedTexture(wall,'bumpTexture','textures/wall-normal.jpg',.32);
+                applyDownloadedTexture(floor,'albedoTexture','textures/parquet-chevron.jpg');
+                applyDownloadedTexture(floor,'bumpTexture','textures/parquet-chevron-normal.jpg',.45);
+                const flat=pts.flatMap(p=>[p.x,p.z]);const triangles=window.earcut(flat);if(!triangles.length)throw new Error('Не удалось построить поверхность. Проверьте контур комнаты.');
+                function surface(name,y,mat,up){const mesh=new B.Mesh(name,scene),data=new B.VertexData();data.positions=pts.flatMap(p=>[p.x,y,p.z]);data.indices=[];for(let i=0;i<triangles.length;i+=3){const a=triangles[i],b=triangles[i+1],c=triangles[i+2];const cross=(pts[b].z-pts[a].z)*(pts[c].x-pts[a].x)-(pts[b].x-pts[a].x)*(pts[c].z-pts[a].z);if((cross>0)===up)data.indices.push(a,b,c);else data.indices.push(a,c,b);}data.uvs=pts.flatMap(p=>[p.x/2,p.z/2]);data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mat.backFaceCulling=false;mesh.material=mat;}
+                surface('floor',0,floor,true);surface('ceiling',height,ceiling,false);
+                const frame=material('windowFrame','#f4f3ef',.55),glass=material('windowGlass','#081221',.75),fabric=material('curtain','#a8a39c',.95);
+                glass.emissiveColor=new B.Color3(.008,.015,.035);
+                const whiteFixture=material('fixtureWhite','#efefeb',.48),blackFixture=material('fixtureBlack','#242628',.55),lit=material('lightFace','#fff7e2',.4);
+                lit.emissiveColor=new B.Color3(1,.84,.65);lit.emissiveIntensity=2;
+                function box(name,w,h,d,x,y,z,rotation,mat){const mesh=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);mesh.position=new B.Vector3(x,y,z);mesh.rotation.y=rotation||0;mesh.material=mat;return mesh;}
+                const edges=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],dx=q.x-p.x,dz=q.z-p.z;return {p,q,dx,dz,len:Math.hypot(dx,dz)};});
+                const windowEdge=edges.reduce((best,e,i)=>e.len>edges[best].len?i:best,0);
+                const signed=pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p.x*q.z-q.x*p.z;},0);
+                edges.forEach((edge,i)=>{const {p,q,dx,dz,len}=edge;if(len<.001)return;const ux=dx/len,uz=dz/len,rot=-Math.atan2(dz,dx),nx=(signed>0?-uz:uz),nz=(signed>0?ux:-ux);
+                    const at=(along,y,inside=0)=>({x:p.x+ux*along+nx*inside,y,z:p.z+uz*along+nz*inside});
+                    const part=(name,along,y,w,h,depth,inside,mat)=>{const v=at(along,y,inside);return box(name,w,h,depth,v.x,v.y,v.z,rot,mat);};
+                    if(i!==windowEdge||len<1.4||height<2.1){part('wall',len/2,height/2,len,height,.06,0,wall);return;}
+                    const ww=Math.min(1.7,len-.6),wh=Math.min(1.45,height-.65),bottom=Math.min(.75,height-wh-.15),side=(len-ww)/2,top=bottom+wh;
+                    if(side>.001){part('wallLeft',side/2,height/2,side,height,.06,0,wall);part('wallRight',len-side/2,height/2,side,height,.06,0,wall);}
+                    if(bottom>.001)part('wallBelow',len/2,bottom/2,ww,bottom,.06,0,wall);
+                    if(height-top>.001)part('wallAbove',len/2,(height+top)/2,ww,height-top,.06,0,wall);
+                    part('glass',len/2,bottom+wh/2,ww,wh,.025,0,glass);
+                    [.0,ww/2,ww].forEach(v=>part('windowVertical',side+v,bottom+wh/2,.055,wh+.1,.085,.025,frame));
+                    [bottom,top].forEach(y=>part('windowHorizontal',len/2,y,ww+.1,.06,.085,.025,frame));
+                    // Небольшие складки создают объём ткани по краям окна.
+                    const curtainWidth=Math.min(.4,side+.12);
+                    [-1,1].forEach(sign=>{for(let k=0;k<8;k++){const along=len/2+sign*(ww/2+curtainWidth*(k+.5)/8);part('curtain',along,height/2,.065,height-.12,.06,.12+(.5+.5*Math.cos(k*Math.PI))*.035,fabric);}});
+                    part('curtainRail',len/2,height-.04,Math.min(len-.05,ww+curtainWidth*2),.035,.035,.15,frame);
+                });
+                const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:32});glow.intensity=.28;
+                let ledMeshes=[],ledLights=[],ledMaterialCurrent=null;
+                refreshLed=()=>{
+                ledMeshes.forEach(mesh=>{glow.removeIncludedOnlyMesh(mesh);mesh.dispose();});ledLights.forEach(light=>light.dispose());if(ledMaterialCurrent)ledMaterialCurrent.dispose();ledMeshes=[];ledLights=[];ledMaterialCurrent=null;
+                const ledSegments=roomLedSegments(room);
+                if(ledSegments.length){
+                    const ledMaterial=material('ledStrip',roomLedColor(room),.45),ledColor=B.Color3.FromHexString(roomLedColor(room));ledMaterialCurrent=ledMaterial;ledMaterial.emissiveColor=ledColor;ledMaterial.emissiveIntensity=.9;
+                    // Срезы под углом дают общий ровный стык без торчащих концов.
+                    const halfWidth=.0175;
+                    function ledJoin(point,other,segmentIndex){
+                        const dx=other.x-point.x,dy=other.y-point.y,length=Math.hypot(dx,dy),nx=-dy/length,ny=dx/length;
+                        const neighbors=[];
+                        ledSegments.forEach((segment,i)=>{if(i===segmentIndex)return;const [p,q]=segment;if(Math.hypot(p.x-point.x,p.y-point.y)<1e-5)neighbors.push(q);else if(Math.hypot(q.x-point.x,q.y-point.y)<1e-5)neighbors.push(p);});
+                        if(neighbors.length!==1)return {x:nx*halfWidth,z:ny*halfWidth};
+                        const ux=neighbors[0].x-point.x,uy=neighbors[0].y-point.y,ul=Math.hypot(ux,uy);if(ul<1e-8)return {x:nx*halfWidth,z:ny*halfWidth};
+                        const mx=nx+uy/ul,my=ny-ux/ul,den=mx*nx+my*ny;
+                        if(Math.abs(den)<.2)return {x:nx*halfWidth,z:ny*halfWidth};
+                        return {x:mx*halfWidth/den,z:my*halfWidth/den};
+                    }
+                    ledMaterial.backFaceCulling=false;
+                    ledSegments.forEach(([a,b],index)=>{
+                        const x1=a.x/ppm,z1=a.y/ppm,x2=b.x/ppm,z2=b.y/ppm,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
+                        const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=height-.016;
+                        const mesh=new B.Mesh('ledStrip'+index,scene),data=new B.VertexData();
+                        data.positions=[x1+v1.x,y,z1+v1.z,x1-v1.x,y,z1-v1.z,x2+v2.x,y,z2+v2.z,x2-v2.x,y,z2-v2.z];
+                        data.indices=[0,1,2,1,3,2];data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
+                        const ledLight=new B.PointLight('ledLight'+index,new B.Vector3((x1+x2)/2,height-.15,(z1+z2)/2),scene);ledLight.diffuse=ledColor;ledLight.intensity=.65;ledLight.range=3;ledLights.push(ledLight);
+                    });
+                }
+                };
+                refreshLed();
+                room.items.forEach((item,index)=>{const x=item.x/ppm,z=item.y/ppm;
+                    const cylinder=(name,diameter,h,y,mat)=>{const mesh=B.MeshBuilder.CreateCylinder(name,{diameter,height:h,tessellation:32},scene);mesh.position=new B.Vector3(x,y,z);mesh.material=mat;return mesh;};
+                    if(item.type==='gx53'){cylinder('gx53',.18,.025,height-.015,whiteFixture);cylinder('gx53Light',.135,.012,height-.035,lit);}
+                    else if(item.type==='tube'){cylinder('tube',.09,.18,height-.09,blackFixture);cylinder('tubeLight',.065,.01,height-.185,lit);}
+                    else if(item.type==='track'){box('track',.8,.045,.045,x,height-.03,z,0,blackFixture);[-.23,0,.23].forEach(offset=>{const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(x+offset,height-.115,z);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(x+offset,height-.185,z);lens.material=lit;});}
+                    else if(item.type==='chandelier'){cylinder('chandelierMount',.09,.035,height-.02,whiteFixture);cylinder('chandelierCord',.012,.35,height-.2,blackFixture);cylinder('chandelier',.36,.1,height-.4,lit);}
+                    else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
+                    if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.PointLight('fixtureLight'+index,new B.Vector3(x,height-.2,z),scene);spot.diffuse=new B.Color3(1,.9,.73);spot.intensity=1.1;spot.range=3;}
+                });
+                scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
+                overlay.querySelector('[data-status]').remove();engine.runRenderLoop(()=>scene.render());
+                const resize=()=>{if(!closed)engine.resize();else window.removeEventListener('resize',resize);};window.addEventListener('resize',resize);
+            } catch(error) {if(engine)engine.dispose();if(!closed)overlay.querySelector('[data-status]').textContent=error.message||'Не удалось открыть 3D.';}
+        }
+
+        function loadBlueprintsMapFromCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_BLUEPRINTS_MAP);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                }
+            } catch (e) {}
+            return {};
+        }
+
+        window.BLUEPRINTS_MAP = loadBlueprintsMapFromCache();
+
+        function saveBlueprintsMapToCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY_BLUEPRINTS_MAP, JSON.stringify(window.BLUEPRINTS_MAP || {}));
+            } catch (e) {}
+        }
+
+        function getCurrentBlueprintOwnerId() {
+            if (window.activeMasterSession && window.activeMasterSession.role === 'master' && window.activeMasterSession.code) {
+                return 'MASTER_' + String(window.activeMasterSession.code).trim().toUpperCase();
+            }
+            if (window.isAdminLoggedIn) {
+                return 'ADMIN_MAIN';
+            }
+            return 'GUEST_LOCAL';
+        }
+
+        function getOwnerBlueprintsList() {
+            const ownerId = getCurrentBlueprintOwnerId();
+            if (!Array.isArray(window.BLUEPRINTS_MAP[ownerId])) {
+                window.BLUEPRINTS_MAP[ownerId] = [];
+            }
+            return window.BLUEPRINTS_MAP[ownerId];
+        }
+
+        function updateBlueprintOwnerLabel() {
+            const labelEl = document.getElementById('bp-profile-owner-label');
+            if (!labelEl) return;
+            if (window.activeMasterSession && window.activeMasterSession.owner) {
+                labelEl.textContent = `Сохранённые чертежи мастера (${window.activeMasterSession.owner})`;
+            } else if (window.isAdminLoggedIn) {
+                labelEl.textContent = 'Сохранённые чертежи администратора';
+            } else {
+                labelEl.textContent = 'Мои сохранённые чертежи';
+            }
+        }
+
+        function getBlueprintOwnerKey() { return getCurrentBlueprintOwnerId(); }
+
+        function renderSavedBlueprintsList() {
+            const container = document.getElementById('saved-blueprints-list');
+            if (!container) return;
+
+            const ownerKey = getBlueprintOwnerKey();
+            const list = (window.BLUEPRINTS_MAP && Array.isArray(window.BLUEPRINTS_MAP[ownerKey]))
+                ? window.BLUEPRINTS_MAP[ownerKey]
+                : [];
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 text-center text-xs text-stone-500">В вашем профиле пока нет сохранённых чертежей. Начертите план и нажмите «Сохранить чертёж».</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(bp => {
+                const isActive = blueprintState.activeBlueprintId === bp.id;
+                const escName = String(bp.name || bp.title || 'Без названия').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `
+                    <div class="p-3.5 rounded-2xl border ${isActive ? 'border-emerald-500 bg-emerald-50/50' : 'border-stone-200 bg-stone-50/60'} flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs sm:text-sm font-extrabold text-stone-900 truncate">${escName}</span>
+                                ${isActive ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">Открыт</span>' : ''}
+                            </div>
+                            <span class="text-[11px] text-stone-500 block mt-0.5">
+                                S = <b>${Number(bp.area || 0).toFixed(1)} м²</b> • P = <b>${Number(bp.perimeter || 0).toFixed(1)} м.п.</b> • Комнат: ${bp.rooms?.length || 1} • Углов: ${bp.corners || 4} • ${bp.updatedAt || ''}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="loadSavedBlueprintFromProfile('${bp.id}')" class="px-3.5 h-8 rounded-xl bg-white hover:bg-emerald-50 border border-stone-300 hover:border-emerald-400 text-xs font-bold text-stone-800 transition">
+                                Открыть
+                            </button>
+                            <button type="button" onclick="deleteSavedBlueprintFromProfile('${bp.id}')" title="Удалить чертёж" class="w-8 h-8 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 hover:border-rose-300 text-stone-400 hover:text-rose-600 flex items-center justify-center transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function saveCurrentBlueprintToProfile() {
+            const ownerKey = getBlueprintOwnerKey();
+            const nameInp = document.getElementById('blueprint-project-name');
+            const metrics = getBlueprintMetrics();
+            const rawName = (nameInp ? nameInp.value : '').trim();
+            const projectName = rawName || `Объект ${metrics.area.toFixed(1)} м²`;
+
+            if (!window.BLUEPRINTS_MAP[ownerKey]) {
+                window.BLUEPRINTS_MAP[ownerKey] = [];
+            }
+
+            const nowStr = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const existingIdx = blueprintState.activeBlueprintId
+                ? window.BLUEPRINTS_MAP[ownerKey].findIndex(b => b.id === blueprintState.activeBlueprintId)
+                : -1;
+
+            const record = {
+                id: existingIdx >= 0 ? blueprintState.activeBlueprintId : ('bp_' + Date.now()),
+                name: projectName,
+                area: metrics.area,
+                perimeter: metrics.perimeter,
+                corners: metrics.corners,
+                roomHeightCm: blueprintState.roomHeightCm,
+                ceilingFinish: blueprintState.ceilingFinish,
+                lightPattern: blueprintState.lightPattern,
+                lightTone: blueprintState.lightTone,
+                pxPerMeter: blueprintState.pxPerMeter,
+                rooms: JSON.parse(JSON.stringify(blueprintState.rooms)),
+                activeRoomId: blueprintState.activeRoomId,
+                vertices: JSON.parse(JSON.stringify(blueprintState.vertices)),
+                items: JSON.parse(JSON.stringify(blueprintState.items)),
+                diagonals: JSON.parse(JSON.stringify(blueprintState.diagonals || [])),
+                updatedAt: nowStr
+            };
+
+            if (existingIdx >= 0) {
+                window.BLUEPRINTS_MAP[ownerKey][existingIdx] = record;
+            } else {
+                window.BLUEPRINTS_MAP[ownerKey].unshift(record);
+                blueprintState.activeBlueprintId = record.id;
+            }
+
+            saveBlueprintsMapToCache();
+            renderSavedBlueprintsList();
+            if (window.cloudSync && window.cloudSync.saveOwnerBlueprints) {
+                window.cloudSync.saveOwnerBlueprints(ownerKey, window.BLUEPRINTS_MAP[ownerKey]);
+            }
+            showToast(`Чертёж «${projectName}» сохранён в ваш профиль`);
+        }
+
+        function loadSavedBlueprintFromProfile(bpId) {
+            const ownerKey = getBlueprintOwnerKey();
+            const list = (window.BLUEPRINTS_MAP && window.BLUEPRINTS_MAP[ownerKey]) || [];
+            const found = list.find(b => b.id === bpId);
+            if (!found) return;
+
+            const oldFormat = !Array.isArray(found.vertices) && Array.isArray(found.points);
+            const ratio = oldFormat ? blueprintState.pxPerMeter : blueprintState.pxPerMeter / (Number(found.pxPerMeter) || 80);
+            blueprintState.vertices = (oldFormat ? found.points : found.vertices || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
+            blueprintState.items = (found.items || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
+            blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
+            if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
+                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
+            } else {
+                blueprintState.rooms=[{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];
+                blueprintState.activeRoomId='room_1';
+            }
+            renderBlueprintRoomControls();
+            blueprintState.selectedDiagonalStartIdx = -1;
+            blueprintState.roomHeightCm = Number(found.roomHeightCm) || 270;
+            blueprintState.ceilingFinish = ['matte','glossy'].includes(found.ceilingFinish) ? found.ceilingFinish : 'matte';
+            blueprintState.lightPattern = ['none','line','frame','parallel','cross','double'].includes(found.lightPattern) ? found.lightPattern : 'none';
+            blueprintState.lightTone = ['warm','neutral','cool','blue','pink'].includes(found.lightTone) ? found.lightTone : 'warm';
+            const heightInput = document.getElementById('bp-room-height');
+            if (heightInput) heightInput.value = blueprintState.roomHeightCm;
+            blueprintState.activeBlueprintId = found.id;
+
+            const nameInp = document.getElementById('blueprint-project-name');
+            if (nameInp) nameInp.value = found.name || found.title || '';
+
+            renderSavedBlueprintsList();
+            fitBlueprintRooms();
+            drawBlueprintCanvas();
+            showToast(`Чертёж «${found.name || found.title || 'Без названия'}» загружен`);
+        }
+
+        function deleteSavedBlueprintFromProfile(bpId) {
+            const ownerKey = getBlueprintOwnerKey();
+            if (!window.BLUEPRINTS_MAP || !Array.isArray(window.BLUEPRINTS_MAP[ownerKey])) return;
+
+            window.BLUEPRINTS_MAP[ownerKey] = window.BLUEPRINTS_MAP[ownerKey].filter(b => b.id !== bpId);
+            if (blueprintState.activeBlueprintId === bpId) {
+                blueprintState.activeBlueprintId = null;
+            }
+            saveBlueprintsMapToCache();
+            renderSavedBlueprintsList();
+            if (window.cloudSync && window.cloudSync.saveOwnerBlueprints) {
+                window.cloudSync.saveOwnerBlueprints(ownerKey, window.BLUEPRINTS_MAP[ownerKey]);
+            }
+            showToast('Чертёж удалён из профиля');
+        }
+
+        function changeBlueprintZoom(deltaPercent) {
+            const nextZoom = Math.min(2.5, Math.max(0.05, Math.round((blueprintState.zoom + deltaPercent / 100) * 100) / 100));
+            if (nextZoom === blueprintState.zoom) return;
+            const canvas = document.getElementById('blueprint-canvas');
+            const rect = canvas ? canvas.getBoundingClientRect() : { width: 520, height: 480 };
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            const ratio = nextZoom / blueprintState.zoom;
+
+            allBlueprintVertices().forEach(v => {
+                v.x = cx + (v.x - cx) * ratio;
+                v.y = cy + (v.y - cy) * ratio;
+            });
+            allBlueprintItems().forEach(it => {
+                it.x = cx + (it.x - cx) * ratio;
+                it.y = cy + (it.y - cy) * ratio;
+            });
+
+            blueprintState.zoom = nextZoom;
+            blueprintState.pxPerMeter = 80 * nextZoom;
+            updateBlueprintZoomUI();
+            drawBlueprintCanvas();
+        }
+
+        function resetBlueprintZoom() {
+            const canvas = document.getElementById('blueprint-canvas');
+            const rect = canvas ? canvas.getBoundingClientRect() : { width: 520, height: 480 };
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            const ratio = 1 / blueprintState.zoom;
+
+            allBlueprintVertices().forEach(v => {
+                v.x = cx + (v.x - cx) * ratio;
+                v.y = cy + (v.y - cy) * ratio;
+            });
+            allBlueprintItems().forEach(it => {
+                it.x = cx + (it.x - cx) * ratio;
+                it.y = cy + (it.y - cy) * ratio;
+            });
+
+            blueprintState.zoom = 1;
+            blueprintState.pxPerMeter = 80;
+            updateBlueprintZoomUI();
+            drawBlueprintCanvas();
+        }
+
+        function updateBlueprintZoomUI() {
+            const lbl = document.getElementById('bp-zoom-label');
+            if (lbl) lbl.textContent = `${Math.round(blueprintState.zoom * 100)}%`;
+        }
+
+        function getWallLetterLabel(index) {
+            const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            if (index < alphabet.length) return alphabet[index];
+            return alphabet[index % alphabet.length] + Math.floor(index / alphabet.length);
+        }
+
+        let blueprintInitialViewCentered = false;
+        function centerBlueprintView() {
+            const canvas = document.getElementById('blueprint-canvas');
+            const points = allBlueprintVertices();
+            if (!canvas || !points.length) return false;
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return false;
+            const xs = points.map(p => p.x), ys = points.map(p => p.y);
+            const dx = rect.width / 2 - (Math.min(...xs) + Math.max(...xs)) / 2;
+            const dy = rect.height / 2 - (Math.min(...ys) + Math.max(...ys)) / 2;
+            points.forEach(p => { p.x += dx; p.y += dy; });
+            allBlueprintItems().forEach(item => { item.x += dx; item.y += dy; });
+            return true;
+        }
+
+        function openBlueprintPage() {
+            const page = document.getElementById('blueprint-page-view');
+            if (!page) return;
+            page.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            updateBlueprintOwnerLabel();
+            renderSavedBlueprintsList();
+            setTimeout(() => {
+                initBlueprintCanvas();
+                renderBlueprintRoomControls();
+                if (!blueprintInitialViewCentered) { fitBlueprintRooms(); blueprintInitialViewCentered=true; }
+                drawBlueprintCanvas();
+            }, 30);
+        }
+
+        function closeBlueprintPage() {
+            const page = document.getElementById('blueprint-page-view');
+            if (!page) return;
+            page.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        function setBlueprintTool(tool) {
+            blueprintState.tool = tool;
+            blueprintState.selectedDiagonalStartIdx = -1;
+            ['move', 'add_corner', 'diagonal', 'gx53', 'tube', 'track', 'chandelier', 'pipe', 'erase'].forEach(t => {
+                const btn = document.getElementById(`bp-tool-${t}`);
+                if (!btn) return;
+                btn.classList.toggle('is-active', t === tool);
+                btn.setAttribute('aria-pressed', t === tool ? 'true' : 'false');
+            });
+            drawBlueprintCanvas();
+        }
+
+        function applyBlueprintPreset(preset) {
+            const canvas = document.getElementById('blueprint-canvas');
+            const w = canvas ? canvas.clientWidth : 600;
+            const h = canvas ? canvas.clientHeight : 480;
+            const previous=blueprintState.vertices;
+            const cx = blueprintState.rooms.length>1 ? (Math.min(...previous.map(p=>p.x))+Math.max(...previous.map(p=>p.x)))/2 : w/2;
+            const cy = blueprintState.rooms.length>1 ? (Math.min(...previous.map(p=>p.y))+Math.max(...previous.map(p=>p.y)))/2 : h/2;
+            const s = blueprintState.pxPerMeter;
+
+            if (preset === 'rect') {
+                blueprintState.vertices = [
+                    { x: cx - 2 * s, y: cy - 1.5 * s },
+                    { x: cx + 2.5 * s, y: cy - 1.5 * s },
+                    { x: cx + 2.5 * s, y: cy + 1.5 * s },
+                    { x: cx - 2 * s, y: cy + 1.5 * s }
+                ];
+            } else if (preset === 'lshape') {
+                blueprintState.vertices = [
+                    { x: cx - 2.5 * s, y: cy - 2 * s },
+                    { x: cx + 2.5 * s, y: cy - 2 * s },
+                    { x: cx + 2.5 * s, y: cy + 0.5 * s },
+                    { x: cx, y: cy + 0.5 * s },
+                    { x: cx, y: cy + 2 * s },
+                    { x: cx - 2.5 * s, y: cy + 2 * s }
+                ];
+            } else if (preset === 'ushape') {
+                blueprintState.vertices = [
+                    { x: cx - 3 * s, y: cy - 2 * s },
+                    { x: cx + 3 * s, y: cy - 2 * s },
+                    { x: cx + 3 * s, y: cy + 2 * s },
+                    { x: cx + 1.2 * s, y: cy + 2 * s },
+                    { x: cx + 1.2 * s, y: cy },
+                    { x: cx - 1.2 * s, y: cy },
+                    { x: cx - 1.2 * s, y: cy + 2 * s },
+                    { x: cx - 3 * s, y: cy + 2 * s }
+                ];
+            } else if (preset === 'bevel') {
+                blueprintState.vertices = [
+                    { x: cx - 2 * s, y: cy - 1.5 * s },
+                    { x: cx + 1.5 * s, y: cy - 1.5 * s },
+                    { x: cx + 2.5 * s, y: cy - 0.5 * s },
+                    { x: cx + 2.5 * s, y: cy + 1.5 * s },
+                    { x: cx - 2 * s, y: cy + 1.5 * s }
+                ];
+            }
+            blueprintState.diagonals = [];
+            blueprintState.selectedDiagonalStartIdx = -1;
+            centerBlueprintView();
+            drawBlueprintCanvas();
+        }
+
+        function clearBlueprintCanvas() {
+            blueprintState.items = [];
+            blueprintState.diagonals = [];
+            blueprintState.selectedDiagonalStartIdx = -1;
+            applyBlueprintPreset('rect');
+        }
+
+        function getBlueprintMetrics() {
+            const ppm=blueprintState.pxPerMeter;let area=0,perimeter=0,corners=0,extraCorners=0;
+            blueprintState.rooms.forEach(room=>{
+                const pts=room.vertices;let areaPx=0,perimPx=0;
+                for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;areaPx+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;perimPx+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}
+                area+=Math.abs(areaPx)/2/(ppm*ppm);perimeter+=perimPx/ppm;corners+=pts.length;extraCorners+=Math.max(0,pts.length-4);
+            });
+            return {area:Math.round(area*10000)/10000,perimeter:Math.round(perimeter*1000)/1000,corners,extraCorners};
+        }
+
+        function drawBlueprintCanvas() {
+            const canvas = document.getElementById('blueprint-canvas');
+            if (!canvas) return;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+                canvas.width = Math.round(rect.width * dpr);
+                canvas.height = Math.round(rect.height * dpr);
+            }
+
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const gridStep = blueprintState.pxPerMeter / 10;
+            const majorStep = blueprintState.pxPerMeter;
+
+            ctx.fillStyle = '#161b22';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = '#222a34';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= w; x += gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= h; y += gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = '#35404e';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= w; x += majorStep) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= h; y += majorStep) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            const selectedRoomId=blueprintState.activeRoomId;
+            blueprintState.wallLabelBounds = [];
+            blueprintState.rooms.forEach(room=>{
+            blueprintState.activeRoomId=room.id;
+            const isSelectedRoom=room.id===selectedRoomId;
+            const pts = blueprintState.vertices;
+            if (pts.length >= 3) {
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i].x, pts[i].y);
+                }
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(75, 171, 224, 0.055)';
+                ctx.fill();
+
+                ctx.strokeStyle = isSelectedRoom ? '#d9e8ef' : '#688594';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                const validDiagonals = [];
+                (blueprintState.diagonals || []).forEach(diag => {
+                    if (
+                        diag.fromIdx >= 0 && diag.fromIdx < pts.length &&
+                        diag.toIdx >= 0 && diag.toIdx < pts.length &&
+                        diag.fromIdx !== diag.toIdx
+                    ) {
+                        validDiagonals.push(diag);
+                        const pFrom = pts[diag.fromIdx];
+                        const pTo = pts[diag.toIdx];
+                        const dLenM = Math.hypot(pTo.x - pFrom.x, pTo.y - pFrom.y) / blueprintState.pxPerMeter;
+                        const dLenCm = Math.round(dLenM * 1000) / 10;
+                        const lFrom = getWallLetterLabel(diag.fromIdx);
+                        const lTo = getWallLetterLabel(diag.toIdx);
+
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.setLineDash([6, 5]);
+                        ctx.strokeStyle = '#59c7ee';
+                        ctx.lineWidth = 2;
+                        ctx.moveTo(pFrom.x, pFrom.y);
+                        ctx.lineTo(pTo.x, pTo.y);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        const dMidX = (pFrom.x + pTo.x) / 2;
+                        const dMidY = (pFrom.y + pTo.y) / 2;
+                        const dLabel = `D ${lFrom}-${lTo}: ${dLenCm} см`;
+                        ctx.font = 'bold 10px sans-serif';
+                        const dTw = ctx.measureText(dLabel).width + 12;
+                        ctx.fillStyle = '#182a35';
+                        ctx.fillRect(dMidX - dTw / 2, dMidY - 9, dTw, 18);
+                        ctx.strokeStyle = '#59c7ee';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(dMidX - dTw / 2, dMidY - 9, dTw, 18);
+                        ctx.fillStyle = '#8edfff';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(dLabel, dMidX, dMidY);
+                    }
+                });
+                ctx.save();ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;roomLedSegments(room).forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();});ctx.restore();
+                blueprintState.diagonals = validDiagonals;
+
+                for (let i = 0; i < pts.length; i++) {
+                    const j = (i + 1) % pts.length;
+                    const midX = (pts[i].x + pts[j].x) / 2;
+                    const midY = (pts[i].y + pts[j].y) / 2;
+                    const lenM = Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) / blueprintState.pxPerMeter;
+                    const lenCm = Math.round(lenM * 1000) / 10;
+                    const wallLetter = getWallLetterLabel(i);
+                    const label = `${wallLetter}: ${lenCm} см`;
+
+                    ctx.font = 'bold 11px sans-serif';
+                    const tw = ctx.measureText(label).width + 14;
+                    const boxX = midX - tw / 2;
+                    const boxY = midY - 10;
+                    const boxW = tw;
+                    const boxH = 20;
+
+                    ctx.fillStyle = '#1c2730';
+                    ctx.fillRect(boxX, boxY, boxW, boxH);
+                    ctx.strokeStyle = '#456473';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+                    ctx.fillStyle = '#b7e5f2';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(label, midX, midY);
+
+                    blueprintState.wallLabelBounds.push({
+                        wallIdx: i,
+                        roomId: room.id,
+                        x: boxX,
+                        y: boxY,
+                        w: boxW,
+                        h: boxH,
+                        lenCm,
+                        letter: wallLetter
+                    });
+                }
+
+                pts.forEach((p, idx) => {
+                    const isDiagStart = isSelectedRoom && blueprintState.selectedDiagonalStartIdx === idx;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, isDiagStart ? 9 : 7, 0, Math.PI * 2);
+                    ctx.fillStyle = isDiagStart ? '#58c7ef' : '#161b22';
+                    ctx.fill();
+                    ctx.strokeStyle = isDiagStart ? '#bceeff' : '#69cce9';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+
+                    const cornerLetter = getWallLetterLabel(idx);
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.fillStyle = isDiagStart ? '#bceeff' : '#94d3e6';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText(cornerLetter, p.x, p.y - 10);
+                });
+            }
+
+            blueprintState.items.forEach(item => {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+                if (item.type === 'gx53') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fef3c7';
+                    ctx.fill();
+                    ctx.strokeStyle = '#d97706';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (item.type === 'tube') {
+                    ctx.fillStyle = '#1c1917';
+                    ctx.fillRect(-7, -7, 14, 14);
+                    ctx.strokeStyle = '#10b981';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-7, -7, 14, 14);
+                } else if (item.type === 'track') {
+                    ctx.fillStyle = '#b9c9d4';
+                    ctx.fillRect(-35, -4, 70, 8);
+                    ctx.fillStyle = '#58c7ee';
+                    ctx.fillRect(-25, -2, 12, 4);
+                    ctx.fillRect(13, -2, 12, 4);
+                } else if (item.type === 'chandelier') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fill();
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = '#854d0e';
+                    ctx.font = 'bold 10px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('Л', 0, 0);
+                } else if (item.type === 'pipe') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fee2e2';
+                    ctx.fill();
+                    ctx.strokeStyle = '#dc2626';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            if(pts.length){
+                const left=Math.min(...pts.map(p=>p.x)),top=Math.min(...pts.map(p=>p.y));
+                ctx.font='600 12px sans-serif';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillStyle=isSelectedRoom?'#d6f3ff':'#8ba4b1';
+                ctx.fillText(room.name,left,top-28);
+            }
+            });
+            blueprintState.activeRoomId=selectedRoomId;
+            ctx.restore();
+
+            const metrics = getBlueprintMetrics();
+            const areaEl = document.getElementById('bp-stat-area');
+            const perimEl = document.getElementById('bp-stat-perim');
+            const cornersEl = document.getElementById('bp-stat-corners');
+            const itemsEl = document.getElementById('bp-stat-items');
+
+            if (areaEl) areaEl.textContent = `${metrics.area.toFixed(1)} м²`;
+            if (perimEl) perimEl.textContent = `${metrics.perimeter.toFixed(1)} м.п.`;
+            if (cornersEl) cornersEl.textContent = `${metrics.corners} шт.`;
+            if (itemsEl) itemsEl.textContent = `${allBlueprintItems().length} шт.`;
+        }
+
+        function distToSegment(px, py, x1, y1, x2, y2) {
+            const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+            if (l2 === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+        }
+
+        // Сохраняет противоположную стену и выравнивает выбранную по её перпендикуляру.
+        function straightenBlueprintRectangle(wallIdx, desiredPx) {
+            const pts = blueprintState.vertices;
+            if (pts.length !== 4) return false;
+            const a = pts[wallIdx], b = pts[(wallIdx + 1) % 4];
+            const c = pts[(wallIdx + 2) % 4], d = pts[(wallIdx + 3) % 4];
+            const dx = c.x - d.x, dy = c.y - d.y;
+            const opposite = Math.hypot(dx, dy);
+            if (opposite < 1e-8 || Math.abs(opposite - desiredPx) > blueprintState.pxPerMeter * 0.0005) return false;
+            const nx = -dy / opposite, ny = dx / opposite;
+            const projection = ((a.x - d.x) * nx + (a.y - d.y) * ny + (b.x - c.x) * nx + (b.y - c.y) * ny) / 2;
+            const height = Math.sign(projection) * (Math.hypot(a.x - d.x, a.y - d.y) + Math.hypot(b.x - c.x, b.y - c.y)) / 2;
+            if (Math.abs(height) < 1e-8) return false;
+            a.x = d.x + nx * height; a.y = d.y + ny * height;
+            b.x = c.x + nx * height; b.y = c.y + ny * height;
+            return true;
+        }
+
+        function rectifyBlueprint() {
+            const pts = blueprintState.vertices;
+            if (pts.length !== 4) { showToast('Выравнивание доступно для четырёхугольника'); return; }
+            let reference = 0, bestAlignment = Infinity;
+            for (let i = 0; i < 4; i++) {
+                const p = pts[i], q = pts[(i + 1) % 4], dx = Math.abs(q.x - p.x), dy = Math.abs(q.y - p.y);
+                const length = Math.hypot(dx, dy);
+                const alignment = length ? Math.min(dx, dy) / length : Infinity;
+                if (alignment < bestAlignment) { bestAlignment = alignment; reference = i; }
+            }
+            const wallIdx = (reference + 2) % 4;
+            const opposite = Math.hypot(pts[reference].x - pts[(reference + 1) % 4].x, pts[reference].y - pts[(reference + 1) % 4].y);
+            if (!straightenBlueprintRectangle(wallIdx, opposite)) { showToast('Не удалось выровнять контур'); return; }
+            drawBlueprintCanvas();
+            showToast('Контур выровнен в прямоугольник');
+        }
+
+        function editWallLengthManually(wallIdx) {
+            const pts = blueprintState.vertices;
+            if (wallIdx < 0 || wallIdx >= pts.length) return;
+            const nextIdx = (wallIdx + 1) % pts.length;
+            const p1 = pts[wallIdx];
+            const p2 = pts[nextIdx];
+            const curDx = p2.x - p1.x;
+            const curDy = p2.y - p1.y;
+            const curPx = Math.hypot(curDx, curDy);
+            if (curPx < 1) return;
+
+            const curCm = Math.round((curPx / blueprintState.pxPerMeter) * 1000) / 10;
+            const letter = getWallLetterLabel(wallIdx);
+
+            const overlay = document.createElement('div');
+            overlay.className = 'cad-dimension-overlay';
+            overlay.innerHTML = `
+                <div class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-labelledby="cad-dimension-title">
+                    <div class="cad-dimension-header"><span class="cad-dimension-kicker">РАЗМЕР СТОРОНЫ</span><span class="cad-dimension-letter">${letter}</span></div>
+                    <label id="cad-dimension-title" for="wall-len-cm-input" class="cad-dimension-label">Длина стены</label>
+                    <div class="cad-dimension-field"><input type="number" id="wall-len-cm-input" min="0.1" max="100000" step="0.1" value="${curCm}"><span>см</span></div>
+                    <div class="cad-dimension-actions"><button type="button" id="wall-len-cancel">Отмена</button><button type="button" id="wall-len-apply">Применить</button></div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const inp = overlay.querySelector('#wall-len-cm-input');
+            inp.focus();
+            inp.select();
+
+            const closeDialog = () => overlay.remove();
+            const applyDialog = () => {
+                const newCm = Number(inp.value);
+                if (!Number.isFinite(newCm) || newCm < 0.1 || newCm > 100000) { inp.reportValidity(); return; }
+                const newPx = (newCm / 100) * blueprintState.pxPerMeter;
+                const ux = curDx / curPx;
+                const uy = curDy / curPx;
+                const shiftX = ux * (newPx - curPx);
+                const shiftY = uy * (newPx - curPx);
+
+                if (!straightenBlueprintRectangle(wallIdx, newPx)) {
+                    pts[nextIdx].x += shiftX;
+                    pts[nextIdx].y += shiftY;
+                }
+                closeDialog();
+                drawBlueprintCanvas();
+            };
+
+            overlay.querySelector('#wall-len-cancel').onclick = closeDialog;
+            overlay.querySelector('#wall-len-apply').onclick = applyDialog;
+            overlay.onclick = (ev) => { if (ev.target === overlay) closeDialog(); };
+            inp.onkeydown = (ev) => {
+                if (ev.key === 'Enter') applyDialog();
+                if (ev.key === 'Escape') closeDialog();
+            };
+        }
+
+        function initBlueprintCanvas() {
+            const canvas = document.getElementById('blueprint-canvas');
+            if (!canvas || canvas._bpInitialized) return;
+            canvas._bpInitialized = true;
+
+            const getCoords = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            };
+
+            const snap = (v) => {
+                const step = blueprintState.pxPerMeter / 100;
+                return Math.round(v / step) * step;
+            };
+
+            let pan = null;
+            const onDown = (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                const pos = getCoords(e);
+                const labelHit=(blueprintState.wallLabelBounds||[]).find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
+                const ordered=[activeBlueprintRoom(),...blueprintState.rooms.filter(room=>room.id!==blueprintState.activeRoomId).reverse()];
+                const hitRoom=labelHit ? blueprintState.rooms.find(room=>room.id===labelHit.roomId) : ordered.find(room=>room.vertices.some(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=16)||room.items.some(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=16)||blueprintContainsPoint(room.vertices,pos.x,pos.y));
+                if (!hitRoom && blueprintState.tool === 'move') { pan = pos; canvas.style.cursor = 'grabbing'; if(e.cancelable)e.preventDefault(); return; }
+                if(hitRoom && hitRoom.id!==blueprintState.activeRoomId) selectBlueprintRoom(hitRoom.id,true);
+                const pts = blueprintState.vertices;
+
+                if (blueprintState.tool === 'move') {
+                    const hitLabel = (blueprintState.wallLabelBounds || []).find(
+                        b => pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h
+                    );
+                    if (hitLabel) {
+                        editWallLengthManually(hitLabel.wallIdx);
+                        return;
+                    }
+
+                    const vIdx = pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 16);
+                    if (vIdx !== -1) {
+                        blueprintState.draggingVertexIdx = vIdx;
+                        return;
+                    }
+                    const iIdx = blueprintState.items.findIndex(it => Math.hypot(it.x - pos.x, it.y - pos.y) <= 16);
+                    if (iIdx !== -1) {
+                        blueprintState.draggingItemIdx = iIdx;
+                        return;
+                    }
+                    let inside = false;
+                    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                        if ((pts[i].y > pos.y) !== (pts[j].y > pos.y) && pos.x < (pts[j].x - pts[i].x) * (pos.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) inside = !inside;
+                    }
+                    if (inside) {
+                        blueprintState.draggingPolygon = { x: pos.x, y: pos.y, vertices: pts.map(p => ({...p})), items: blueprintState.items.map(p => ({...p})) };
+                        if (e.cancelable) e.preventDefault();
+                    }
+                } else if (blueprintState.tool === 'diagonal') {
+                    const vIdx = pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 18);
+                    if (vIdx !== -1) {
+                        if (blueprintState.selectedDiagonalStartIdx === -1) {
+                            blueprintState.selectedDiagonalStartIdx = vIdx;
+                            drawBlueprintCanvas();
+                        } else if (blueprintState.selectedDiagonalStartIdx === vIdx) {
+                            blueprintState.selectedDiagonalStartIdx = -1;
+                            drawBlueprintCanvas();
+                        } else {
+                            const a = blueprintState.selectedDiagonalStartIdx;
+                            const b = vIdx;
+                            const existsIdx = (blueprintState.diagonals || []).findIndex(
+                                d => (d.fromIdx === a && d.toIdx === b) || (d.fromIdx === b && d.toIdx === a)
+                            );
+                            if (existsIdx !== -1) {
+                                blueprintState.diagonals.splice(existsIdx, 1);
+                            } else {
+                                blueprintState.diagonals.push({ fromIdx: a, toIdx: b });
+                            }
+                            blueprintState.selectedDiagonalStartIdx = -1;
+                            drawBlueprintCanvas();
+                        }
+                    }
+                } else if (blueprintState.tool === 'add_corner') {
+                    for (let i = 0; i < pts.length; i++) {
+                        const j = (i + 1) % pts.length;
+                        if (distToSegment(pos.x, pos.y, pts[i].x, pts[i].y, pts[j].x, pts[j].y) <= 14) {
+                            pts.splice(j, 0, { x: snap(pos.x), y: snap(pos.y) });
+                            blueprintState.diagonals = [];
+                            drawBlueprintCanvas();
+                            break;
+                        }
+                    }
+                } else if (blueprintState.tool === 'erase') {
+                    const iIdx = blueprintState.items.findIndex(it => Math.hypot(it.x - pos.x, it.y - pos.y) <= 16);
+                    if (iIdx !== -1) {
+                        blueprintState.items.splice(iIdx, 1);
+                        drawBlueprintCanvas();
+                        return;
+                    }
+                    for (let dIdx = (blueprintState.diagonals || []).length - 1; dIdx >= 0; dIdx--) {
+                        const diag = blueprintState.diagonals[dIdx];
+                        const p1 = pts[diag.fromIdx];
+                        const p2 = pts[diag.toIdx];
+                        if (p1 && p2 && distToSegment(pos.x, pos.y, p1.x, p1.y, p2.x, p2.y) <= 12) {
+                            blueprintState.diagonals.splice(dIdx, 1);
+                            drawBlueprintCanvas();
+                            return;
+                        }
+                    }
+                    if (pts.length > 3) {
+                        const vIdx = pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 16);
+                        if (vIdx !== -1) {
+                            pts.splice(vIdx, 1);
+                            blueprintState.diagonals = [];
+                            drawBlueprintCanvas();
+                        }
+                    }
+                } else {
+                    blueprintState.items.push({
+                        type: blueprintState.tool,
+                        x: snap(pos.x),
+                        y: snap(pos.y)
+                    });
+                    drawBlueprintCanvas();
+                }
+            };
+
+            const onMove = (e) => {
+                if (pan) { if(e.cancelable)e.preventDefault(); const pos=getCoords(e),dx=pos.x-pan.x,dy=pos.y-pan.y; [...allBlueprintVertices(),...allBlueprintItems()].forEach(p=>{p.x+=dx;p.y+=dy;});pan=pos;drawBlueprintCanvas();return; }
+                if (blueprintState.draggingVertexIdx === -1 && blueprintState.draggingItemIdx === -1 && !blueprintState.draggingPolygon) return;
+                if (e.cancelable) e.preventDefault();
+                const pos = getCoords(e);
+                if (blueprintState.draggingPolygon) {
+                    const drag = blueprintState.draggingPolygon;
+                    const dx = snap(pos.x - drag.x), dy = snap(pos.y - drag.y);
+                    blueprintState.vertices.forEach((v, i) => { v.x = drag.vertices[i].x + dx; v.y = drag.vertices[i].y + dy; });
+                    blueprintState.items.forEach((v, i) => { v.x = drag.items[i].x + dx; v.y = drag.items[i].y + dy; });
+                } else if (blueprintState.draggingVertexIdx !== -1) {
+                    blueprintState.vertices[blueprintState.draggingVertexIdx] = {
+                        x: snap(pos.x),
+                        y: snap(pos.y)
+                    };
+                } else if (blueprintState.draggingItemIdx !== -1) {
+                    blueprintState.items[blueprintState.draggingItemIdx].x = snap(pos.x);
+                    blueprintState.items[blueprintState.draggingItemIdx].y = snap(pos.y);
+                }
+                drawBlueprintCanvas();
+            };
+
+            const onUp = () => {
+                pan=null; canvas.style.cursor='';
+                blueprintState.draggingVertexIdx = -1;
+                blueprintState.draggingItemIdx = -1;
+                blueprintState.draggingPolygon = null;
+            };
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const pos=getCoords(e), oldZoom=blueprintState.zoom;
+                const newZoom=Math.max(0.05,Math.min(2.5,oldZoom*Math.exp(-e.deltaY*0.0015)));
+                const ratio=newZoom/oldZoom;
+                [...allBlueprintVertices(),...allBlueprintItems()].forEach(p=>{p.x=pos.x+(p.x-pos.x)*ratio;p.y=pos.y+(p.y-pos.y)*ratio;});
+                blueprintState.zoom=newZoom;blueprintState.pxPerMeter*=ratio;updateBlueprintZoomUI();drawBlueprintCanvas();
+            }, {passive:false});
+            canvas.addEventListener('mousedown', onDown);
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+
+            canvas.addEventListener('touchstart', onDown, { passive: false });
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onUp);
+            window.addEventListener('resize', () => { if (!document.getElementById('blueprint-page-view').classList.contains('hidden')) drawBlueprintCanvas(); });
+        }
+
+        function applyBlueprintToCalculator() {
+            const metrics = getBlueprintMetrics();
+
+            // 1. Площадь
+            calcState.area = metrics.area;
+            const areaInput = document.getElementById('input-area');
+            const areaSlider = document.getElementById('slider-area');
+            const areaLbl = document.getElementById('area-val-label');
+            if (areaInput) areaInput.value = metrics.area;
+            if (areaSlider) areaSlider.value = Math.min(metrics.area, 100);
+            if (areaLbl) areaLbl.textContent = metrics.area;
+
+            // 2. Периметр
+            isPerimeterManuallyEdited = true;
+            calcState.perimeter = metrics.perimeter;
+            const perimInput = document.getElementById('input-perimeter');
+            const perimSlider = document.getElementById('slider-perimeter');
+            const perimLbl = document.getElementById('perimeter-val-label');
+            if (perimInput) perimInput.value = metrics.perimeter;
+            if (perimSlider) perimSlider.value = Math.min(metrics.perimeter, 120);
+            if (perimLbl) perimLbl.textContent = metrics.perimeter;
+
+            // 3. Дополнительные углы (свыше 4)
+            const extraCorners = metrics.extraCorners;
+            calcState.corners = extraCorners;
+            const cornersEl = document.getElementById('corners-count');
+            if (cornersEl) cornersEl.textContent = extraCorners;
+
+            // 4. Светильники, люстра и трубы с чертежа
+            const pipeCount = allBlueprintItems().filter(it => it.type === 'pipe').length;
+            calcState.pipes = pipeCount;
+            const pipesEl = document.getElementById('pipes-count');
+            if (pipesEl) pipesEl.textContent = pipeCount;
+
+            const hasChandelier = allBlueprintItems().some(it => it.type === 'chandelier');
+            calcState.chandelier = hasChandelier;
+            const chandCb = document.getElementById('has-chandelier');
+            if (chandCb) chandCb.checked = hasChandelier;
+
+            const gx53Count = allBlueprintItems().filter(it => it.type === 'gx53').length;
+            const tubeCount = allBlueprintItems().filter(it => it.type === 'tube').length;
+            const trackCount = allBlueprintItems().filter(it => it.type === 'track').length;
+
+            if (gx53Count > 0 || tubeCount > 0 || trackCount > 0) {
+                ['gx53', 'tube', 'track'].forEach(catKey => {
+                    const cat = LAMP_VARIANTS_CATALOG[catKey];
+                    if (cat && Array.isArray(cat.items)) {
+                        cat.items.forEach(v => {
+                            calcState.lampVariants[v.id] = 0;
+                        });
+                    }
+                });
+                if (gx53Count > 0 && LAMP_VARIANTS_CATALOG.gx53?.defaultVariantId) {
+                    calcState.lampVariants[LAMP_VARIANTS_CATALOG.gx53.defaultVariantId] = gx53Count;
+                }
+                if (tubeCount > 0 && LAMP_VARIANTS_CATALOG.tube?.defaultVariantId) {
+                    calcState.lampVariants[LAMP_VARIANTS_CATALOG.tube.defaultVariantId] = tubeCount;
+                }
+                if (trackCount > 0 && LAMP_VARIANTS_CATALOG.track?.defaultVariantId) {
+                    calcState.lampVariants[LAMP_VARIANTS_CATALOG.track.defaultVariantId] = trackCount;
+                }
+            }
+
+            syncCategoryCountersUI();
+            calculateTotal();
+            closeBlueprintPage();
+            document.getElementById('calculator')?.scrollIntoView({ behavior: 'smooth' });
+            showToast(`Данные с чертежа (${metrics.area} м², ${metrics.perimeter} м.п.) перенесены в смету!`);
+        }
+
+        function buildBlueprintSnapshotCanvas() {
+            drawBlueprintCanvas();
+            const srcCanvas = document.getElementById('blueprint-canvas');
+            const metrics = getBlueprintMetrics();
+            const pts = blueprintState.vertices || [];
+            const nameInp = document.getElementById('blueprint-project-name');
+            const projectName = (nameInp ? nameInp.value : '').trim() || `Объект ${metrics.area.toFixed(1)} м²`;
+
+            const out = document.createElement('canvas');
+            const w = srcCanvas ? srcCanvas.width : 900;
+            const h = srcCanvas ? srcCanvas.height : 650;
+            const footerH = 190 + blueprintState.rooms.length * 52;
+            out.width = Math.max(900, w);
+            out.height = h + footerH;
+
+            const ctx = out.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, out.width, out.height);
+
+            if (srcCanvas) {
+                ctx.drawImage(srcCanvas, 0, 0, out.width, h);
+            }
+
+            ctx.fillStyle = '#f5f5f4';
+            ctx.fillRect(0, h, out.width, footerH);
+            ctx.strokeStyle = '#d6d3d1';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(out.width, h);
+            ctx.stroke();
+
+            ctx.fillStyle = '#065f46';
+            ctx.font = 'bold 26px sans-serif';
+            ctx.fillText(`SIHA — Чертёж: ${projectName}`, 32, h + 42);
+
+            ctx.fillStyle = '#1c1917';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.fillText(`Площадь (S): ${metrics.area.toFixed(1)} м²   |   Периметр (P): ${metrics.perimeter.toFixed(1)} м.п.   |   Углов: ${metrics.corners} шт.`, 32, h + 82);
+
+            const wallParts = [];
+            blueprintState.rooms.forEach(room=>{const points=room.vertices;const sides=points.map((p,i)=>{const q=points[(i+1)%points.length];return `${getWallLetterLabel(i)}=${Math.round(Math.hypot(q.x-p.x,q.y-p.y)/blueprintState.pxPerMeter*100)}см`;});wallParts.push(`${room.name}: ${sides.join(', ')}`);});
+            ctx.fillStyle = '#44403c';
+            ctx.font = '20px sans-serif';
+            wallParts.forEach((text,index)=>{
+                const words=text.split(' ');let line='', y=h+122+index*52;
+                words.forEach(word=>{if(ctx.measureText(line+word).width>out.width-64&&line){ctx.fillText(line,32,y);y+=24;line='';}line+=word+' ';});ctx.fillText(line,32,y);
+            });
+
+            const gx53Count = allBlueprintItems().filter(i => i.type === 'gx53').length;
+            const tubeCount = allBlueprintItems().filter(i => i.type === 'tube').length;
+            const trackCount = allBlueprintItems().filter(i => i.type === 'track').length;
+            const chandCount = allBlueprintItems().filter(i => i.type === 'chandelier').length;
+            const pipeCount = allBlueprintItems().filter(i => i.type === 'pipe').length;
+            ctx.fillText(`Элементы: Споты GX53=${gx53Count}, Тубусы=${tubeCount}, Треки=${trackCount}, Люстры=${chandCount}, Трубы=${pipeCount}`, 32, h + 160 + blueprintState.rooms.length * 52);
+
+            return out;
+        }
+
+        async function sendBlueprintPhotoToWhatsApp() {
+            const metrics = getBlueprintMetrics();
+            const pts = blueprintState.vertices || [];
+            const nameInp = document.getElementById('blueprint-project-name');
+            const projectName = (nameInp ? nameInp.value : '').trim() || `Объект ${metrics.area.toFixed(1)} м²`;
+
+            const wallLines = [];
+            blueprintState.rooms.forEach(room=>{const points=room.vertices;const sides=points.map((p,i)=>{const q=points[(i+1)%points.length];return `${getWallLetterLabel(i)}: ${Math.round(Math.hypot(q.x-p.x,q.y-p.y)/blueprintState.pxPerMeter*100)} см`;});wallLines.push(`${room.name} — ${sides.join(', ')}`);});
+
+            const msgText = [
+                `*Чертёж помещения SIHA — ${projectName}*`,
+                `• Площадь (S): ${metrics.area.toFixed(1)} м²`,
+                `• Периметр (P): ${metrics.perimeter.toFixed(1)} м.п.`,
+                `• Углов: ${metrics.corners} шт.`,
+                `• Стороны: ${wallLines.join(', ')}`
+            ].join('\n');
+
+            const snapCanvas = buildBlueprintSnapshotCanvas();
+
+            snapCanvas.toBlob(async (blob) => {
+                if (!blob) return;
+                const fileName = `siha-chertezh-${Date.now()}.png`;
+                const file = new File([blob], fileName, { type: 'image/png' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            title: `Чертёж ${projectName}`,
+                            text: msgText.replace(/\*/g, ''),
+                            files: [file]
+                        });
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                    }
+                }
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+                showToast('Фото чертежа скачано! Прикрепите его в открывшемся WhatsApp.');
+                const encoded = encodeURIComponent(msgText);
+                window.open(`https://wa.me/79389049668?text=${encoded}`, '_blank');
+            }, 'image/png');
+        }
+
+        function updateSihaRangePaint(target) {
+            const ranges = target && target.matches && target.matches('input[type="range"]') ? [target] : document.querySelectorAll('input[type="range"]');
+            ranges.forEach(input => {
+                const min=Number(input.min || 0), max=Number(input.max || 100), value=Number(input.value);
+                const percent=max>min ? Math.max(0,Math.min(100,(value-min)/(max-min)*100)) : 0;
+                input.style.setProperty('--siha-range-progress',`${percent}%`);
+            });
+        }
+        document.addEventListener('input', event => { if (event.target && event.target.matches('input[type="range"]')) updateSihaRangePaint(event.target); });
+        document.addEventListener('change', event => { if (event.target && event.target.matches('input[type="range"]')) updateSihaRangePaint(event.target); });
+
+        function initApp() {
+            captureCurrentPricesAsSharedBase();
+            initAccessControl();
+            applyEffectivePricesForCurrentSession();
+            updateUiPriceLabels();
+            updateActiveCardStyles();
+            calculateTotal();
+            updateHeroQuickPrice();
+            initBlueprintCanvas();
+            updateBlueprintOwnerLabel();
+            renderSavedBlueprintsList();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
