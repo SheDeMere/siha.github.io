@@ -3814,7 +3814,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const room=activeBlueprintRoom();
             const overlay=document.createElement('div');
             overlay.style.cssText='position:fixed;inset:0;z-index:200;background:#10151d;display:flex;flex-direction:column;color:white';
-            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto;font-size:12px;color:#b9c9d4">Обзор и перемещение внутри комнаты</span><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
+            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto"></span><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
             overlay.querySelector('[data-name]').textContent=room.name;
             const panel=document.createElement('div');
             panel.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 18px;background:#202a35;color:#e3eaf0;font:13px sans-serif';
