@@ -1290,13 +1290,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const container = document.getElementById('admin-keys-list');
             if (!container) return;
 
-            container.innerHTML = window.ALLOWED_ACCESS_KEYS.map((item, index) => {
+            const filter = document.getElementById('admin-key-filter')?.value || 'all';
+            const entries = window.ALLOWED_ACCESS_KEYS.map((item, index) => ({ item, index })).filter(({item}) => filter === 'all' || (filter === 'blocked' ? isSubscriptionExpired(item) : !isSubscriptionExpired(item)));
+            if (!entries.length) { container.innerHTML = '<div class="siha-keys-empty">В этой категории пока нет мастеров.</div>'; return; }
+            container.innerHTML = entries.map(({item, index}) => {
                 const expires = item.subscriptionExpiresAt == null ? null : Number(item.subscriptionExpiresAt);
                 const status = expires === null ? 'Срок не задан (действующий доступ)' : isSubscriptionExpired(item) ? 'Подписка закончилась' : 'Действует до: ' + new Date(expires).toLocaleString('ru-RU');
                 return `
-                    <div class="admin-item-card flex flex-wrap items-center justify-between gap-4">
+                    <div class="admin-item-card siha-key-card flex flex-wrap items-center justify-between gap-4">
                         <div class="min-w-0 flex-1 space-y-1">
-                            <span class="text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.owner}</span>
+                            <span class="siha-key-name text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.owner} <span class="siha-key-badge ${isSubscriptionExpired(item) ? 'is-blocked' : 'is-active'}">${isSubscriptionExpired(item) ? 'Заблокирован' : 'Активен'}</span></span>
                             <span class="text-xs font-mono font-bold text-emerald-800 block">PIN: ${item.code}</span>
                             <span class="text-xs font-bold ${isSubscriptionExpired(item) ? 'text-rose-600' : 'text-stone-600'} block">${status}</span>
                             <div class="flex flex-wrap items-center gap-2 pt-2">

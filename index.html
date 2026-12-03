@@ -32,15 +32,17 @@
         </div>
     </div>
 
-    <div id="subscription-expired-overlay" class="fixed inset-0 z-50 bg-stone-950/95 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="subscription-expired-title">
-        <div class="bg-stone-900 border border-stone-700 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl">
-            <div class="text-3xl">⏳</div>
-            <h2 id="subscription-expired-title" class="text-xl font-black text-white">Срок подписки закончился</h2>
-            <p class="text-sm text-stone-300">Доступ к кабинету приостановлен. Обратитесь к администратору для продления подписки. Ваш аккаунт и сохранённые данные останутся на месте.</p>
-            <p id="subscription-expired-date" class="text-xs text-stone-400"></p>
-            <button type="button" onclick="checkSubscriptionRenewal()" class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold">Проверить продление</button>
-            <p id="subscription-renewal-status" class="text-xs text-stone-300 hidden" aria-live="polite"></p>
-            <button type="button" onclick="switchSubscriptionAccount()" class="w-full py-3 rounded-xl bg-stone-700 text-white text-sm font-bold">Войти с другим PIN-кодом</button>
+    <div id="subscription-expired-overlay" class="siha-expired-overlay hidden fixed inset-0 z-50 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="subscription-expired-title">
+        <div class="siha-expired-card">
+            <div class="siha-expired-brand">SIHA <span>ЛИЧНЫЙ КАБИНЕТ</span></div>
+            <div class="siha-expired-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+            <div class="siha-expired-kicker">ДОСТУП ПРИОСТАНОВЛЕН</div>
+            <h2 id="subscription-expired-title">Срок подписки закончился</h2>
+            <p class="siha-expired-copy">Обратитесь к администратору, чтобы продлить доступ. Ваш аккаунт и сохранённые данные останутся на месте.</p>
+            <p id="subscription-expired-date" class="siha-expired-date"></p>
+            <button type="button" onclick="checkSubscriptionRenewal()" class="siha-expired-primary">Проверить продление <span aria-hidden="true">↗</span></button>
+            <p id="subscription-renewal-status" class="siha-expired-status hidden" aria-live="polite"></p>
+            <button type="button" onclick="switchSubscriptionAccount()" class="siha-expired-secondary">Войти с другим PIN-кодом</button>
         </div>
     </div>
 
@@ -108,10 +110,14 @@
                 <div class="siha-hero-actions"><a href="#calculator" class="siha-primary">Рассчитать проект</a><button type="button" onclick="openBlueprintPage()" class="siha-secondary">Создать чертёж</button></div>
                 <div class="siha-hero-caption"><span class="siha-online-dot"></span> Меняйте параметры — расчёт обновится автоматически</div>
             </div>
-            <div class="siha-hero-visual" aria-label="Пример расчёта потолка">
-                <div class="siha-hero-index">SIHA <span>DESIGN SYSTEM / 01</span></div>
-                <div class="siha-art-grid" aria-hidden="true"><div class="siha-art-room"><i></i><b></b><span></span></div><div class="siha-art-label">ПЛАН ПОМЕЩЕНИЯ <strong>18 м²</strong></div></div>
-            
+            <div class="siha-hero-visual" aria-label="Пример плана потолка со светодиодной линией">
+                <div class="siha-hero-index">SIHA <span>СВЕТ В ДЕТАЛЯХ / 01</span></div>
+                <div class="siha-plan-display" aria-hidden="true">
+                    <div class="siha-plan-dim siha-plan-dim-top">4 500 <span>мм</span></div>
+                    <div class="siha-plan-dim siha-plan-dim-side">3 800 <span>мм</span></div>
+                    <div class="siha-plan-outline"><div class="siha-plan-led"></div><i class="siha-plan-spot one"></i><i class="siha-plan-spot two"></i><i class="siha-plan-spot three"></i><i class="siha-plan-spot four"></i></div>
+                </div>
+                <div class="siha-plan-footer"><div><span>ПРОЕКТ / 01</span><strong>План помещения</strong></div><div><span>ПЛОЩАДЬ</span><strong>17,1 м²</strong></div></div>
             </div>
         </div>
     </section>
@@ -1156,9 +1162,7 @@
                         </div>
 
                         <div class="space-y-4">
-                            <div class="px-1">
-                                <span class="text-xs font-extrabold text-stone-700 uppercase tracking-wider">PIN-коды и подписки мастеров</span>
-                            </div>
+                            <div class="siha-keys-heading"><div><span class="siha-keys-kicker">УПРАВЛЕНИЕ ДОСТУПОМ</span><h4>Мастера и подписки</h4><p>Просматривайте доступы и продлевайте подписки.</p></div><label class="siha-filter-label" for="admin-key-filter">Показать<select id="admin-key-filter" onchange="renderAccessKeysList()"><option value="all">Все мастера</option><option value="active">Активные</option><option value="blocked">Заблокированные</option></select></label></div>
                             <div id="admin-keys-list" class="space-y-4">
                                 <!-- Рендерится через JS -->
                             </div>
