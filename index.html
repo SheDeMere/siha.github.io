@@ -8,7 +8,6 @@
 
     <!-- Стили интерфейса -->
     <link rel="stylesheet" href="styles.css?v=20261203-5">
-    <link rel="stylesheet" href="photo-editor.css?v=1">
 </head>
 <body class="bg-stone-50 text-stone-900">
 
@@ -57,7 +56,6 @@
             <div class="siha-nav-links"><a href="#calculator">Калькулятор</a><a href="#catalog">Материалы</a><a href="#contacts">Контакты</a></div>
             <div class="siha-nav-actions">
                 <button type="button" onclick="openBlueprintPage()" class="siha-nav-button siha-nav-blueprint" aria-label="Открыть чертёжник"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20V4h16v16H4Zm0-5h7v5M11 4v7h9"/></svg><span>Чертёжник</span></button>
-                <button type="button" onclick="openPhotoEditor()" class="siha-nav-button siha-nav-blueprint"><span>Свет на фото</span></button>
                 <button type="button" onclick="openAdminModal()" class="siha-nav-button siha-nav-settings" aria-label="Открыть настройки"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></svg><span id="header-admin-btn-label">Настройка цен</span></button>
                 <button type="button" id="header-logout-btn" onclick="lockSiteSession()" class="siha-nav-logout"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-8h5a3 3 0 013 3v10a3 3 0 01-3 3h-5"/></svg><span>Выйти</span></button>
             </div>
@@ -72,7 +70,7 @@
         </header>
         <main class="cad-main">
             <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
-            <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="fitBlueprintRooms()" class="cad-secondary">Вписать всё</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="openPhotoEditor()" class="cad-secondary">Свет на фото</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button></div>
+            <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="fitBlueprintRooms()" class="cad-secondary">Вписать всё</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button></div>
             <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
             <div class="cad-layout">
                 <aside class="cad-toolbar" aria-label="Инструменты чертежника"><span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
@@ -1279,18 +1277,8 @@
         </div>
     </div>
 
-<section id="photo-editor" class="photo-editor" hidden role="dialog" aria-modal="true" aria-labelledby="photo-editor-title">
-<header class="photo-editor-header"><div><span class="photo-editor-kicker">SIHA / ВИЗУАЛИЗАЦИЯ</span><h2 id="photo-editor-title">Свет на фотографии</h2></div><button type="button" id="photo-close" class="photo-button photo-subtle" aria-label="Закрыть редактор">Закрыть ×</button></header>
-<div class="photo-editor-layout"><aside class="photo-controls"><p>Загрузите фото комнаты и вручную разместите свет на потолке.</p>
-<label class="photo-upload">Выбрать фотографию<input id="photo-file" type="file" accept="image/*"></label><span id="photo-file-name" class="photo-muted">Фотография не выбрана</span>
-<div class="photo-group"><span class="photo-label">ИНСТРУМЕНТ</span><div class="photo-tools"><button type="button" class="photo-tool active" data-photo-tool="line" aria-pressed="true">Световая линия</button><button type="button" class="photo-tool" data-photo-tool="spot" aria-pressed="false">Светильник</button></div><p id="photo-hint" class="photo-muted">Нажимайте на фото, чтобы задать углы линии. Завершите линию кнопкой ниже.</p><button type="button" id="photo-finish" class="photo-button photo-subtle">Завершить линию</button></div>
-<div class="photo-group"><label class="photo-label" for="photo-color">ОТТЕНОК</label><select id="photo-color"><option value="#ffd39a">Тёплый</option><option value="#fff3d8">Нейтральный</option><option value="#e4f2ff">Холодный</option></select><label class="photo-label" for="photo-width">ТОЛЩИНА / РАЗМЕР</label><input id="photo-width" type="range" min="2" max="28" value="8"></div>
-<div class="photo-actions"><button type="button" id="photo-undo" class="photo-button photo-subtle">Отменить последнее</button><button type="button" id="photo-clear" class="photo-button photo-subtle">Очистить свет</button><button type="button" id="photo-download" class="photo-button photo-primary">Скачать изображение</button></div><p class="photo-muted">Фото обрабатывается в браузере. Результат — эскиз освещения.</p><p id="photo-status" class="photo-status" role="status" aria-live="polite"></p></aside>
-<div class="photo-workspace"><div id="photo-empty" class="photo-empty"><span>01 / ФОТО</span><strong>Начните с фотографии</strong><p>Загрузите изображение комнаты, чтобы примерить освещение.</p></div><canvas id="photo-canvas" hidden aria-label="Фотография комнаты: нажимайте для размещения света"></canvas></div></div></section>
-
-    <!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
+<!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
     <script src="app.js?v=20261203-5"></script>
-    <script src="photo-editor.js?v=1"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261203-5"></script>
