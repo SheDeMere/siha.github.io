@@ -19,7 +19,9 @@ let resolveCloudAccessKeys;
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 8000);
             try {
-                const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+                const token = typeof window.cloudSync?.getIdToken === 'function' ? await window.cloudSync.getIdToken() : null;
+                const headers = token ? { Authorization: 'Bearer ' + token } : {};
+                const response = await fetch(url, { cache: 'no-store', signal: controller.signal, headers });
                 if (!response.ok) { lastAccessConnectionError = `сервер ответил HTTP ${response.status}`; return false; }
                 const documentData = await response.json();
                 const array = documentData?.fields?.allowedKeys?.arrayValue;
@@ -105,6 +107,12 @@ let resolveCloudAccessKeys;
                 const getMasterDocRef = (masterCode) => doc(db, 'artifacts', appId, 'public', 'data', 'master_prices', String(masterCode).trim().toUpperCase());
                 const getBlueprintDocRef = (ownerId) => doc(db, 'artifacts', appId, 'public', 'data', 'master_blueprints', String(ownerId).trim().toUpperCase());
 
+                window.cloudSync.getIdToken = async () => auth.currentUser ? auth.currentUser.getIdToken() : null;
+                window.cloudSync.saveAccessKeys = async (keys) => {
+                    if (!auth.currentUser) throw new Error('Вход в Firebase не выполнен');
+                    await setDoc(configDocRef, { allowedKeys: JSON.parse(JSON.stringify(keys)), updatedAt: Date.now() }, { merge: true });
+                    return true;
+                };
                 window.cloudSync.enabled = true;
                 window.cloudSync.readyPromise = Promise.resolve(true);
                 window.cloudSync.saveMasterPrices = async (masterCode, bucketObj) => {

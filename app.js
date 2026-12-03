@@ -1023,7 +1023,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const currentCode=String(window.activeMasterSession?.code || window.subscriptionExpiredCode || '').toUpperCase();
                 if (window.isAdminLoggedIn || currentCode !== code) return 'cancelled';
                 const updated=window.ALLOWED_ACCESS_KEYS.find(item=>String(item.code || '').toUpperCase()===code);
-                if (!updated) return 'missing';
+                if (!updated) {
+                    switchSubscriptionAccount();
+                    const error = document.getElementById('access-code-error');
+                    if (error) { error.textContent = 'Аккаунт удалён. Обратитесь к администратору.'; error.classList.remove('hidden'); }
+                    return 'missing';
+                }
                 window.activeMasterSession={...window.activeMasterSession,...updated,role:'master'};
                 if (!isSubscriptionExpired(window.activeMasterSession) && !window.isSessionUnlocked) {
                     saveAuthCodeToCache(updated.code);
@@ -1064,14 +1069,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const duration = select && SUBSCRIPTION_DURATIONS[select.value];
             if (!profile || !duration) return;
             const code = String(profile.code || '').trim().toUpperCase();
-            if (!window.cloudSync?.enabled || typeof window.cloudSync.saveAll !== 'function') {
+            if (!window.cloudSync?.enabled || typeof window.cloudSync.saveAccessKeys !== 'function') {
                 showToast('Не удалось продлить подписку: нет подключения к базе');
                 return;
             }
             const expiresAt = Date.now() + duration;
             try {
                 const updatedKeys = window.ALLOWED_ACCESS_KEYS.map(item => String(item.code || '').trim().toUpperCase() === code ? { ...item, subscriptionExpiresAt: expiresAt } : { ...item });
-                const saved = await window.cloudSync.saveAll({ allowedKeys: updatedKeys });
+                const saved = await window.cloudSync.saveAccessKeys(updatedKeys);
                 if (!saved) { showToast('Не удалось сохранить продление в базе'); return; }
                 const current = window.ALLOWED_ACCESS_KEYS.find(item => String(item.code || '').trim().toUpperCase() === code);
                 if (current) current.subscriptionExpiresAt = expiresAt;
@@ -1276,17 +1281,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             } finally { creatingAccessKey = false; }
         }
 
-        function deleteAccessKey(code) {
-            if (window.ALLOWED_ACCESS_KEYS.length <= 1) {
-                showToast('Должен оставаться хотя бы один PIN-код доступа');
-                return;
+        async function deleteAccessKey(code) {
+            if (window.ALLOWED_ACCESS_KEYS.length <= 1) { showToast('Должен оставаться хотя бы один PIN-код доступа'); return; }
+            if (!window.cloudSync?.enabled || typeof window.cloudSync.saveAccessKeys !== 'function') { showToast('Не удалось удалить доступ: нет подключения к базе'); return; }
+            const keys = window.ALLOWED_ACCESS_KEYS.filter(k => k.code !== code).map(k => ({ ...k }));
+            try {
+                await window.cloudSync.saveAccessKeys(keys);
+                window.ALLOWED_ACCESS_KEYS = keys;
+                saveKeysListToCache(); renderAccessKeysList(); updateAdminSidebarCounts();
+                showToast('Доступ удалён из базы');
+            } catch (error) {
+                console.error('Ошибка удаления доступа:', error);
+                showToast('Не удалось удалить доступ из базы');
             }
-            window.ALLOWED_ACCESS_KEYS = window.ALLOWED_ACCESS_KEYS.filter(k => k.code !== code);
-            saveKeysListToCache();
-            renderAccessKeysList();
-            updateAdminSidebarCounts();
-            if (window.cloudSync && window.cloudSync.enabled) window.cloudSync.saveAll();
-            showToast(`PIN-код «${code}» удалён`);
         }
 
         function copyInviteLink(code) {
