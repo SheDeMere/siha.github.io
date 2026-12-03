@@ -1059,18 +1059,28 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         async function setMasterSubscription(index) {
             if (!window.isAdminLoggedIn || window.isMasterEditorMode) return;
-            const profile=window.ALLOWED_ACCESS_KEYS[index];
-            const select=document.getElementById('subscription-term-'+index);
-            const duration=select && SUBSCRIPTION_DURATIONS[select.value];
+            const profile = window.ALLOWED_ACCESS_KEYS[index];
+            const select = document.getElementById('subscription-term-' + index);
+            const duration = select && SUBSCRIPTION_DURATIONS[select.value];
             if (!profile || !duration) return;
-            profile.subscriptionExpiresAt=Date.now()+duration;
-            saveKeysListToCache(); renderAccessKeysList();
-            if (!window.cloudSync || !window.cloudSync.enabled) {
-                showToast('Срок изменён только на этом устройстве: нет подключения к базе');
+            const code = String(profile.code || '').trim().toUpperCase();
+            if (!window.cloudSync?.enabled || typeof window.cloudSync.renewSubscription !== 'function') {
+                showToast('Не удалось продлить подписку: нет подключения к базе');
                 return;
             }
-            const saved=await Promise.race([window.cloudSync.saveAll(),new Promise(resolve=>setTimeout(()=>resolve(null),12000))]);
-            showToast(saved === true ? `Срок подписки для «${profile.owner}» сохранён в базе` : 'Срок изменён локально, но сохранение в базе не подтверждено');
+            const expiresAt = Date.now() + duration;
+            try {
+                const saved = await window.cloudSync.renewSubscription(code, expiresAt);
+                if (!saved) { showToast('Не удалось сохранить продление в базе'); return; }
+                const current = window.ALLOWED_ACCESS_KEYS.find(item => String(item.code || '').trim().toUpperCase() === code);
+                if (current) current.subscriptionExpiresAt = expiresAt;
+                saveKeysListToCache();
+                renderAccessKeysList();
+                showToast('Подписка продлена и сохранена в базе');
+            } catch (error) {
+                console.error('Ошибка продления подписки:', error);
+                showToast('Не удалось сохранить продление в базе');
+            }
         }
 
         function applyUserAccessProfile(keyObj) {
@@ -1078,7 +1088,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             window.isMasterEditorMode = true;
             window.activeMasterSession = { ...keyObj, role: 'master' };
             if (!updateSubscriptionGate()) return;
+            // A renewed session may still have the PIN gate underneath the expired screen.
+            unlockSiteUI();
+            window.subscriptionExpiredCode = null;
             window.isSessionUnlocked = true;
+            updateLogoutButtonVisibility();
             window.isMasterEditorMode = true;
             updateMasterPaymentButtonUI();
             refreshPricesForSessionAndUi();

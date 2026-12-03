@@ -82,7 +82,7 @@ let resolveCloudAccessKeys;
             }
 
             try {
-                const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot }] = await Promise.all([
+                const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, runTransaction }] = await Promise.all([
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
@@ -215,6 +215,21 @@ let resolveCloudAccessKeys;
                     } catch (err) {
                         console.error('Ошибка загрузки чертежей из облачной БД:', err);
                     }
+                };
+
+                // Update only the selected account from the latest server document.
+                window.cloudSync.renewSubscription = async (code, expiresAt) => {
+                    if (!auth.currentUser || !code) return false;
+                    await runTransaction(db, async transaction => {
+                        const snapshot = await transaction.get(configDocRef);
+                        const keys = snapshot.exists() ? snapshot.data().allowedKeys : null;
+                        if (!Array.isArray(keys)) throw new Error('Список мастеров не найден');
+                        const index = keys.findIndex(item => String(item.code || '').trim().toUpperCase() === code);
+                        if (index < 0) throw new Error('Мастер не найден');
+                        const updatedKeys = keys.map((item, i) => i === index ? { ...item, subscriptionExpiresAt: expiresAt } : item);
+                        transaction.update(configDocRef, { allowedKeys: updatedKeys, updatedAt: Date.now() });
+                    });
+                    return true;
                 };
 
                 window.cloudSync.saveAll = async () => {
