@@ -1064,13 +1064,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const duration = select && SUBSCRIPTION_DURATIONS[select.value];
             if (!profile || !duration) return;
             const code = String(profile.code || '').trim().toUpperCase();
-            if (!window.cloudSync?.enabled || typeof window.cloudSync.renewSubscription !== 'function') {
+            if (!window.cloudSync?.enabled || typeof window.cloudSync.saveAll !== 'function') {
                 showToast('Не удалось продлить подписку: нет подключения к базе');
                 return;
             }
             const expiresAt = Date.now() + duration;
             try {
-                const saved = await window.cloudSync.renewSubscription(code, expiresAt);
+                const updatedKeys = window.ALLOWED_ACCESS_KEYS.map(item => String(item.code || '').trim().toUpperCase() === code ? { ...item, subscriptionExpiresAt: expiresAt } : { ...item });
+                const saved = await window.cloudSync.saveAll({ allowedKeys: updatedKeys });
                 if (!saved) { showToast('Не удалось сохранить продление в базе'); return; }
                 const current = window.ALLOWED_ACCESS_KEYS.find(item => String(item.code || '').trim().toUpperCase() === code);
                 if (current) current.subscriptionExpiresAt = expiresAt;
