@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIHA — потолки и свет</title>
+
+    <!-- Стили интерфейса -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-stone-50 text-stone-900">
+
+    <!-- ЭКРАН ВХОДА -->
+    <div id="access-gate-overlay" style="display: flex;" class="siha-login-screen fixed inset-0 z-40 items-center justify-center p-4">
+        <div class="siha-login-layout">
+            <div class="siha-login-art" aria-hidden="true"><div class="siha-login-art-grid"></div><div class="siha-login-halo siha-login-halo-one"></div><div class="siha-login-halo siha-login-halo-two"></div><div class="siha-login-orbit siha-login-orbit-one"></div><div class="siha-login-orbit siha-login-orbit-two"></div><div class="siha-login-light-line"></div></div>
+            <div class="siha-login-brand"><span class="siha-login-mark">S</span><span class="siha-login-wordmark">SIHA</span><span class="siha-login-brand-tag">ПРОСТРАНСТВО И СВЕТ</span></div>
+            <div class="siha-login-card">
+                <div class="siha-login-card-top"><span>SIHA / КАБИНЕТ</span><span class="siha-login-card-number">01</span></div>
+                <h1 class="siha-login-name">Добро<br><em>пожаловать.</em></h1>
+                <p class="siha-login-description">Войдите, чтобы продолжить работу.</p>
+                <form id="access-gate-form" onsubmit="verifyAccessCode(event)" class="siha-login-form">
+                    <label class="siha-login-label" for="access-code-input">PIN-КОД</label>
+                    <input type="password" id="access-code-input" aria-label="PIN-код" placeholder="Введите PIN-код" autocomplete="off">
+                    <p id="access-code-error" class="siha-login-error hidden" role="alert" aria-live="polite">Неверный PIN-код</p>
+                    <button type="submit">Войти в кабинет</button>
+                </form>
+                <div class="siha-login-card-bottom"><span class="siha-login-status-dot"></span> SIHA / ВАШЕ ПРОСТРАНСТВО</div>
+            </div>
+            <div class="siha-login-art-caption" aria-hidden="true"><span>СВЕТ. ФОРМА. ДЕТАЛИ.</span><span>SIHA / 01</span></div>
+        </div>
+    </div>
+
+    <div id="subscription-expired-overlay" class="fixed inset-0 z-50 bg-stone-950/95 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="subscription-expired-title">
+        <div class="bg-stone-900 border border-stone-700 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl">
+            <div class="text-3xl">⏳</div>
+            <h2 id="subscription-expired-title" class="text-xl font-black text-white">Срок подписки закончился</h2>
+            <p class="text-sm text-stone-300">Доступ к кабинету приостановлен. Обратитесь к администратору для продления подписки. Ваш аккаунт и сохранённые данные останутся на месте.</p>
+            <p id="subscription-expired-date" class="text-xs text-stone-400"></p>
+            <button type="button" onclick="checkSubscriptionRenewal()" class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold">Проверить продление</button>
+            <p id="subscription-renewal-status" class="text-xs text-stone-300 hidden" aria-live="polite"></p>
+            <button type="button" onclick="switchSubscriptionAccount()" class="w-full py-3 rounded-xl bg-stone-700 text-white text-sm font-bold">Войти с другим PIN-кодом</button>
+        </div>
+    </div>
+
+    <!-- ОСНОВНАЯ НАВИГАЦИЯ -->
+    <nav class="siha-nav sticky top-0 z-30" aria-label="Главная навигация">
+        <div class="siha-nav-inner">
+            <a href="#" class="siha-brand" aria-label="SIHA — на главную">
+                <span class="siha-brand-mark" aria-hidden="true">S</span>
+                <span class="siha-brand-copy"><strong>SIHA</strong><small id="header-role-subtitle">Натяжные потолки &amp; свет</small></span>
+            </a>
+            <div class="siha-nav-links"><a href="#calculator">Калькулятор</a><a href="#catalog">Материалы</a><a href="#contacts">Контакты</a></div>
+            <div class="siha-nav-actions">
+                <button type="button" onclick="openBlueprintPage()" class="siha-nav-button siha-nav-blueprint" aria-label="Открыть чертёжник"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20V4h16v16H4Zm0-5h7v5M11 4v7h9"/></svg><span>Чертёжник</span></button>
+                <button type="button" onclick="openAdminModal()" class="siha-nav-button siha-nav-settings" aria-label="Открыть настройки"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></svg><span id="header-admin-btn-label">Настройка цен</span></button>
+                <button type="button" id="header-logout-btn" onclick="lockSiteSession()" class="siha-nav-logout"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-8h5a3 3 0 013 3v10a3 3 0 01-3 3h-5"/></svg><span>Выйти</span></button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- РАБОЧЕЕ ПРОСТРАНСТВО ЧЕРТЕЖНИКА -->
+    <div id="blueprint-page-view" class="cad-page fixed inset-0 z-40 overflow-y-auto hidden">
+        <header class="cad-header">
+            <div class="cad-header-left"><button type="button" onclick="closeBlueprintPage()" class="cad-back" aria-label="Вернуться в калькулятор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="cad-brand"><strong>SIHA</strong><small>Чертёж помещения</small></div></div>
+            <div class="cad-header-actions"><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
+        </header>
+        <main class="cad-main">
+            <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
+            <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="fitBlueprintRooms()" class="cad-secondary">Вписать всё</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button></div>
+            <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
+            <div class="cad-layout">
+                <aside class="cad-toolbar" aria-label="Инструменты чертежника"><span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
+                        <button type="button" id="bp-tool-move" onclick="setBlueprintTool('move')" class="cad-tool is-active" aria-pressed="true" title="Выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 17 2-7 7-2L4 3Z"/></svg><span>Выбор</span></button>
+                        <button type="button" id="bp-tool-add_corner" onclick="setBlueprintTool('add_corner')" class="cad-tool" aria-pressed="false" title="Добавить угол"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16M4 18V5m8-1v8m-4-4h8"/></svg><span>Добавить угол</span></button>
+                        <button type="button" id="bp-tool-diagonal" onclick="setBlueprintTool('diagonal')" class="cad-tool" aria-pressed="false" title="Диагональ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4M4 12V4h8M12 20h8v-8"/></svg><span>Диагональ</span></button>
+                        <button type="button" id="bp-tool-gx53" onclick="setBlueprintTool('gx53')" class="cad-tool" aria-pressed="false" title="GX53"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></svg><span>GX53</span></button>
+                        <button type="button" id="bp-tool-tube" onclick="setBlueprintTool('tube')" class="cad-tool" aria-pressed="false" title="Тубус"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M8 16h8"/></svg><span>Тубус</span></button>
+                        <button type="button" id="bp-tool-track" onclick="setBlueprintTool('track')" class="cad-tool" aria-pressed="false" title="Трек"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v6H3zM7 9V6m10 3V6M7 15v3m10-3v3"/></svg><span>Трек</span></button>
+                        <button type="button" id="bp-tool-chandelier" onclick="setBlueprintTool('chandelier')" class="cad-tool" aria-pressed="false" title="Люстра"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3.5 3.5m7 7L19 19m0-14-3.5 3.5m-7 7L5 19"/></svg><span>Люстра</span></button>
+                        <button type="button" id="bp-tool-pipe" onclick="setBlueprintTool('pipe')" class="cad-tool" aria-pressed="false" title="Труба"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg><span>Труба</span></button>
+                        <button type="button" id="bp-tool-erase" onclick="setBlueprintTool('erase')" class="cad-tool" aria-pressed="false" title="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 15 9-9 7 7-7 7H9l-5-5Zm5 5h11"/></svg><span>Удалить</span></button>
+                </aside>
+                <section class="cad-drawing" aria-label="Рабочее поле чертежа">
+                    <div class="cad-drawing-bar"><div><span class="cad-drawing-dot"></span><strong>Модель</strong><span> / План помещения</span></div><span class="cad-drawing-scale">СЕТКА 10 СМ · ШАГ 1 СМ</span></div>
+                    <div id="bp-2d-view" class="cad-canvas-wrap"><canvas id="blueprint-canvas" class="w-full h-full block cursor-crosshair" aria-label="План помещения. Выберите инструмент и работайте с чертежом."></canvas>
+                        <div class="cad-canvas-hint">Выберите комнату · перетащите контур или угол · нажмите на размер</div>
+                        <div class="cad-zoom"><button type="button" onclick="changeBlueprintZoom(-20)" aria-label="Уменьшить масштаб">−</button><button type="button" onclick="resetBlueprintZoom()" title="Сбросить масштаб" id="bp-zoom-label">100%</button><button type="button" onclick="changeBlueprintZoom(20)" aria-label="Увеличить масштаб">+</button></div>
+                    </div>
+                    <div class="cad-statusbar"><span><i></i> ЧЕРТЁЖ ГОТОВ</span><span>Привязка: 1 см</span><span>Единицы: см</span></div>
+                </section>
+                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Свет / трубы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
+            </div>
+            <section class="cad-saved" aria-labelledby="bp-profile-owner-label"><div class="cad-saved-head"><div><span class="cad-kicker">БИБЛИОТЕКА ПРОЕКТОВ</span><h2 id="bp-profile-owner-label">Мои сохранённые чертежи</h2><p>Сохраняйте планы, чтобы вернуться к ним позже.</p></div><div class="cad-save-controls"><label class="cad-sr-only" for="blueprint-project-name">Название проекта</label><input type="text" id="blueprint-project-name" placeholder="Название объекта"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button></div></div><div id="saved-blueprints-list" class="cad-saved-list"></div></section>
+        </main>
+    </div>
+
+    <!-- ГЛАВНЫЙ БЛОК (HERO) -->
+    <section class="siha-hero" aria-labelledby="siha-hero-title">
+        <div class="siha-hero-inner">
+            <div class="siha-hero-copy">
+                <div class="siha-eyebrow"><span></span> SIHA / ПРОСТРАНСТВО И СВЕТ</div>
+                <h1 id="siha-hero-title">Ваш потолок. <em>Ваши правила.</em></h1>
+                <p>От первого замера до готовой сметы. Соберите проект, выберите освещение и увидьте стоимость сразу.</p>
+                <div class="siha-hero-actions"><a href="#calculator" class="siha-primary">Рассчитать проект</a><button type="button" onclick="openBlueprintPage()" class="siha-secondary">Создать чертёж</button></div>
+                <div class="siha-hero-caption"><span class="siha-online-dot"></span> Меняйте параметры — расчёт обновится автоматически</div>
+            </div>
+            <div class="siha-hero-visual" aria-label="Пример расчёта потолка">
+                <div class="siha-hero-index">SIHA <span>DESIGN SYSTEM / 01</span></div>
+                <div class="siha-art-grid" aria-hidden="true"><div class="siha-art-room"><i></i><b></b><span></span></div><div class="siha-art-label">ПЛАН ПОМЕЩЕНИЯ <strong>18 м²</strong></div></div>
+                <div class="siha-example-card">
+                    <div class="siha-example-top"><div><span class="siha-overline">ПРИМЕР ПРОЕКТА</span><strong>Комната · 18 м²</strong></div><span class="siha-example-symbol">✳</span></div>
+                    <div class="siha-example-rows"><div><span>Матовое полотно</span><b>18 м²</b></div><div><span>Профиль по периметру</span><b>18 м.п.</b></div><div><span>Светильники GX53</span><b>6 шт.</b></div></div>
+                    <div class="siha-example-total"><div><span>Ориентировочная стоимость</span><strong id="hero-quick-price">14 400 ₽</strong></div><a href="#calculator" aria-label="Настроить пример в калькуляторе">Изменить параметры</a></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- СЕКЦИЯ КАЛЬКУЛЯТОРА -->
+    <section id="calculator" class="py-14 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-12">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                ВАШ ПРОЕКТ · SIHA
+            </span>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-stone-900 mt-3 tracking-tight">
+                Соберите свою смету
+            </h2>
+            <p class="text-stone-500 text-sm mt-2">
+                Три простых шага — и все детали проекта в одном расчёте.
+            </p>
+        </div>
+
+        <nav class="siha-steps" aria-label="Разделы калькулятора"><a href="#step-room"><span>01</span><b>Параметры</b><small>Площадь и профили</small></a><a href="#catalog"><span>02</span><b>Материалы</b><small>Полотно потолка</small></a><a href="#lights"><span>03</span><b>Освещение</b><small>Светильники и треки</small></a></nav>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- ЛЕВАЯ КОЛОНКА: ОПЦИИ И ПАРАМЕТРЫ -->
+            <div class="lg:col-span-8 space-y-6">
+
+                <!-- 1. РАЗМЕРЫ ПОМЕЩЕНИЯ -->
+                <div id="step-room" class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
+                    <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-sm flex items-center justify-center">1</span>
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900">Размеры и параметры комнаты</h3>
+                        </div>
+                        <span class="text-xs text-stone-400">Шаг 1 из 3</span>
+                    </div>
+
+                    <div class="siha-parameters-grid grid grid-cols-1 md:grid-cols-1 gap-6">
+                        <!-- Площадь -->
+                        <div class="space-y-2 md:col-span-2">
+                            <div class="flex justify-between items-center text-xs">
+                                <label class="font-bold text-stone-700">Площадь потолка (S):</label>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="area-val-label">0</span> м²</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-area" min="0" max="100" value="0" step="1" oninput="syncAreaFromSlider(this.value)" onchange="syncAreaFromSlider(this.value)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-area" min="0" max="300" step="0.5" value="0" oninput="syncAreaFromInput(this.value)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м²</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Резиновая (маскировочная) вставка -->
+                        <div class="space-y-2 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <label class="font-bold text-stone-700">Резиновая вставка (маскировочная):</label>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-rubber-insert-price">90</span> ₽/м.п.)</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <!-- Выбор цвета вставки: Белая или Чёрная -->
+                                    <div class="inline-flex rounded-xl bg-stone-100 p-1 border border-stone-200">
+                                        <button type="button" id="btn-insert-white" onclick="setRubberInsertColor('white')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-stone-900 shadow-sm border border-stone-200 flex items-center gap-1.5 transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400"></span>
+                                            <span>Белая</span>
+                                        </button>
+                                        <button type="button" id="btn-insert-black" onclick="setRubberInsertColor('black')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-stone-900 flex items-center gap-1.5 transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-stone-900"></span>
+                                            <span>Чёрная</span>
+                                        </button>
+                                    </div>
+                                    <span class="font-extrabold text-stone-900 text-sm ml-1"><span id="rubber-insert-val-label">0</span> м.п.</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-rubber-insert" min="0" max="120" value="0" step="1" oninput="syncRubberInsertFromSlider(this.value)" onchange="syncRubberInsertFromSlider(this.value)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-rubber-insert" min="0" max="500" step="0.5" value="0" oninput="syncRubberInsertFromInput(this.value)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м.п.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 1. Теневой профиль Еврокраб -->
+                        <div class="space-y-2 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <label id="lbl-shadow-profile-slider-title" class="font-bold text-stone-700">Теневой профиль EuroKraab:</label>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-shadow-profile-price">450</span> ₽/м.п.)</span>
+                                </div>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="shadow-profile-val-label">0</span> м.п.</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-shadow-profile" min="0" max="120" value="0" step="1" oninput="syncShadowProfileFromSlider(this.value)" onchange="syncShadowProfileFromSlider(this.value)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-shadow-profile" min="0" max="500" step="0.5" value="0" oninput="syncShadowProfileFromInput(this.value)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м.п.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Парящий контур Про ЛЕД -->
+                        <div class="space-y-2 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <label id="lbl-floating-contour-slider-title" class="font-bold text-stone-700">Парящий контур Pro LED:</label>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-floating-contour-price">550</span> ₽/м.п.)</span>
+                                </div>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="floating-contour-val-label">0</span> м.п.</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-floating-contour" min="0" max="120" value="0" step="1" oninput="syncFloatingContourFromSlider(this.value)" onchange="syncFloatingContourFromSlider(this.value)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-floating-contour" min="0" max="500" step="0.5" value="0" oninput="syncFloatingContourFromInput(this.value)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м.п.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. Встраиваемый трек -->
+                        <div class="space-y-2 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <label id="lbl-recessed-track-slider-title" class="font-bold text-stone-700">Встраиваемый трек:</label>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-recessed-track-price">2 200</span> ₽/м.п.)</span>
+                                </div>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="recessed-track-val-label">0</span> м.п.</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-recessed-track" min="0" max="120" value="0" step="1" oninput="applyRecessedTrackLength(this.value, true)" onchange="applyRecessedTrackLength(this.value, true)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-recessed-track" min="0" max="500" step="0.5" value="0" oninput="applyRecessedTrackLength(this.value, false)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м.п.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 4. Магнитный трек -->
+                        <div class="space-y-2 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <label id="lbl-magnetic-track-slider-title" class="font-bold text-stone-700">Магнитный трек:</label>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-magnetic-track-price">2 200</span> ₽/м.п.)</span>
+                                </div>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="magnetic-track-val-label">0</span> м.п.</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-magnetic-track" min="0" max="120" value="0" step="1" oninput="applyMagneticTrackLength(this.value, true)" onchange="applyMagneticTrackLength(this.value, true)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-magnetic-track" min="0" max="500" step="0.5" value="0" oninput="applyMagneticTrackLength(this.value, false)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м.п.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 5. Гардина -->
+                        <div class="siha-full-width space-y-2 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label for="curtain-type-select" class="font-bold text-stone-700">Гардина:</label>
+                                    <select id="curtain-type-select" onchange="selectCurtainType(this.value)" class="h-8 px-2.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-semibold text-stone-800">
+                                        <!-- Заполняется динамически JS -->
+                                    </select>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-curtain-price">1 400</span> ₽/м.п.)</span>
+                                </div>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="curtain-val-label">0</span> м.п.</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-curtain" min="0" max="120" value="0" step="1" oninput="applyCurtainLength(this.value, true)" onchange="applyCurtainLength(this.value, true)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-curtain" min="0" max="500" step="0.5" value="0" oninput="applyCurtainLength(this.value, false)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">м.п.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 6. Световые линии (в сантиметрах + выбор оттенка) -->
+                        <div class="space-y-2.5 md:col-span-2 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <label class="font-bold text-stone-700">Световые линии:</label>
+                                    <span class="text-[11px] text-stone-400 font-medium">(<span id="lbl-light-lines-price">2 500</span> ₽/м.п.)</span>
+                                </div>
+                                <span class="font-extrabold text-stone-900 text-sm"><span id="light-lines-val-label">0</span> см</span>
+                            </div>
+                            <div id="light-lines-shades-box" class="flex flex-wrap gap-1.5">
+                                <!-- Оттенки рендерятся динамически JS -->
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="slider-light-lines" aria-label="Длина световой линии в сантиметрах" min="0" max="3000" value="0" step="10" oninput="applyLightLinesLength(this.value, true)" onchange="applyLightLinesLength(this.value, true)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="number" id="input-light-lines" aria-label="Длина световой линии в сантиметрах" min="0" max="50000" step="1" value="0" oninput="applyLightLinesLength(this.value, false)" class="w-16 px-2 py-1 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold text-center">
+                                    <span class="text-xs text-stone-500 whitespace-nowrap">см</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div><span class="text-xs font-bold text-stone-800 block">Питание для светодиодной ленты</span><span id="lbl-led-power-price" class="text-xs text-stone-500">Цена не указана</span></div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="changeLedPowerCount(-1)" aria-label="Уменьшить количество блоков питания" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">−</button>
+                                    <span id="led-power-count" class="w-6 text-center font-bold text-sm">0</span>
+                                    <button type="button" onclick="changeLedPowerCount(1)" aria-label="Увеличить количество блоков питания" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">+</button><span class="text-xs text-stone-500">шт.</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-3 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div><span class="text-xs font-bold text-stone-800 block">Теневой диффузор</span><span id="lbl-shadow-diffuser-price" class="text-xs text-stone-500">Цена не указана</span></div>
+                                <div class="flex items-center gap-2"><button type="button" onclick="changeItemCount('shadowDiffuserCount',-1)" aria-label="Уменьшить количество теневых диффузоров" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">−</button><span id="shadow-diffuser-count" class="w-6 text-center font-bold text-sm">0</span><button type="button" onclick="changeItemCount('shadowDiffuserCount',1)" aria-label="Увеличить количество теневых диффузоров" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">+</button><span class="text-xs text-stone-500">шт.</span></div>
+                            </div>
+                        </div>
+                        <div class="siha-full-width space-y-3 pt-4 border-t border-stone-100">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div><span class="text-xs font-bold text-stone-800 block">Решётка под блок питания</span><span id="lbl-power-grille-price" class="text-xs text-stone-500">Цена не указана</span></div>
+                                <div class="flex items-center gap-2"><button type="button" onclick="changeItemCount('powerGrilleCount',-1)" aria-label="Уменьшить количество решёток под блок питания" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">−</button><span id="power-grille-count" class="w-6 text-center font-bold text-sm">0</span><button type="button" onclick="changeItemCount('powerGrilleCount',1)" aria-label="Увеличить количество решёток под блок питания" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">+</button><span class="text-xs text-stone-500">шт.</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Периметр (Скрытый функционал без ползунка) -->
+                        <div class="hidden">
+                            <span id="perimeter-val-label">0</span>
+                            <input type="range" id="slider-perimeter" min="0" max="120" value="0" step="1" oninput="syncPerimeterFromSlider(this.value)" onchange="syncPerimeterFromSlider(this.value)">
+                            <input type="number" id="input-perimeter" min="0" max="500" step="0.5" value="0" oninput="syncPerimeterFromInput(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- Дополнительные особенности геометрии -->
+                    <div class="mt-6 pt-6 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="flex items-center justify-between p-3.5 bg-stone-50 rounded-2xl border border-stone-200/80">
+                            <div>
+                                <span class="text-xs font-bold text-stone-800 block">Углы свыше 4-х</span>
+                                <span class="text-[11px] text-stone-500">+<span id="lbl-extra-corner">150</span> ₽ за каждый доп. угол</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="changeExtraCorners(-1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 font-bold text-stone-700 transition">-</button>
+                                <span id="corners-count" class="w-6 text-center font-bold text-sm">0</span>
+                                <button type="button" onclick="changeExtraCorners(1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 font-bold text-stone-700 transition">+</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between p-3.5 bg-stone-50 rounded-2xl border border-stone-200/80">
+                            <div>
+                                <span class="text-xs font-bold text-stone-800 block">Обвод труб отопления</span>
+                                <span class="text-[11px] text-stone-500">+<span id="lbl-extra-pipe">350</span> ₽ за стояк с усилением</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="changePipes(-1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 font-bold text-stone-700 transition">-</button>
+                                <span id="pipes-count" class="w-6 text-center font-bold text-sm">0</span>
+                                <button type="button" onclick="changePipes(1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 font-bold text-stone-700 transition">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 2. ФАКТУРА ПОЛОТНА И ПРОФИЛЬ -->
+                <div id="catalog" class="scroll-mt-28 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
+                    <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-sm flex items-center justify-center">2</span>
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900">Выбор фактуры и профиля</h3>
+                        </div>
+                        <span class="text-xs text-stone-400">Шаг 2 из 3</span>
+                    </div>
+
+                    <!-- Карточки фактур полотен -->
+                    <div id="fabrics-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Рендерится динамически JS -->
+                    </div>
+                </div>
+
+                <!-- 3. КАТАЛОГ СВЕТИЛЬНИКОВ И ОСВЕЩЕНИЯ -->
+                <div id="lights" class="scroll-mt-28 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
+                    <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-sm flex items-center justify-center">3</span>
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900">Выбор светильников и люстры</h3>
+                        </div>
+                        <span class="text-xs text-stone-400">Шаг 3 из 3</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <!-- Модель 1: GX53 -->
+                        <div id="lamp-cat-card-gx53" onclick="openLampCategoryVariants('gx53')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
+                            <div>
+                                <div class="w-full h-28 rounded-xl bg-gradient-to-tr from-stone-100 to-stone-200 flex items-center justify-center mb-3 relative">
+                                    <div class="w-16 h-16 rounded-full bg-white shadow-inner border border-stone-300 flex items-center justify-center">
+                                        <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-xs">GX53</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Встраиваемый спот</span>
+                                <h4 class="font-bold text-sm text-stone-900">Ультратонкий светильник GX53</h4>
+                                <p class="text-xs text-stone-500 mt-1">Идеально ровная посадка в плоскость потолка. Не греется.</p>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-stone-200">
+                                <button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('gx53')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                                    Выбрать
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Модель 2: Премиум тубус накладной -->
+                        <div id="lamp-cat-card-tube" onclick="openLampCategoryVariants('tube')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
+                            <div>
+                                <div class="w-full h-28 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 flex items-center justify-center mb-3 text-stone-300 relative">
+                                    <svg class="w-10 h-10 text-emerald-400" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4h10v12H7z"/><circle cx="12" cy="16" r="5" fill="#fff" opacity="0.3"/></svg>
+                                </div>
+                                <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Накладной спот</span>
+                                <h4 class="font-bold text-sm text-stone-900">Цилиндрический светильник (Black/White)</h4>
+                                <p class="text-xs text-stone-500 mt-1">Стильный акцент для современного и лофт интерьера.</p>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-stone-200">
+                                <button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('tube')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                                    Выбрать
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Модель 3: Магнитный трек -->
+                        <div id="lamp-cat-card-track" onclick="openLampCategoryVariants('track')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
+                            <div>
+                                <div class="w-full h-28 rounded-xl bg-stone-900 flex items-center justify-center mb-3 relative">
+                                    <div class="w-4/5 h-2 bg-stone-700 rounded relative">
+                                        <div class="absolute left-4 -top-2 w-5 h-4 bg-emerald-400 rounded-sm"></div>
+                                        <div class="absolute right-6 -top-2 w-5 h-4 bg-emerald-400 rounded-sm"></div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Трековая система</span>
+                                <h4 class="font-bold text-sm text-stone-900">Встраиваемый трек (секциями по 1м)</h4>
+                                <p class="text-xs text-stone-500 mt-1">Свободное перемещение светильников по всей длине шины.</p>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-stone-200">
+                                <button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('track')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                                    Выбрать
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- ПРАВАЯ КОЛОНКА: ИТОГОВАЯ СМЕТА -->
+            <div class="lg:col-span-4 sticky top-28 space-y-4">
+                <div class="bg-gradient-to-b from-white via-emerald-50/40 to-emerald-50 text-stone-900 rounded-3xl p-6 sm:p-7 shadow-xl border border-emerald-200/80 relative overflow-hidden">
+                    <div class="flex items-center justify-between pb-4 border-b border-emerald-200/70">
+                        <div>
+                            <span class="text-[11px] uppercase tracking-widest text-emerald-700 font-extrabold block">Смета в реальном времени</span>
+                            <h3 class="text-lg font-extrabold text-stone-900 mt-0.5">Итоговая стоимость</h3>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Расчет активен"></span>
+                            Онлайн
+                        </span>
+                    </div>
+
+                    <!-- Большой блок цены -->
+                    <div class="my-5 py-5 px-4 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white text-center shadow-lg">
+                        <span class="text-[11px] text-emerald-100 uppercase tracking-wider font-semibold block mb-1">Итого за потолок и свет:</span>
+                        <div id="total-price" class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                            0 ₽
+                        </div>
+                        <div id="price-per-m2" class="text-xs text-emerald-100 mt-1 font-medium">
+                            0 ₽ / м²
+                        </div>
+                    </div>
+
+                    <!-- Детализация сметы -->
+                    <div class="space-y-2.5 py-4 border-t border-b border-emerald-200/70 text-xs">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-stone-600 mb-2">Детализация расчета:</div>
+                        <div id="breakdown-list" class="space-y-1.5 text-stone-700 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+                            <!-- Заполняется динамически JS -->
+                        </div>
+                    </div>
+
+                    <!-- Гарантии и преимущества -->
+                    <div class="pt-4 space-y-2 text-[11px] text-stone-600">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Цена фиксируется в официальном договоре</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Монтаж перфораторами с пылесосом без пыли</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Безопасные композитные баллоны</span>
+                        </div>
+                    </div>
+
+                    <!-- Кнопка отправки расчета в WhatsApp -->
+                    <div class="pt-6 space-y-2.5">
+                        <button type="button" onclick="sendCalculationToWhatsApp()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2 text-center">
+                            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                            <span>Отправить расчет в WhatsApp</span>
+                        </button>
+                        <button type="button" onclick="copyEstimateToClipboard()" class="w-full py-2.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                            <span>Скопировать смету текстом</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Блок помощи мастера -->
+                <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200/80 text-xs text-emerald-950 flex items-start gap-3">
+                    <span class="text-xl">👷‍♂️</span>
+                    <div>
+                        <span class="font-bold block text-stone-900">Нужен совет технолога?</span>
+                        <span>Технолог бесплатно приедет с лазерным дальномером и чемоданом образцов профилей и светильников.</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ПОДВАЛ (FOOTER) -->
+    <footer id="contacts" class="bg-stone-950 text-stone-300 pt-16 pb-12 border-t border-stone-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-stone-800">
+                <div class="space-y-4 md:col-span-1">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl siha-footer-mark flex items-center justify-center text-white font-black text-xl shadow-lg">
+                            S
+                        </div>
+                        <span class="text-2xl font-black text-white tracking-tight">SIHA</span>
+                    </div>
+                    <p class="text-xs text-stone-400 leading-relaxed">
+                        Профессиональный монтаж натяжных потолков любой сложности: теневые EuroKraab, парящие линии, светодиодная подсветка и дизайнерский свет.
+                    </p>
+                    <div class="text-xs text-stone-500">
+                        © 2026 SIHA. Все права защищены.
+                    </div>
+                    <div class="pt-2 flex flex-wrap items-center gap-4">
+                        <button type="button" onclick="lockSiteSession()" class="text-xs text-stone-500 hover:text-rose-400 underline transition">
+                            Заблокировать экран
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-bold text-white uppercase tracking-wider mb-4">Материалы</h4>
+                    <ul class="space-y-2 text-xs text-stone-400">
+                        <li><a href="#calculator" class="siha-footer-link transition">Матовые полотна MSD</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Сатиновые перламутровые</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Глянцевые зеркальные</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Тканевые Descor (Германия)</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Теневые зазоры EuroKraab</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-bold text-white uppercase tracking-wider mb-4">Освещение</h4>
+                    <ul class="space-y-2 text-xs text-stone-400">
+                        <li><a href="#calculator" class="siha-footer-link transition">Светильники GX53 LED</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Накладные споты-тубусы</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Магнитные шинопроводы</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Парящие светодиодные ленты</a></li>
+                        <li><a href="#calculator" class="siha-footer-link transition">Световые линии 3000K-6000K</a></li>
+                    </ul>
+                </div>
+
+                <div class="space-y-3">
+                    <h4 class="text-sm font-bold text-white uppercase tracking-wider mb-4">Связь с нами</h4>
+                    <div class="text-xs text-stone-400 space-y-2">
+                        <p class="flex items-center gap-2">
+                            <svg class="siha-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.8 9.5a16 16 0 0 0 6.7 6.7l1.2-1.2a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2Z"/></svg>
+                            <a href="tel:+79389049668" class="hover:text-white font-bold text-white text-sm">+7 (929) 896-67-36</a>
+                        </p>
+                        <p class="flex items-center gap-2">
+                            <svg class="siha-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.7-.8L4 20.5l1.3-4.8A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 11.5h8"/></svg>
+                            <button type="button" onclick="requestMeasurementInWhatsApp()" class="text-left hover:text-white underline">
+                                Написать в WhatsApp
+                            </button>
+                        </p>
+                        <p class="flex items-center gap-2">
+                            <svg class="siha-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                            <span>Выезд технолога по городу и пригороду</span>
+                        </p>
+                        <p class="flex items-center gap-2">
+                            <svg class="siha-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                            <span>Ежедневно с 08:00 до 21:00</span>
+                        </p>
+                    </div>
+                    <div class="pt-2">
+                        <button type="button" onclick="requestMeasurementInWhatsApp()" class="w-full py-2.5 px-4 rounded-xl siha-footer-cta text-white font-bold text-xs transition text-center shadow-lg">
+                            Бесплатный вызов на замер
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- МОДАЛЬНОЕ ОКНО КАТАЛОГА СВЕТИЛЬНИКОВ -->
+    <div id="lamp-variants-modal" onclick="closeLampVariantsModal()" class="siha-lamp-overlay fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lamp-variants-title">
+        <div onclick="event.stopPropagation()" class="siha-lamp-dialog">
+            <div class="siha-lamp-header">
+                <div><span class="siha-lamp-eyebrow">SIHA / КАТАЛОГ ОСВЕЩЕНИЯ</span><h4 id="lamp-variants-title">Выберите светильники</h4><p>Сравните модели и укажите нужное количество.</p></div>
+                <button type="button" onclick="closeLampVariantsModal()" aria-label="Закрыть окно выбора" class="siha-lamp-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="siha-lamp-tabs" aria-label="Категории светильников">
+                <button type="button" id="variant-tab-gx53" onclick="openLampCategoryVariants('gx53')" class="siha-lamp-tab">GX53 <span>Встраиваемые</span></button>
+                <button type="button" id="variant-tab-tube" onclick="openLampCategoryVariants('tube')" class="siha-lamp-tab">Тубусы <span>Накладные</span></button>
+                <button type="button" id="variant-tab-track" onclick="openLampCategoryVariants('track')" class="siha-lamp-tab">Треки <span>Магнитные</span></button>
+            </div>
+            <div class="siha-lamp-body custom-scrollbar"><div class="siha-lamp-body-label"><span>ДОСТУПНЫЕ МОДЕЛИ</span><span>Нажмите на фото для увеличения</span></div><div id="lamp-variants-grid" class="siha-lamp-grid"></div></div>
+            <div class="siha-lamp-footer"><div><span class="siha-lamp-footer-label">ВАШ ВЫБОР</span><span id="lamp-modal-selection-summary" aria-live="polite">Выберите нужное количество светильников</span></div><button type="button" onclick="closeLampVariantsModal()" class="siha-lamp-done">Готово</button></div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНЫЙ ПРЕДПРОСМОТР ФОТО СВЕТИЛЬНИКА -->
+    <div id="lamp-photo-modal" onclick="closeLampPhotoModal()" style="z-index: 60;" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-stone-200 animate-variants-panel">
+            <div class="relative bg-stone-100 h-72 flex items-center justify-center">
+                <img id="lamp-photo-modal-img" src="" alt="" class="w-full h-full object-contain p-4">
+                <button type="button" onclick="closeLampPhotoModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-stone-900/80 text-white hover:bg-stone-900 flex items-center justify-center font-bold text-sm transition">
+                    ✕
+                </button>
+            </div>
+            <div class="p-5 space-y-2">
+                <span id="lamp-photo-modal-cat" class="text-[11px] font-bold uppercase tracking-wider text-emerald-700"></span>
+                <h4 id="lamp-photo-modal-title" class="text-lg font-extrabold text-stone-900"></h4>
+                <p id="lamp-photo-modal-desc" class="text-xs text-stone-500 leading-relaxed"></p>
+                <div class="pt-3 border-t border-stone-100 flex items-center justify-between">
+                    <span id="lamp-photo-modal-price" class="text-base font-black text-emerald-700"></span>
+                    <button type="button" onclick="closeLampPhotoModal()" class="px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 transition">
+                        Закрыть
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- УВЕДОМЛЕНИЕ О КОПИРОВАНИИ / УСПЕШНОМ ДЕЙСТВИИ -->
+    <div id="toast-message" class="fixed bottom-6 right-6 z-50 bg-stone-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-emerald-900/50 text-xs flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="toast-text">Расчет успешно скопирован!</span>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПАНЕЛИ УПРАВЛЕНИЯ (АДМИН И МАСТЕР) -->
+    <div id="admin-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <!-- Шаг 1: Авторизация по пин-коду -->
+        <div id="admin-auth-view" class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl border border-stone-200">
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 mx-auto flex items-center justify-center mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                </div>
+                <h3 class="text-lg font-bold text-stone-900">Вход в редактор цен</h3>
+                <p class="text-xs text-stone-500 mt-1">Введите PIN-код администратора или персональный PIN-код мастера</p>
+            </div>
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <input type="password" id="admin-pin-input" placeholder="Введите пин-код" class="w-full text-center tracking-widest text-lg font-bold py-2.5 px-4 rounded-xl border border-stone-300 uppercase">
+                <p id="admin-pin-error" class="text-xs text-red-500 text-center hidden">Неверный пин-код</p>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeAdminModal()" class="w-1/2 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-600 transition">Отмена</button>
+                    <button type="submit" class="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition shadow">Войти</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Шаг 2: Современная двухколоночная панель управления -->
+        <div id="admin-dashboard-view" class="admin-shell hidden">
+            <!-- Верхняя шапка -->
+            <div class="admin-topbar">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h3 id="dashboard-header-title" class="text-base sm:text-lg font-extrabold text-stone-900 tracking-tight truncate">Панель управления SIHA</h3>
+                            <span id="dashboard-role-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">АДМИН</span>
+                        </div>
+                        <p id="dashboard-header-subtitle" class="text-xs text-stone-500 truncate">Каталог полотен, светильники, прайс-лист и ключи доступа</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAdminModal()" aria-label="Закрыть" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 flex items-center justify-center transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Тело панели: левая навигация + правая рабочая область -->
+            <div class="admin-body">
+                <!-- Боковая панель навигации -->
+                <aside class="admin-sidebar">
+                    <button type="button" id="tab-btn-fabrics" onclick="switchAdminTab('fabrics')" class="admin-nav-btn is-active">
+                        <span class="admin-nav-icon">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path></svg>
+                        </span>
+                        <div>
+                            <span class="block leading-tight">Полотна</span>
+                            <span id="nav-count-fabrics" class="block text-[10px] font-medium text-stone-400 mt-0.5">4 позиции</span>
+                        </div>
+                    </button>
+
+                    <button type="button" id="tab-btn-lamps" onclick="switchAdminTab('lamps')" class="admin-nav-btn">
+                        <span class="admin-nav-icon">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+                        </span>
+                        <div>
+                            <span class="block leading-tight">Светильники</span>
+                            <span id="nav-count-lamps" class="block text-[10px] font-medium text-stone-400 mt-0.5">9 моделей</span>
+                        </div>
+                    </button>
+
+                    <button type="button" id="tab-btn-prices" onclick="switchAdminTab('prices')" class="admin-nav-btn">
+                        <span class="admin-nav-icon">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </span>
+                        <div>
+                            <span class="block leading-tight">Профили и услуги</span>
+                            <span class="block text-[10px] font-medium text-stone-400 mt-0.5">Прайс-лист</span>
+                        </div>
+                    </button>
+
+                    <button type="button" id="tab-btn-access" onclick="switchAdminTab('access')" class="admin-nav-btn admin-only-el">
+                        <span class="admin-nav-icon">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                        </span>
+                        <div>
+                            <span class="block leading-tight">Доступ и ключи</span>
+                            <span id="nav-count-keys" class="block text-[10px] font-medium text-stone-400 mt-0.5">2 ключа</span>
+                        </div>
+                    </button>
+
+                    <button type="button" id="tab-btn-security" onclick="switchAdminTab('security')" class="admin-nav-btn admin-only-el">
+                        <span class="admin-nav-icon">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                        </span>
+                        <div>
+                            <span class="block leading-tight">Безопасность</span>
+                            <span class="block text-[10px] font-medium text-stone-400 mt-0.5">Пин-код</span>
+                        </div>
+                    </button>
+                </aside>
+
+                <!-- Рабочая область вкладок -->
+                <div class="admin-content custom-scrollbar">
+                    <div class="siha-admin-section" aria-live="polite"><small>SIHA · УПРАВЛЕНИЕ</small><h4 id="siha-admin-section-title">Полотна</h4><p id="siha-admin-section-desc">Управляйте ассортиментом и стоимостью материалов.</p></div>
+
+                    <!-- Уведомление для мастера о персональных ценах -->
+                    <div id="master-personal-prices-banner" class="hidden mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xl">🛠️</span>
+                            <div>
+                                <span id="master-banner-title" class="text-xs font-extrabold text-emerald-950 block">Режим персонального прайса мастера</span>
+                                <span class="text-[11px] text-emerald-800 block mt-0.5">Все изменения цен сохраняются в облачную БД исключительно для вашего аккаунта и не влияют на цены других мастеров.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 1: ПОЛОТНА ДЛЯ ПОТОЛКОВ -->
+                    <div id="admin-tab-fabrics" class="space-y-6">
+                        <div class="admin-card space-y-5 admin-only-el">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-stone-900">Добавить новое полотно</h4>
+                                    <p class="text-xs text-stone-500 mt-0.5">Карточка сразу появится в шаге 2 калькулятора</p>
+                                </div>
+                                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Каталог фактур</span>
+                            </div>
+
+                            <div class="admin-grid-row admin-grid-2">
+                                <div>
+                                    <label class="admin-label">Название полотна</label>
+                                    <input type="text" id="new-fabric-name" placeholder="Bauf 270 (Германия)" class="admin-input">
+                                </div>
+                                <div>
+                                    <label class="admin-label text-emerald-800">Цена (₽ / м²)</label>
+                                    <input type="number" id="new-fabric-price" placeholder="950" min="0" step="10" class="admin-input font-bold text-emerald-800">
+                                </div>
+                            </div>
+
+                            <div class="pt-3">
+                                <label class="admin-label">Краткое описание</label>
+                                <input type="text" id="new-fabric-desc" placeholder="Плотность, ширина рулона, эффект" class="admin-input">
+                            </div>
+
+                            <div class="pt-4 flex justify-center">
+                                <button type="button" onclick="addNewFabricFromAdmin()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                    Добавить полотно в каталог
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between px-1">
+                                <span class="text-xs font-extrabold text-stone-700 uppercase tracking-wider">Активные полотна в калькуляторе</span>
+                                <button type="button" onclick="resetFabricsCatalogToDefault()" class="text-xs font-semibold text-stone-500 hover:text-rose-600 underline transition">
+                                    Сбросить к стандартным
+                                </button>
+                            </div>
+                            <div id="admin-fabrics-list" class="space-y-4">
+                                <!-- Рендерится через JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 2: УПРАВЛЕНИЕ СВЕТИЛЬНИКАМИ -->
+                    <div id="admin-tab-lamps" class="hidden space-y-6">
+                        <div class="admin-card space-y-5 admin-only-el">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-stone-900">Добавить новый светильник</h4>
+                                    <p class="text-xs text-stone-500 mt-0.5">Модель появится в раскрывающемся списке освещения</p>
+                                </div>
+                                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Каталог освещения</span>
+                            </div>
+
+                            <div class="admin-grid-row admin-grid-3">
+                                <div>
+                                    <label class="admin-label">Раздел светильников</label>
+                                    <select id="new-lamp-category" class="admin-input font-semibold">
+                                        <option value="gx53">Встраиваемый спот GX53</option>
+                                        <option value="tube">Цилиндрический тубус</option>
+                                        <option value="track">Магнитная трековая система</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="admin-label">Название модели</label>
+                                    <input type="text" id="new-lamp-name" placeholder="GX53 Хром зеркальный" class="admin-input">
+                                </div>
+                                <div>
+                                    <label class="admin-label text-emerald-800">Цена (₽) и ед.</label>
+                                    <div class="flex items-center gap-4">
+                                        <input type="number" id="new-lamp-price" placeholder="750" min="0" step="10" class="admin-input font-bold text-emerald-800 flex-1">
+                                        <select id="new-lamp-unit" class="h-11 w-24 px-3 bg-stone-50 border border-stone-300 rounded-xl text-xs font-bold text-stone-700 text-center shrink-0">
+                                            <option value="шт">шт</option>
+                                            <option value="м">м</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-3">
+                                <label class="admin-label">Краткое описание</label>
+                                <input type="text" id="new-lamp-desc" placeholder="Мощность, цвет корпуса, особенности" class="admin-input">
+                            </div>
+
+                            <div class="pt-3">
+                                <label class="admin-label">Фотография светильника</label>
+                                <div class="flex items-center justify-center gap-4 p-3 rounded-2xl bg-stone-50 border border-stone-200">
+                                    <div id="new-lamp-photo-preview" class="w-12 h-12 rounded-xl bg-white border border-stone-200 overflow-hidden flex items-center justify-center shrink-0">
+                                        <span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <label class="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-xs font-bold text-stone-700 cursor-pointer transition whitespace-nowrap">
+                                            Загрузить фото
+                                            <input type="file" id="new-lamp-photo-file" accept="image/*" onchange="handleNewLampFileUpload(this)" class="hidden">
+                                        </label>
+                                        <button type="button" id="new-lamp-remove-photo-btn" onclick="clearNewLampPhoto()" class="hidden px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-600 transition whitespace-nowrap">
+                                            Удалить
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-3">
+                                <label class="admin-label" for="new-lamp-photo-url">Ссылка на фотографию</label>
+                                <input type="url" id="new-lamp-photo-url" placeholder="https://example.com/photo.jpg" class="admin-input" oninput="handleNewLampPhotoUrl()">
+                            </div>
+
+                            <div class="pt-4 flex justify-center">
+                                <button type="button" onclick="addNewLampVariantFromAdmin()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                    Добавить светильник в каталог
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between px-1">
+                                <span class="text-xs font-extrabold text-stone-700 uppercase tracking-wider">Все светильники по категориям</span>
+                                <button type="button" onclick="resetLampCatalogToDefault()" class="text-xs font-semibold text-stone-500 hover:text-rose-600 underline transition">
+                                    Сбросить к стандартным
+                                </button>
+                            </div>
+                            <div id="admin-lamps-list" class="space-y-6">
+                                <!-- Рендерится через JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 3: ПРОФИЛИ, LED И УСЛУГИ -->
+                    <div id="admin-tab-prices" class="hidden space-y-6">
+                        <div class="admin-card space-y-5 admin-only-el">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-stone-900">Добавить новую услугу</h4>
+                                    <p class="text-xs text-stone-500 mt-0.5">Услуга сразу появится в шаге 4 калькулятора и в расчёте сметы</p>
+                                </div>
+                                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Доп. работы</span>
+                            </div>
+
+                            <div class="admin-grid-row admin-grid-2">
+                                <div>
+                                    <label class="admin-label">Название услуги</label>
+                                    <input type="text" id="new-service-name" placeholder="Монтаж ниши под трек" class="admin-input">
+                                </div>
+                                <div>
+                                    <label class="admin-label text-emerald-800">Цена (₽) и расчёт</label>
+                                    <div class="flex items-center gap-4">
+                                        <input type="number" id="new-service-price" placeholder="1200" min="0" step="10" class="admin-input font-bold text-emerald-800 flex-1">
+                                        <select id="new-service-unit" class="h-11 w-32 px-3 bg-stone-50 border border-stone-300 rounded-xl text-xs font-bold text-stone-700 text-center shrink-0">
+                                            <option value="fixed">за услугу</option>
+                                            <option value="per_m">за м.п.</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-3">
+                                <label class="admin-label">Краткое описание</label>
+                                <input type="text" id="new-service-desc" placeholder="Описание работы или комплектующих" class="admin-input">
+                            </div>
+
+                            <div class="pt-4 flex justify-center">
+                                <button type="button" onclick="addNewExtraServiceFromAdmin()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                    Добавить услугу в каталог
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="admin-card space-y-4">
+                            <div class="border-b border-stone-100 pb-3 text-center">
+                                <h4 class="text-sm font-extrabold text-stone-900 whitespace-nowrap">1. Профильные системы (за пог. метр)</h4>
+                            </div>
+                            <div class="admin-grid-row admin-grid-2">
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-profile-shadow" class="admin-price-label">Теневой EuroKraab</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-profile-shadow" class="px-3.5 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">450 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('profile', 'shadow', 'shadow')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать профиль">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-profile-floating" class="admin-price-label">Парящий профиль</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-profile-floating" class="px-3.5 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">550 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('profile', 'floating', 'floating')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать профиль">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-profile-recessedTrack" class="admin-price-label">Встраиваемый трек</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-profile-recessedTrack" class="px-3.5 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">2 200 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('profile', 'recessedTrack', 'recessedTrack')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать встраиваемый трек">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-profile-magneticTrack" class="admin-price-label">Магнитный трек</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-profile-magneticTrack" class="px-3.5 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">2 200 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('profile', 'magneticTrack', 'magneticTrack')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать магнитный трек">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="admin-card space-y-4">
+                            <div class="border-b border-stone-100 pb-3 text-center">
+                                <h4 class="text-sm font-extrabold text-stone-900 whitespace-nowrap">2. Светодиодные ленты (за пог. метр)</h4>
+                            </div>
+                            <div class="admin-grid-row admin-grid-3">
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-led-single" class="admin-price-label">Белая 12V</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-led-single" class="px-3 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">950 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('led', 'single', 'single')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать ленту">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-led-rgb" class="admin-price-label">RGB с пультом</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-led-rgb" class="px-3 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">1 350 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('led', 'rgb', 'rgb')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать ленту">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="admin-price-row">
+                                    <span id="lbl-admin-led-cct" class="admin-price-label">CCT</span>
+                                    <div class="flex items-center gap-4 shrink-0">
+                                        <span id="val-admin-led-cct" class="px-3 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">1 550 ₽/м</span>
+                                        <button type="button" onclick="openAdminEditModal('led', 'cct', 'cct')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать ленту">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="admin-card space-y-4">
+                            <div class="border-b border-stone-100 pb-3 text-center">
+                                <h4 class="text-sm font-extrabold text-stone-900 whitespace-nowrap">3. Резиновая вставка (за пог. метр)</h4>
+                            </div>
+                            <div class="admin-price-row">
+                                <span id="lbl-admin-rubber-insert" class="admin-price-label">Маскировочная лента по периметру</span>
+                                <div class="flex items-center gap-4 shrink-0">
+                                    <span id="val-admin-rubber-insert" class="px-3.5 h-9 rounded-xl bg-white border border-stone-200 inline-flex items-center justify-center text-xs font-extrabold text-stone-900 whitespace-nowrap">90 ₽/м</span>
+                                    <button type="button" onclick="openAdminEditModal('service', '', 'mask')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 transition" title="Редактировать резиновую вставку">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="admin-card space-y-4">
+                            <div class="border-b border-stone-100 pb-3 text-center">
+                                <h4 class="text-sm font-extrabold text-stone-900 whitespace-nowrap">4. Дополнительные работы и услуги</h4>
+                            </div>
+                            <div id="admin-extra-services-list" class="space-y-3">
+                                <!-- Рендерится динамически JS -->
+                            </div>
+                        </div>
+
+                        <div class="admin-card space-y-4">
+                            <div class="border-b border-stone-100 pb-3 text-center">
+                                <h4 class="text-sm font-extrabold text-stone-900 whitespace-nowrap">5. Гардины (за пог. метр)</h4>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-3 admin-only-el">
+                                <div class="admin-grid-row admin-grid-2">
+                                    <div>
+                                        <label class="admin-label">Название гардины</label>
+                                        <input type="text" id="new-curtain-name" placeholder="ПК-5 (двухрядная ниша)" class="admin-input">
+                                    </div>
+                                    <div>
+                                        <label class="admin-label text-emerald-800">Цена (₽ / м.п.)</label>
+                                        <input type="number" id="new-curtain-price" placeholder="1400" min="0" step="10" class="admin-input font-bold text-emerald-800">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="admin-label">Краткое описание</label>
+                                    <input type="text" id="new-curtain-desc" placeholder="Скрытый алюминиевый профиль под шторы" class="admin-input">
+                                </div>
+                                <div class="flex justify-center pt-1">
+                                    <button type="button" onclick="addNewCurtainFromAdmin()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                        Добавить гардину
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="admin-curtains-list" class="space-y-3">
+                                <!-- Рендерится динамически JS -->
+                            </div>
+                        </div>
+
+                        <div class="admin-card space-y-4">
+                            <div class="border-b border-stone-100 pb-3 text-center">
+                                <h4 class="text-sm font-extrabold text-stone-900 whitespace-nowrap">6. Световые линии (за пог. метр, ввод в см)</h4>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-3 admin-only-el">
+                                <div class="admin-grid-row admin-grid-3">
+                                    <div>
+                                        <label class="admin-label">Название оттенка</label>
+                                        <input type="text" id="new-light-line-name" placeholder="Дневной (5000K)" class="admin-input">
+                                    </div>
+                                    <div>
+                                        <label class="admin-label text-emerald-800">Цена (₽ / м.п.)</label>
+                                        <input type="number" id="new-light-line-price" placeholder="2500" min="0" step="10" class="admin-input font-bold text-emerald-800">
+                                    </div>
+                                    <div>
+                                        <label class="admin-label">Цвет свечения</label>
+                                        <select id="new-light-line-color" class="admin-input font-semibold">
+                                            <option value="#fcd34d">Тёплый золотистый</option>
+                                            <option value="#fafaf9">Нейтральный белый</option>
+                                            <option value="#bae6fd">Холодный голубоватый</option>
+                                            <option value="linear-gradient(135deg, #fcd34d 50%, #bae6fd 50%)">Регулируемый (CCT)</option>
+                                            <option value="linear-gradient(135deg, #f43f5e, #10b981, #3b82f6)">Многоцветный (RGB)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="flex justify-center pt-1">
+                                    <button type="button" onclick="addNewLightLineFromAdmin()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                        Добавить оттенок
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="admin-light-lines-list" class="space-y-3">
+                                <!-- Рендерится динамически JS -->
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-center gap-4 pt-3">
+                            <button type="button" onclick="resetPricesToDefault()" class="px-5 py-2.5 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 text-xs font-bold text-stone-600 whitespace-nowrap transition">
+                                Сбросить к стандартным
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 4: ДОСТУП И КЛЮЧИ (ТОЛЬКО АДМИН) -->
+                    <div id="admin-tab-access" class="hidden space-y-6 admin-only-el">
+                        <div class="admin-card flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <h4 class="text-sm font-extrabold text-stone-900">Закрытый доступ по PIN-коду</h4>
+                                <p class="text-xs text-stone-500 mt-0.5">Если включено, сайт запрашивает персональный PIN-код мастера или админа при входе</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="toggle-access-lock" onchange="toggleAccessRestriction(this.checked)" class="sr-only peer">
+                                <div class="w-11 h-6 bg-stone-200 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                            </label>
+                        </div>
+
+                        <div class="admin-card space-y-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-stone-900">Создать PIN-код доступа для мастера</h4>
+                                    <p class="text-xs text-stone-500 mt-0.5">Каждый мастер сможет настраивать свои цены под себя, не меняя цены других</p>
+                                </div>
+                                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Мастера</span>
+                            </div>
+
+                            <div class="admin-grid-row admin-grid-2">
+                                <div>
+                                    <label class="admin-label">Имя мастера</label>
+                                    <input type="text" id="new-key-owner" placeholder="Алексей (Мастер)" class="admin-input">
+                                </div>
+                                <div>
+                                    <label class="admin-label">PIN-код / Ключ входа</label>
+                                    <input type="text" id="new-key-code" placeholder="MASTER2026" class="admin-input uppercase font-mono">
+                                </div>
+                            </div>
+
+                            <div><label class="admin-label" for="new-key-subscription">Срок подписки с момента создания</label>
+                                <select id="new-key-subscription" class="admin-input"><option value="30d">30 дней</option><option value="7d">7 дней</option><option value="90d">90 дней</option><option value="365d">365 дней</option><option value="1m">1 минута — тест</option></select>
+                            </div>
+                            <div class="pt-3 flex justify-center">
+                                <button type="button" onclick="createNewAccessKey()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                    Создать доступ для мастера
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div class="px-1">
+                                <span class="text-xs font-extrabold text-stone-700 uppercase tracking-wider">PIN-коды и подписки мастеров</span>
+                            </div>
+                            <div id="admin-keys-list" class="space-y-4">
+                                <!-- Рендерится через JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 5: БЕЗОПАСНОСТЬ И СМЕНА ПИН-КОДА (ТОЛЬКО АДМИН) -->
+                    <div id="admin-tab-security" class="hidden space-y-6 admin-only-el">
+                        <div class="admin-card space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-stone-900">Смена PIN-кода администратора</h4>
+                                    <p class="text-xs text-stone-500 mt-0.5">Изменение главного пароля владельца сайта</p>
+                                </div>
+                                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Безопасность</span>
+                            </div>
+
+                            <div class="admin-grid-row admin-grid-2">
+                                <div>
+                                    <label class="admin-label">Новый PIN-код</label>
+                                    <input type="password" id="admin-new-pin-input" placeholder="••••" class="admin-input font-mono text-center">
+                                </div>
+                                <div>
+                                    <label class="admin-label">Подтвердите PIN-код</label>
+                                    <input type="password" id="admin-confirm-pin-input" placeholder="••••" class="admin-input font-mono text-center">
+                                </div>
+                            </div>
+
+                            <div class="pt-2 flex justify-center">
+                                <button type="button" onclick="updateAdminPinCode()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">
+                                    Обновить PIN-код
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- КОМПАКТНОЕ МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ ПОЗИЦИИ -->
+    <div id="admin-edit-item-modal" onclick="closeAdminEditModal()" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full shadow-2xl border border-stone-200 space-y-4 animate-variants-panel">
+            <div class="flex items-center justify-between pb-3 border-b border-stone-100">
+                <div>
+                    <span id="edit-modal-subtitle" class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">Редактор</span>
+                    <h4 id="edit-modal-title" class="text-base font-extrabold text-stone-900">Редактировать позицию</h4>
+                </div>
+                <button type="button" onclick="closeAdminEditModal()" class="w-8 h-8 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center text-xs font-bold transition">✕</button>
+            </div>
+
+            <form onsubmit="saveAdminEditedItem(event)" class="space-y-3.5">
+                <input type="hidden" id="edit-item-type">
+                <input type="hidden" id="edit-item-cat">
+                <input type="hidden" id="edit-item-id">
+
+                <div>
+                    <label id="edit-item-name-label" class="admin-label">Название</label>
+                    <input type="text" id="edit-item-name" required class="admin-input-sm w-full font-semibold">
+                </div>
+
+                <div>
+                    <label id="edit-item-desc-label" class="admin-label">Краткое описание</label>
+                    <input type="text" id="edit-item-desc" class="admin-input-sm w-full">
+                </div>
+
+                <div id="edit-item-price-row" class="flex items-end gap-3">
+                    <div class="flex-1">
+                        <label id="edit-item-price-label" class="admin-label text-emerald-800">Цена (₽)</label>
+                        <input type="number" id="edit-item-price" min="0" step="10" class="admin-input-sm w-full font-extrabold text-emerald-800">
+                    </div>
+                    <div id="edit-item-unit-wrap" class="w-24 hidden">
+                        <label class="admin-label">Ед. изм.</label>
+                        <select id="edit-item-unit" class="admin-input-sm w-full font-bold">
+                            <option value="шт">шт</option>
+                            <option value="м">м</option>
+                        </select>
+                    </div>
+                    <div id="edit-item-service-unit-wrap" class="w-28 hidden">
+                        <label class="admin-label">Расчёт</label>
+                        <select id="edit-item-service-unit" class="admin-input-sm w-full font-bold">
+                            <option value="fixed">за услугу</option>
+                            <option value="per_m">за м.п.</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="edit-item-photo-box" class="pt-1">
+                    <label class="admin-label">Фотография товара</label>
+                    <div class="flex items-center justify-center gap-3 p-2.5 rounded-2xl bg-stone-50 border border-stone-200">
+                        <div id="edit-item-photo-preview" class="w-12 h-12 rounded-xl bg-white border border-stone-200 overflow-hidden flex items-center justify-center shrink-0">
+                            <span class="text-[9px] font-bold text-stone-400">Нет фото</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="px-3 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-xs font-bold text-stone-700 cursor-pointer transition whitespace-nowrap">
+                                Загрузить фото
+                                <input type="file" accept="image/*" onchange="handleEditModalFileUpload(this)" class="hidden">
+                            </label>
+                            <button type="button" id="edit-item-remove-photo-btn" onclick="clearEditModalPhoto()" class="hidden px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-600 transition">
+                                Удалить
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex gap-2.5">
+                    <button type="button" onclick="closeAdminEditModal()" class="w-1/2 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-600 transition">Отмена</button>
+                    <button type="submit" class="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white shadow transition">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
+    <script src="app.js"></script>
+
+    <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
+    <script src="cloud.js"></script>
+</body>
+</html>
