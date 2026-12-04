@@ -3964,7 +3964,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function createRoomGltf(room) {
             const ppm=blueprintState.pxPerMeter||80, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
             const width=Math.max(.8,Math.max(...pts.map(p=>p.x))-Math.min(...pts.map(p=>p.x))), depth=Math.max(.8,Math.max(...pts.map(p=>p.z))-Math.min(...pts.map(p=>p.z)));
-            const positions=[],normals=[],indicesByMat=[[],[]],materials=[{pbrMetallicRoughness:{baseColorFactor:[.97,.97,.97,1],roughnessFactor:.78}},{pbrMetallicRoughness:{baseColorFactor:[1,.62,.22,1],roughnessFactor:.3},emissiveFactor:[1,.48,.12]}];
+            const positions=[],normals=[],indicesByMat=[[],[]],materials=[{doubleSided:true,pbrMetallicRoughness:{baseColorFactor:[.97,.97,.97,1],roughnessFactor:.78}},{doubleSided:true,pbrMetallicRoughness:{baseColorFactor:[1,.62,.22,1],roughnessFactor:.3},emissiveFactor:[1,.48,.12]}];
             const addBox=(cx,cy,cz,w,h,d,mat)=>{const base=positions.length/3, x=w/2,y=h/2,z=d/2;const verts=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];verts.forEach(v=>{positions.push(v[0]+cx,v[1]+cy,v[2]+cz);normals.push(0,1,0);});[[0,1,2,0,2,3],[4,6,5,4,7,6],[0,4,5,0,5,1],[1,5,6,1,6,2],[2,6,7,2,7,3],[4,0,3,4,3,7]].forEach(face=>face.forEach(i=>indicesByMat[mat].push(base+i)));};
             addBox(width/2,2.7,depth/2,width,.035,depth,0);
             const strip=.035, y=2.665; addBox(width/2,y,strip/2,width,.018,strip,1);addBox(width/2,y,depth-strip/2,width,.018,strip,1);addBox(strip/2,y,depth/2,strip,.018,depth-2*strip,1);addBox(width-strip/2,y,depth/2,strip,.018,depth-2*strip,1);
