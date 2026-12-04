@@ -3814,7 +3814,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const room=activeBlueprintRoom();
             const overlay=document.createElement('div');
             overlay.style.cssText='position:fixed;inset:0;z-index:200;background:#10151d;display:flex;flex-direction:column;color:white';
-            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto"></span><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
+            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto"></span><button type="button" class="cad-primary" data-ar>Открыть AR</button><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
             overlay.querySelector('[data-name]').textContent=room.name;
             const panel=document.createElement('div');
             panel.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 18px;background:#202a35;color:#e3eaf0;font:13px sans-serif';
@@ -3829,6 +3829,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             document.body.appendChild(overlay);
             let closed=false,engine=null,disposeControls=null;const close=()=>{closed=true;if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
             overlay.querySelector('[data-close]').onclick=close;
+            overlay.querySelector('[data-ar]').onclick=()=>openRoomAR(room);
             try {
                 await Promise.all([load3dLibrary('https://cdn.jsdelivr.net/npm/babylonjs@8.31.0/babylon.js','BABYLON'),load3dLibrary('https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js','earcut')]);
                 if(closed)return;
@@ -3952,6 +3953,32 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 overlay.querySelector('[data-status]').remove();engine.runRenderLoop(()=>scene.render());
                 const resize=()=>{if(!closed)engine.resize();else window.removeEventListener('resize',resize);};window.addEventListener('resize',resize);
             } catch(error) {if(engine)engine.dispose();if(!closed)overlay.querySelector('[data-status]').textContent=error.message||'Не удалось открыть 3D.';}
+        }
+
+        function encodeBase64Bytes(bytes) {
+            let binary='';
+            const chunk=0x8000;
+            for(let i=0;i<bytes.length;i+=chunk) binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+            return btoa(binary);
+        }
+        function createRoomGltf(room) {
+            const ppm=blueprintState.pxPerMeter||80, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
+            const width=Math.max(.8,Math.max(...pts.map(p=>p.x))-Math.min(...pts.map(p=>p.x))), depth=Math.max(.8,Math.max(...pts.map(p=>p.z))-Math.min(...pts.map(p=>p.z)));
+            const positions=[],normals=[],indicesByMat=[[],[]],materials=[{pbrMetallicRoughness:{baseColorFactor:[.97,.97,.97,1],roughnessFactor:.78}},{pbrMetallicRoughness:{baseColorFactor:[1,.62,.22,1],roughnessFactor:.3},emissiveFactor:[1,.48,.12]}];
+            const addBox=(cx,cy,cz,w,h,d,mat)=>{const base=positions.length/3, x=w/2,y=h/2,z=d/2;const verts=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];verts.forEach(v=>{positions.push(v[0]+cx,v[1]+cy,v[2]+cz);normals.push(0,1,0);});[[0,1,2,0,2,3],[4,6,5,4,7,6],[0,4,5,0,5,1],[1,5,6,1,6,2],[2,6,7,2,7,3],[4,0,3,4,3,7]].forEach(face=>face.forEach(i=>indicesByMat[mat].push(base+i)));};
+            addBox(width/2,2.7,depth/2,width,.035,depth,0);
+            const strip=.035, y=2.665; addBox(width/2,y,strip/2,width,.018,strip,1);addBox(width/2,y,depth-strip/2,width,.018,strip,1);addBox(strip/2,y,depth/2,strip,.018,depth-2*strip,1);addBox(width-strip/2,y,depth/2,strip,.018,depth-2*strip,1);
+            const posBytes=new Uint8Array(new Float32Array(positions).buffer), normBytes=new Uint8Array(new Float32Array(normals).buffer), idx0Bytes=new Uint8Array(new Uint32Array(indicesByMat[0]).buffer), idx1Bytes=new Uint8Array(new Uint32Array(indicesByMat[1]).buffer), off0=posBytes.length+normBytes.length,off1=off0+idx0Bytes.length,all=new Uint8Array(off1+idx1Bytes.length);all.set(posBytes,0);all.set(normBytes,posBytes.length);all.set(idx0Bytes,off0);all.set(idx1Bytes,off1);
+            const gltf={asset:{version:'2.0',generator:'SIHA AR'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:'SIHA ceiling',mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1},indices:2,material:0},{attributes:{POSITION:0,NORMAL:1},indices:3,material:1}]}],materials,accessors:[{bufferView:0,componentType:5126,count:positions.length/3,type:'VEC3',min:[0,0,0],max:[width,2.72,depth]},{bufferView:1,componentType:5126,count:normals.length/3,type:'VEC3'},{bufferView:2,componentType:5125,count:indicesByMat[0].length,type:'SCALAR'},{bufferView:3,componentType:5125,count:indicesByMat[1].length,type:'SCALAR'}],bufferViews:[{buffer:0,byteOffset:0,byteLength:posBytes.length},{buffer:0,byteOffset:posBytes.length,byteLength:normBytes.length},{buffer:0,byteOffset:off0,byteLength:idx0Bytes.length},{buffer:0,byteOffset:off1,byteLength:idx1Bytes.length}],buffers:[{byteLength:all.length,uri:'data:application/octet-stream;base64,'+encodeBase64Bytes(all)}]};
+            return 'data:model/gltf+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(gltf));
+        }
+        async function openRoomAR(room) {
+            await load3dLibrary('https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js','ModelViewerElement');
+            const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:240;background:#f4f6fb;display:flex;flex-direction:column';
+            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#202733;color:#fff;font:600 14px sans-serif"><span>AR · </span><span data-name></span><span style="margin-left:auto"></span><button type="button" data-close style="border:1px solid #607080;background:#2c3744;color:#fff;border-radius:6px;padding:8px 12px">Закрыть</button></div><model-viewer ar ar-modes="quick-look webxr" ar-placement="floor" ar-scale="fixed" camera-controls touch-action="pan-y" exposure="0.7" shadow-intensity="0.3" style="width:100%;height:100%;background:#eef1f5" alt="Потолок SIHA в дополненной реальности"></model-viewer>';
+            overlay.querySelector('[data-name]').textContent=room.name;overlay.querySelector('[data-close]').onclick=()=>overlay.remove();document.body.appendChild(overlay);
+            const viewer=overlay.querySelector('model-viewer');viewer.src=createRoomGltf(room);viewer.addEventListener('ar-status',ev=>{if(ev.detail.status==='failed')showToast('AR недоступен на этом устройстве. Откройте 3D-просмотр или используйте iPhone с Quick Look.');});
+            viewer.addEventListener('load',()=>{if(/iPhone|iPad|iPod/i.test(navigator.userAgent)&&viewer.canActivateAR)viewer.activateAR();});
         }
 
         function loadBlueprintsMapFromCache() {
@@ -5074,3 +5101,4 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         } else {
             initApp();
         }
+
