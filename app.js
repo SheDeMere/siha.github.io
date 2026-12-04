@@ -3974,14 +3974,22 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return 'data:model/gltf+json;base64,'+encodeBase64Bytes(new TextEncoder().encode(JSON.stringify(gltf)));
         }
         async function openRoomAR(room) {
-            await load3dLibrary('https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js','ModelViewerElement');
-            if (window.customElements?.whenDefined) await customElements.whenDefined('model-viewer');
+            // Показываем окно сразу: Safari не должен ждать загрузки CDN после жеста пользователя.
             const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:240;background:#f4f6fb;display:flex;flex-direction:column';
-            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#202733;color:#fff;font:600 14px sans-serif"><span>AR · </span><span data-name></span><span style="margin-left:auto"></span><button type="button" data-close style="border:1px solid #607080;background:#2c3744;color:#fff;border-radius:6px;padding:8px 12px">Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><model-viewer ar ar-modes="quick-look webxr" ar-placement="floor" ar-scale="fixed" camera-controls touch-action="pan-y" exposure="0.7" shadow-intensity="0.3" style="width:100%;height:100%;background:#eef1f5" alt="Потолок SIHA в дополненной реальности"></model-viewer><div data-ar-error style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));padding:20px;border-radius:16px;background:#fff;color:#202733;box-shadow:0 12px 35px #19233722;text-align:center;font:14px/1.45 sans-serif">Не удалось загрузить AR-модель. Закройте окно и попробуйте ещё раз.</div></div>';
+            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#202733;color:#fff;font:600 14px sans-serif"><span>AR · </span><span data-name></span><span style="margin-left:auto"></span><button type="button" data-close style="border:1px solid #607080;background:#2c3744;color:#fff;border-radius:6px;padding:8px 12px">Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><model-viewer ar ar-modes="quick-look webxr" ar-placement="floor" ar-scale="fixed" camera-controls touch-action="pan-y" exposure="0.7" shadow-intensity="0.3" style="width:100%;height:100%;background:#eef1f5" alt="Потолок SIHA в дополненной реальности"></model-viewer><button type="button" data-start-ar style="position:absolute;left:50%;bottom:28px;transform:translateX(-50%);padding:14px 22px;border:0;border-radius:12px;background:#5663df;color:#fff;font:700 15px sans-serif;box-shadow:0 8px 24px #17234a38">Запустить AR</button><div data-ar-loading style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 16px;border-radius:12px;background:#fff;color:#202733;font:14px sans-serif;box-shadow:0 8px 24px #19233722">Подготавливаем модель…</div><div data-ar-error style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));padding:20px;border-radius:16px;background:#fff;color:#202733;box-shadow:0 12px 35px #19233722;text-align:center;font:14px/1.45 sans-serif">Не удалось загрузить AR-модель. Закройте окно и попробуйте ещё раз.</div></div>';
             overlay.querySelector('[data-name]').textContent=room.name;overlay.querySelector('[data-close]').onclick=()=>overlay.remove();document.body.appendChild(overlay);
-            const viewer=overlay.querySelector('model-viewer');viewer.src=createRoomGltf(room);viewer.addEventListener('ar-status',ev=>{if(ev.detail.status==='failed')showToast('AR недоступен на этом устройстве. Откройте 3D-просмотр или используйте iPhone с Quick Look.');});
-            const fail=()=>{const box=overlay.querySelector('[data-ar-error]');if(box)box.style.display='block';};
-            viewer.addEventListener('error',fail);viewer.addEventListener('load',()=>{if(/iPhone|iPad|iPod/i.test(navigator.userAgent)&&viewer.canActivateAR)viewer.activateAR();});
+            const viewer=overlay.querySelector('model-viewer'), start=overlay.querySelector('[data-start-ar]'), loading=overlay.querySelector('[data-ar-loading]');
+            start.disabled=true;start.style.opacity='.55';
+            start.onclick=()=>{if(typeof viewer.activateAR==='function'&&viewer.canActivateAR)viewer.activateAR();else showToast('AR Quick Look недоступен. Откройте сайт в Safari на iPhone.');};
+            try {
+                await load3dLibrary('https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js','ModelViewerElement');
+                if (window.customElements?.whenDefined) await customElements.whenDefined('model-viewer');
+                viewer.src=createRoomGltf(room);
+                viewer.addEventListener('ar-status',ev=>{if(ev.detail.status==='failed')showToast('AR недоступен на этом устройстве. Откройте сайт в Safari на iPhone.');});
+                const fail=()=>{if(loading)loading.style.display='none';const box=overlay.querySelector('[data-ar-error]');if(box)box.style.display='block';};
+                viewer.addEventListener('error',fail);
+                viewer.addEventListener('load',()=>{if(loading)loading.style.display='none';start.disabled=false;start.style.opacity='1';});
+            } catch (error) { if(loading)loading.textContent='Не удалось загрузить AR-библиотеку. Проверьте интернет.'; }
         }
 
         function loadBlueprintsMapFromCache() {
