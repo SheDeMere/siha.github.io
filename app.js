@@ -3984,11 +3984,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             try {
                 await load3dLibrary('https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js','ModelViewerElement');
                 if (window.customElements?.whenDefined) await customElements.whenDefined('model-viewer');
-                viewer.src=createRoomGltf(room);
                 viewer.addEventListener('ar-status',ev=>{if(ev.detail.status==='failed')showToast('AR недоступен на этом устройстве. Откройте сайт в Safari на iPhone.');});
                 const fail=()=>{if(loading)loading.style.display='none';const box=overlay.querySelector('[data-ar-error]');if(box)box.style.display='block';};
                 viewer.addEventListener('error',fail);
                 viewer.addEventListener('load',()=>{if(loading)loading.style.display='none';start.disabled=false;start.style.opacity='1';});
+                viewer.src=createRoomGltf(room);
                 setTimeout(()=>{if(loading&&loading.style.display!=='none'){loading.textContent='Модель не загрузилась. Нажмите «Закрыть» и попробуйте ещё раз.';start.disabled=true;}},10000);
             } catch (error) { if(loading)loading.textContent='Не удалось загрузить AR-библиотеку. Проверьте интернет.'; }
         }
