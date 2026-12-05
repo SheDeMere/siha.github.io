@@ -1,0 +1,11 @@
+import { cp, mkdir, rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const target = resolve(root, 'www');
+await rm(target, { recursive: true, force: true });
+await mkdir(target, { recursive: true });
+const files = ['index.html', 'app.js', 'cloud.js', 'styles.css', 'room3d-controls.js', 'room3d-controls.css', 'textures'];
+for (const file of files) await cp(resolve(root, file), resolve(target, file), { recursive: true });
+console.log(`SIHA web files copied to ${target}`);
+
