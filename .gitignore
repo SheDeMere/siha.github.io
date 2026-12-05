@@ -1,0 +1,5 @@
+.capacitor/
+node_modules/
+www/
+android/
+
