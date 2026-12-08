@@ -284,8 +284,14 @@ let resolveCloudAccessKeys;
                             BASE_SHARED_LIGHT_LINES = data.lightLinesCatalog;
                         }
                         if (Array.isArray(data.readyWorksCatalog)) {
-                            BASE_SHARED_WORKS = data.readyWorksCatalog;
-                            READY_WORKS_LIST = JSON.parse(JSON.stringify(data.readyWorksCatalog));
+                            const offlineWorks = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) && window.SIHA_DEFAULT_READY_WORKS.length
+                                ? window.SIHA_DEFAULT_READY_WORKS
+                                : Array.from({ length: 146 }, (_, index) => { const number = String(index + 1).padStart(3, '0'); return { id: `offline-${number}`, category: 'led', img: `gallery/work-${number}.jpeg` }; });
+                            const mergedWorks = [...offlineWorks];
+                            const knownImages = new Set(mergedWorks.map(item => item && item.img));
+                            data.readyWorksCatalog.forEach(item => { if (item && item.img && !knownImages.has(item.img)) { mergedWorks.push(item); knownImages.add(item.img); } });
+                            BASE_SHARED_WORKS = mergedWorks;
+                            READY_WORKS_LIST = JSON.parse(JSON.stringify(mergedWorks));
                             window.READY_WORKS_LIST = READY_WORKS_LIST;
                             if (typeof saveReadyWorksToCache === 'function') saveReadyWorksToCache();
                             if (typeof renderReadyWorks === 'function') renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led');
