@@ -2376,7 +2376,24 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function renderAdminWorksList() {
             const box = document.getElementById('admin-works-list'); if (!box) return;
             if (!READY_WORKS_LIST.length) { box.innerHTML = '<div class="text-xs text-stone-500 p-4 rounded-xl bg-stone-50 border border-dashed border-stone-200 text-center">Фотографии ещё не добавлены.</div>'; return; }
-            box.innerHTML = READY_WORKS_LIST.map(item => `<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-stone-200"><img src="${mailProxyUrl(item.img)}" class="w-24 h-16 rounded-xl object-cover bg-stone-100" alt=""><span class="text-[10px] text-emerald-700 font-bold uppercase">${READY_WORK_CATEGORIES[item.category] || ''}</span><button type="button" onclick="deleteReadyWork('${item.id}')" class="ml-auto w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-bold">×</button></div>`).join('');
+            box.innerHTML = READY_WORKS_LIST.map(item => {
+                const category = item.category || 'led';
+                const options = Object.entries(READY_WORK_CATEGORIES).map(([value, label]) => `<option value="${value}" ${value === category ? 'selected' : ''}>${label}</option>`).join('');
+                return `<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-stone-200"><img src="${escAttr(mailProxyUrl(item.img))}" class="w-24 h-16 rounded-xl object-cover bg-stone-100" alt=""><select aria-label="Раздел фотографии" onchange="updateReadyWorkCategory('${escAttr(item.id)}', this.value)" class="text-[10px] text-indigo-700 font-bold uppercase border border-stone-200 rounded-lg px-2 py-2 bg-white">${options}</select><button type="button" onclick="deleteReadyWork('${escAttr(item.id)}')" class="ml-auto w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-bold">×</button></div>`;
+            }).join('');
+        }
+        function updateReadyWorkCategory(id, category) {
+            if (!READY_WORK_CATEGORIES[category]) return;
+            const item = READY_WORKS_LIST.find(work => work.id === id);
+            if (!item) return;
+            item.category = category;
+            window.READY_WORKS_LIST = READY_WORKS_LIST;
+            BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST));
+            saveReadyWorksToCache();
+            renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led');
+            updateAdminSidebarCounts();
+            if (window.cloudSync?.enabled) window.cloudSync.saveAll();
+            showToast('Раздел фотографии изменён');
         }
         function deleteReadyWork(id) { READY_WORKS_LIST = READY_WORKS_LIST.filter(item => item.id !== id); window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST)); saveReadyWorksToCache(); renderAdminWorksList(); renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led'); updateAdminSidebarCounts(); if (window.cloudSync?.enabled) window.cloudSync.saveAll(); }
         function resetWorksCatalogToDefault() { READY_WORKS_LIST = []; window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = []; saveReadyWorksToCache(); renderAdminWorksList(); renderReadyWorks('led'); updateAdminSidebarCounts(); if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast('Портфолио очищено'); }
