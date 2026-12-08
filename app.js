@@ -374,6 +374,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         // If the app is hosted on Vercel the API is same-origin. For GitHub
         // Pages set window.SIHA_MAIL_PROXY_BASE to the deployed Vercel URL.
         const SIHA_MAIL_PROXY_BASE = String(window.SIHA_MAIL_PROXY_BASE || '');
+        function escAttr(value) { return String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
         function isMailPublicUrl(value) { try { const u = new URL(value); return u.hostname === 'cloud.mail.ru' && u.pathname.startsWith('/public/'); } catch (e) { return false; } }
         function normalizeImageUrl(value) {
             try {
