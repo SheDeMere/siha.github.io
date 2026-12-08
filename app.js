@@ -413,12 +413,25 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (!modal) return;
             modal.classList.add('hidden'); modal.style.display = 'none';
         }
+        function openReadyPhoto(url) {
+            const modal = document.getElementById('ready-photo-lightbox');
+            const image = document.getElementById('ready-photo-lightbox-img');
+            if (!modal || !image || !url) return;
+            image.src = url;
+            modal.classList.remove('hidden'); modal.style.display = 'flex';
+        }
+        function closeReadyPhoto() {
+            const modal = document.getElementById('ready-photo-lightbox');
+            const image = document.getElementById('ready-photo-lightbox-img');
+            if (image) image.src = '';
+            if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
+        }
         function renderReadyWorks(category = 'led') {
             const grid = document.getElementById('ready-works-grid'); if (!grid) return;
             const items = READY_WORKS_LIST.filter(item => item.category === category);
             if (!items.length) { grid.innerHTML = `<div class="siha-ready-empty"><div class="text-2xl mb-2">✦</div><strong>Пока нет примеров в этом разделе</strong><p class="mt-1">Администратор может добавить фотографии в разделе «Выполненные работы».</p></div>`; return; }
             const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-            grid.innerHTML = items.map(item => `<article class="siha-ready-card"><img src="${esc(mailProxyUrl(item.img))}" alt="Выполненная работа" loading="lazy"></article>`).join('');
+            grid.innerHTML = items.map(item => { const url = mailProxyUrl(item.img); return `<article class="siha-ready-card"><button type="button" class="block w-full cursor-zoom-in" onclick="openReadyPhoto('${escAttr(url)}')" aria-label="Увеличить фото"><img src="${escAttr(url)}" alt="Выполненная работа" loading="lazy" class="w-full"></button></article>`; }).join('');
         }
 
         function saveLightLinesCatalogToCache() {
