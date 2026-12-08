@@ -407,7 +407,10 @@
                 </div>
                 <div id="ready-photo-lightbox" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4" onclick="if(event.target===this) closeReadyPhoto()" role="dialog" aria-modal="true" aria-label="Увеличенное фото">
                     <button type="button" onclick="closeReadyPhoto()" class="absolute right-5 top-5 w-11 h-11 rounded-full bg-white/15 text-white text-2xl hover:bg-white/25" aria-label="Закрыть">×</button>
-                    <img id="ready-photo-lightbox-img" src="" alt="Увеличенное фото" class="max-w-full max-h-[92vh] object-contain rounded-2xl shadow-2xl">
+                    <button type="button" onclick="moveReadyPhoto(-1)" class="absolute left-4 sm:left-8 w-12 h-12 rounded-full bg-white/15 text-white text-3xl hover:bg-white/25" aria-label="Предыдущее фото">‹</button>
+                    <img id="ready-photo-lightbox-img" src="" alt="Увеличенное фото" class="max-w-[86vw] max-h-[88vh] object-contain">
+                    <button type="button" onclick="moveReadyPhoto(1)" class="absolute right-4 sm:right-8 w-12 h-12 rounded-full bg-white/15 text-white text-3xl hover:bg-white/25" aria-label="Следующее фото">›</button>
+                    <div id="ready-photo-lightbox-counter" class="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/80 text-sm font-bold"></div>
                 </div>
 
             </div>
@@ -1249,7 +1252,7 @@
       window.SIHA_MAIL_PROXY_BASE = 'https://siha-repo-giosxr21k-shedemeres-projects.vercel.app';
     </script>
     <script src="gallery/ready-works.js?v=20261208-1"></script>
-    <script src="app.js?v=20261208-5"></script>
+    <script src="app.js?v=20261208-6"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261203-5"></script>
