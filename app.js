@@ -2321,17 +2321,34 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             let newItems = [{ id: `work_${Date.now()}`, category, img, createdAt: Date.now() }];
             if (photoUrl && isMailPublicUrl(photoUrl) && SIHA_MAIL_PROXY_BASE) {
                 try {
-                    const response = await fetch(mailProxyUrl(photoUrl, 'folder'));
-                    const data = await response.json();
-                    if (response.ok && Array.isArray(data.items) && data.items.length) {
-                        newItems = data.items.map((entry, index) => ({ id: `work_${Date.now()}_${index}`, category, img: entry.publicUrl, createdAt: Date.now() + index }));
-                    } else if (response.ok && !data.items?.length) { showToast('В папке Mail.ru нет файлов'); return; }
-                } catch (e) { showToast('Не удалось прочитать папку Mail.ru'); return; }
+                    const endpoint = mailProxyUrl(photoUrl, 'folder');
+                    let response;
+                    let data;
+                    for (let attempt = 0; attempt < 2; attempt += 1) {
+                        const controller = new AbortController();
+                        const timer = setTimeout(() => controller.abort(), 20000);
+                        try {
+                            response = await fetch(endpoint, { signal: controller.signal, cache: 'no-store' });
+                            data = await response.json();
+                            clearTimeout(timer);
+                            if (response.ok) break;
+                        } catch (requestError) {
+                            clearTimeout(timer);
+                            if (attempt === 1) throw requestError;
+                        }
+                    }
+                    if (response?.ok && Array.isArray(data?.items) && data.items.length) {
+                        const stamp = Date.now();
+                        newItems = data.items.map((entry, index) => ({ id: `work_${stamp}_${index}`, category, img: entry.src || entry.publicUrl, createdAt: stamp + index }));
+                    } else if (response?.ok && !data?.items?.length) { showToast('В папке Mail.ru нет файлов'); return; }
+                    else { throw new Error(data?.error || `HTTP ${response?.status || 'error'}`); }
+                } catch (e) { showToast(`Не удалось прочитать папку Mail.ru: ${e?.name === 'AbortError' ? 'сервер не ответил вовремя' : (e?.message || 'ошибка')}`); return; }
             }
             READY_WORKS_LIST = [...READY_WORKS_LIST, ...newItems]; window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST)); saveReadyWorksToCache();
             renderReadyWorks(category); renderAdminWorksList(); updateAdminSidebarCounts();
             clearNewWorkPhoto();
-            if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast(newItems.length > 1 ? `Добавлено фотографий: ${newItems.length}` : 'Фото добавлено в галерею');
+            try { if (window.cloudSync?.enabled) await window.cloudSync.saveAll(); } catch (e) { console.warn('Gallery cloud sync failed', e); }
+            showToast(newItems.length > 1 ? `Добавлено фотографий: ${newItems.length}` : 'Фото добавлено в галерею');
         }
         function renderAdminWorksList() {
             const box = document.getElementById('admin-works-list'); if (!box) return;
