@@ -2416,6 +2416,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             window.READY_WORKS_LIST = READY_WORKS_LIST;
             BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST));
             saveReadyWorksToCache();
+            renderAdminWorksList();
             renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led');
             updateAdminSidebarCounts();
             if (window.cloudSync?.enabled) window.cloudSync.saveAll();
