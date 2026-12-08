@@ -381,8 +381,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return `${base.replace(/\/$/, '')}/api/mail-folder?mode=${encodeURIComponent(mode)}&url=${encodeURIComponent(value)}`;
         }
         function loadReadyWorksFromCache() {
-            try { const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS); const parsed = raw ? JSON.parse(raw) : null; if (Array.isArray(parsed)) return parsed; } catch (e) {}
             const defaults = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) ? window.SIHA_DEFAULT_READY_WORKS : [];
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (Array.isArray(parsed)) {
+                    const merged = [...defaults];
+                    const known = new Set(merged.map(item => item && item.img));
+                    parsed.forEach(item => { if (item && item.img && !known.has(item.img)) { merged.push(item); known.add(item.img); } });
+                    return merged;
+                }
+            } catch (e) {}
             return JSON.parse(JSON.stringify(defaults));
         }
         let READY_WORKS_LIST = loadReadyWorksFromCache();
