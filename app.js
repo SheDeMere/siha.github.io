@@ -399,7 +399,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const items = READY_WORKS_LIST.filter(item => item.category === category);
             if (!items.length) { grid.innerHTML = `<div class="siha-ready-empty"><div class="text-2xl mb-2">✦</div><strong>Пока нет примеров в этом разделе</strong><p class="mt-1">Администратор может добавить фотографии в разделе «Выполненные работы».</p></div>`; return; }
             const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-            grid.innerHTML = items.map(item => `<article class="siha-ready-card"><img src="${esc(item.img)}" alt="${esc(item.title)}" loading="lazy"><div class="siha-ready-card-copy"><h4>${esc(item.title)}</h4>${item.desc ? `<p>${esc(item.desc)}</p>` : ''}<span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">${esc(READY_WORK_CATEGORIES[item.category])}</span></div></article>`).join('');
+            grid.innerHTML = items.map(item => `<article class="siha-ready-card"><img src="${esc(item.img)}" alt="Выполненная работа" loading="lazy"></article>`).join('');
         }
 
         function saveLightLinesCatalogToCache() {
@@ -2305,21 +2305,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function handleNewWorkPhotoUrl() { const url = document.getElementById('new-work-photo-url'); if (url?.value.trim()) { newWorkUploadedImg = ''; const file = document.getElementById('new-work-photo-file'); if (file) file.value = ''; } renderNewWorkPhotoPreview(); }
         function clearNewWorkPhoto() { newWorkUploadedImg = ''; const file = document.getElementById('new-work-photo-file'); const url = document.getElementById('new-work-photo-url'); if (file) file.value = ''; if (url) url.value = ''; renderNewWorkPhotoPreview(); }
         function addNewWorkFromAdmin() {
-            const titleEl = document.getElementById('new-work-title'); const catEl = document.getElementById('new-work-category'); const descEl = document.getElementById('new-work-desc');
-            const title = (titleEl?.value || '').trim(); const photoUrl = document.getElementById('new-work-photo-url')?.value.trim() || ''; const img = photoUrl || newWorkUploadedImg; const category = catEl?.value || 'led'; const desc = (descEl?.value || '').trim();
-            if (!title) { showToast('Введите название работы'); titleEl?.focus(); return; }
+            const catEl = document.getElementById('new-work-category');
+            const photoUrl = document.getElementById('new-work-photo-url')?.value.trim() || ''; const img = photoUrl || newWorkUploadedImg; const category = catEl?.value || 'led';
             if (!img) { showToast('Загрузите фотографию выполненной работы'); return; }
             if (photoUrl) { try { const parsed = new URL(photoUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('protocol'); } catch (e) { showToast('Ссылка должна начинаться с https:// или http://'); return; } }
-            const item = { id: `work_${Date.now()}`, title, category, desc, img, createdAt: Date.now() };
+            const item = { id: `work_${Date.now()}`, category, img, createdAt: Date.now() };
             READY_WORKS_LIST = [...READY_WORKS_LIST, item]; window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST)); saveReadyWorksToCache();
             renderReadyWorks(category); renderAdminWorksList(); updateAdminSidebarCounts();
-            if (titleEl) titleEl.value = ''; if (descEl) descEl.value = ''; clearNewWorkPhoto();
-            if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast('Работа добавлена в портфолио');
+            clearNewWorkPhoto();
+            if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast('Фото добавлено в галерею');
         }
         function renderAdminWorksList() {
             const box = document.getElementById('admin-works-list'); if (!box) return;
             if (!READY_WORKS_LIST.length) { box.innerHTML = '<div class="text-xs text-stone-500 p-4 rounded-xl bg-stone-50 border border-dashed border-stone-200 text-center">Фотографии ещё не добавлены.</div>'; return; }
-            box.innerHTML = READY_WORKS_LIST.map(item => `<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-stone-200"><img src="${item.img}" class="w-16 h-12 rounded-xl object-cover bg-stone-100" alt=""><div class="min-w-0 flex-1"><div class="text-xs font-extrabold text-stone-800 truncate">${item.title}</div><div class="text-[10px] text-emerald-700 font-bold uppercase mt-1">${READY_WORK_CATEGORIES[item.category] || ''}</div></div><button type="button" onclick="deleteReadyWork('${item.id}')" class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-bold">×</button></div>`).join('');
+            box.innerHTML = READY_WORKS_LIST.map(item => `<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-stone-200"><img src="${item.img}" class="w-24 h-16 rounded-xl object-cover bg-stone-100" alt=""><span class="text-[10px] text-emerald-700 font-bold uppercase">${READY_WORK_CATEGORIES[item.category] || ''}</span><button type="button" onclick="deleteReadyWork('${item.id}')" class="ml-auto w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-bold">×</button></div>`).join('');
         }
         function deleteReadyWork(id) { READY_WORKS_LIST = READY_WORKS_LIST.filter(item => item.id !== id); window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST)); saveReadyWorksToCache(); renderAdminWorksList(); renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led'); updateAdminSidebarCounts(); if (window.cloudSync?.enabled) window.cloudSync.saveAll(); }
         function resetWorksCatalogToDefault() { READY_WORKS_LIST = []; window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = []; saveReadyWorksToCache(); renderAdminWorksList(); renderReadyWorks('led'); updateAdminSidebarCounts(); if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast('Портфолио очищено'); }
