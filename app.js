@@ -382,7 +382,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         function loadReadyWorksFromCache() {
             try { const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS); const parsed = raw ? JSON.parse(raw) : null; if (Array.isArray(parsed)) return parsed; } catch (e) {}
-            return [];
+            const defaults = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) ? window.SIHA_DEFAULT_READY_WORKS : [];
+            return JSON.parse(JSON.stringify(defaults));
         }
         let READY_WORKS_LIST = loadReadyWorksFromCache();
         window.READY_WORKS_LIST = READY_WORKS_LIST;
