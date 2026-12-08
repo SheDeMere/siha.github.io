@@ -375,6 +375,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         // Pages set window.SIHA_MAIL_PROXY_BASE to the deployed Vercel URL.
         const SIHA_MAIL_PROXY_BASE = String(window.SIHA_MAIL_PROXY_BASE || '');
         function isMailPublicUrl(value) { try { const u = new URL(value); return u.hostname === 'cloud.mail.ru' && u.pathname.startsWith('/public/'); } catch (e) { return false; } }
+        function normalizeImageUrl(value) {
+            try {
+                const u = new URL(value);
+                const parts = u.pathname.split('/').filter(Boolean);
+                if (u.hostname === 'github.com' && parts.length >= 5 && parts[2] === 'blob') {
+                    return `https://raw.githubusercontent.com/${parts[0]}/${parts[1]}/${parts.slice(3).join('/')}`;
+                }
+            } catch (e) {}
+            return value;
+        }
         function mailProxyUrl(value, mode = 'image') {
             const base = SIHA_MAIL_PROXY_BASE || (location.hostname.endsWith('.vercel.app') ? '' : '');
             if (!base || !isMailPublicUrl(value)) return value;
@@ -2330,15 +2340,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let newWorkUploadedImg = '';
         function renderNewWorkPhotoPreview() {
             const box = document.getElementById('new-work-photo-preview'); if (!box) return;
-            const url = document.getElementById('new-work-photo-url')?.value.trim() || '';
-            box.innerHTML = (url || newWorkUploadedImg) ? `<img src="${url || newWorkUploadedImg}" alt="Предпросмотр" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span>';
+            const url = normalizeImageUrl(document.getElementById('new-work-photo-url')?.value.trim() || '');
+            box.innerHTML = (url || newWorkUploadedImg) ? `<img src="${escAttr(url || newWorkUploadedImg)}" alt="Предпросмотр" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span>';
         }
         function handleNewWorkFileUpload(inputEl) { handleAdminImageFileUpload(inputEl, null, dataUrl => { newWorkUploadedImg = dataUrl; renderNewWorkPhotoPreview(); }); }
         function handleNewWorkPhotoUrl() { const url = document.getElementById('new-work-photo-url'); if (url?.value.trim()) { newWorkUploadedImg = ''; const file = document.getElementById('new-work-photo-file'); if (file) file.value = ''; } renderNewWorkPhotoPreview(); }
         function clearNewWorkPhoto() { newWorkUploadedImg = ''; const file = document.getElementById('new-work-photo-file'); const url = document.getElementById('new-work-photo-url'); if (file) file.value = ''; if (url) url.value = ''; renderNewWorkPhotoPreview(); }
         async function addNewWorkFromAdmin() {
             const catEl = document.getElementById('new-work-category');
-            const photoUrl = document.getElementById('new-work-photo-url')?.value.trim() || ''; const img = photoUrl || newWorkUploadedImg; const category = catEl?.value || 'led';
+            const photoUrl = normalizeImageUrl(document.getElementById('new-work-photo-url')?.value.trim() || ''); const img = photoUrl || newWorkUploadedImg; const category = catEl?.value || 'led';
             if (!img) { showToast('Загрузите фотографию выполненной работы'); return; }
             if (photoUrl) { try { const parsed = new URL(photoUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('protocol'); } catch (e) { showToast('Ссылка должна начинаться с https:// или http://'); return; } }
             let newItems = [{ id: `work_${Date.now()}`, category, img, createdAt: Date.now() }];
