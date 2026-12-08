@@ -95,7 +95,7 @@
                     </div>
                     <div class="cad-statusbar"><span><i></i> ЧЕРТЁЖ ГОТОВ</span><span>Привязка: 1 см</span><span>Единицы: см</span></div>
                 </section>
-                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Свет / трубы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
+                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Свет / трубы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Размер, см<input id="bp-led-length" type="number" min="0" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Отступ от края, см<input id="bp-led-offset" type="number" min="0" max="500" step="1" oninput="updateBlueprintLedSettings()"></label></div><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
             </div>
             <section class="cad-saved" aria-labelledby="bp-profile-owner-label"><div class="cad-saved-head"><div><span class="cad-kicker">БИБЛИОТЕКА ПРОЕКТОВ</span><h2 id="bp-profile-owner-label">Мои сохранённые чертежи</h2><p>Сохраняйте планы, чтобы вернуться к ним позже.</p></div><div class="cad-save-controls"><label class="cad-sr-only" for="blueprint-project-name">Название проекта</label><input type="text" id="blueprint-project-name" placeholder="Название объекта"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button></div></div><div id="saved-blueprints-list" class="cad-saved-list"></div></section>
         </main>
@@ -108,7 +108,7 @@
                 <div class="siha-eyebrow"><span></span> SIHA / ПРОСТРАНСТВО И СВЕТ</div>
                 <h1 id="siha-hero-title">Ваш потолок. <em>Ваши правила.</em></h1>
                 <p>От первого замера до готовой сметы. Соберите проект, выберите освещение и увидьте стоимость сразу.</p>
-                <div class="siha-hero-actions"><a href="#calculator" class="siha-primary">Рассчитать проект</a><button type="button" onclick="openBlueprintPage()" class="siha-secondary">Создать чертёж</button></div>
+                <div class="siha-hero-actions"><a href="#calculator" class="siha-primary"><span class="siha-action-icon">+</span><span><b>Новый проект</b><small>Расчёт потолка и света</small></span></a><button type="button" onclick="openBlueprintPage()" class="siha-secondary"><span class="siha-action-icon">⌗</span><span><b>Чертёжник</b><small>План помещения</small></span></button></div>
                 <div class="siha-hero-caption"><span class="siha-online-dot"></span> Меняйте параметры — расчёт обновится автоматически</div>
             </div>
             <div class="siha-hero-visual" aria-label="Пример плана потолка со светодиодной линией">
@@ -120,6 +120,12 @@
                 </div>
                 <div class="siha-plan-footer"><div><span>ПРОЕКТ / 01</span><strong>План помещения</strong></div><div><span>ПЛОЩАДЬ</span><strong>17,1 м²</strong></div></div>
             </div>
+        </div>
+        <div class="siha-quick-grid" aria-label="Быстрые разделы">
+            <a href="#step-room" class="siha-quick-card"><span class="siha-quick-number">01</span><span><b>Параметры</b><small>Размеры комнаты</small></span><i>→</i></a>
+            <a href="#catalog" class="siha-quick-card"><span class="siha-quick-number">02</span><span><b>Материалы</b><small>Полотно и профиль</small></span><i>→</i></a>
+            <a href="#catalog" class="siha-quick-card"><span class="siha-quick-number">02</span><span><b>Готовые варианты</b><small>Линии, светильники и парящие</small></span><i>→</i></a>
+            <a href="#estimate" class="siha-quick-card"><span class="siha-quick-number">04</span><span><b>Смета</b><small>Итоговая стоимость</small></span><i>→</i></a>
         </div>
     </section>
 
@@ -137,7 +143,7 @@
             </p>
         </div>
 
-        <nav class="siha-steps" aria-label="Разделы калькулятора"><a href="#step-room"><span>01</span><b>Параметры</b><small>Площадь и профили</small></a><a href="#catalog"><span>02</span><b>Материалы</b><small>Полотно потолка</small></a><a href="#lights"><span>03</span><b>Освещение</b><small>Светильники и треки</small></a></nav>
+        <nav class="siha-steps" aria-label="Разделы калькулятора"><a href="#step-room"><span>01</span><b>Параметры</b><small>Площадь и профили</small></a><a href="#catalog"><span>02</span><b>Готовые варианты</b><small>Линии, светильники и парящие</small></a></nav>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
@@ -375,96 +381,35 @@
 
                 </div>
 
-                <!-- 2. ФАКТУРА ПОЛОТНА И ПРОФИЛЬ -->
+                <!-- 2. ГОТОВЫЕ ВАРИАНТЫ -->
                 <div id="catalog" class="scroll-mt-28 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
                     <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
                         <div class="flex items-center gap-3">
                             <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-sm flex items-center justify-center">2</span>
-                            <h3 class="font-bold text-base sm:text-lg text-stone-900">Выбор фактуры и профиля</h3>
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900">Готовые варианты</h3>
                         </div>
-                        <span class="text-xs text-stone-400">Шаг 2 из 3</span>
+                        <span class="text-xs text-stone-400">Идеи для вашего проекта</span>
                     </div>
-
-                    <!-- Карточки фактур полотен -->
-                    <div id="fabrics-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <!-- Рендерится динамически JS -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div id="lamp-cat-card-gx53" onclick="openLampCategoryVariants('gx53')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
+                            <div><div class="w-full h-28 rounded-xl bg-gradient-to-tr from-stone-100 to-stone-200 flex items-center justify-center mb-3 relative"><div class="w-16 h-16 rounded-full bg-white shadow-inner border border-stone-300 flex items-center justify-center"><div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-xs">GX53</div></div></div><span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Встраиваемый спот</span><h4 class="font-bold text-sm text-stone-900">Ультратонкий светильник GX53</h4><p class="text-xs text-stone-500 mt-1">Идеально ровная посадка в плоскость потолка. Не греется.</p></div>
+                            <div class="mt-4 pt-3 border-t border-stone-200"><button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('gx53')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">Выбрать</button></div>
+                        </div>
+                        <div onclick="openReadyWorksModal()" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
+                            <div><div class="w-full h-28 rounded-xl bg-gradient-to-br from-slate-900 via-indigo-900 to-emerald-800 flex items-center justify-center mb-3 relative overflow-hidden"><div class="absolute inset-4 border-2 border-cyan-300/80 rounded-xl rotate-[-8deg]"></div><div class="absolute inset-8 border-2 border-white/80 rounded-xl rotate-[8deg]"></div><span class="relative text-2xl text-white">✦</span></div><span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Портфолио SIHA</span><h4 class="font-bold text-sm text-stone-900">Готовые решения</h4><p class="text-xs text-stone-500 mt-1">Реальные выполненные работы: линии, светильники и парящие потолки.</p></div>
+                            <div class="mt-4 pt-3 border-t border-stone-200"><button type="button" onclick="event.stopPropagation(); openReadyWorksModal()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">Выбрать</button></div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- 3. КАТАЛОГ СВЕТИЛЬНИКОВ И ОСВЕЩЕНИЯ -->
-                <div id="lights" class="scroll-mt-28 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
-                    <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-sm flex items-center justify-center">3</span>
-                            <h3 class="font-bold text-base sm:text-lg text-stone-900">Выбор светильников и люстры</h3>
-                        </div>
-                        <span class="text-xs text-stone-400">Шаг 3 из 3</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-                        <!-- Модель 1: GX53 -->
-                        <div id="lamp-cat-card-gx53" onclick="openLampCategoryVariants('gx53')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
-                            <div>
-                                <div class="w-full h-28 rounded-xl bg-gradient-to-tr from-stone-100 to-stone-200 flex items-center justify-center mb-3 relative">
-                                    <div class="w-16 h-16 rounded-full bg-white shadow-inner border border-stone-300 flex items-center justify-center">
-                                        <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-xs">GX53</div>
-                                    </div>
-                                </div>
-                                <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Встраиваемый спот</span>
-                                <h4 class="font-bold text-sm text-stone-900">Ультратонкий светильник GX53</h4>
-                                <p class="text-xs text-stone-500 mt-1">Идеально ровная посадка в плоскость потолка. Не греется.</p>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-stone-200">
-                                <button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('gx53')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                                    Выбрать
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Модель 2: Премиум тубус накладной -->
-                        <div id="lamp-cat-card-tube" onclick="openLampCategoryVariants('tube')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
-                            <div>
-                                <div class="w-full h-28 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 flex items-center justify-center mb-3 text-stone-300 relative">
-                                    <svg class="w-10 h-10 text-emerald-400" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4h10v12H7z"/><circle cx="12" cy="16" r="5" fill="#fff" opacity="0.3"/></svg>
-                                </div>
-                                <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Накладной спот</span>
-                                <h4 class="font-bold text-sm text-stone-900">Цилиндрический светильник (Black/White)</h4>
-                                <p class="text-xs text-stone-500 mt-1">Стильный акцент для современного и лофт интерьера.</p>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-stone-200">
-                                <button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('tube')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                                    Выбрать
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Модель 3: Магнитный трек -->
-                        <div id="lamp-cat-card-track" onclick="openLampCategoryVariants('track')" class="lamp-category-card border border-stone-200 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition bg-stone-50/50 cursor-pointer">
-                            <div>
-                                <div class="w-full h-28 rounded-xl bg-stone-900 flex items-center justify-center mb-3 relative">
-                                    <div class="w-4/5 h-2 bg-stone-700 rounded relative">
-                                        <div class="absolute left-4 -top-2 w-5 h-4 bg-emerald-400 rounded-sm"></div>
-                                        <div class="absolute right-6 -top-2 w-5 h-4 bg-emerald-400 rounded-sm"></div>
-                                    </div>
-                                </div>
-                                <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Трековая система</span>
-                                <h4 class="font-bold text-sm text-stone-900">Встраиваемый трек (секциями по 1м)</h4>
-                                <p class="text-xs text-stone-500 mt-1">Свободное перемещение светильников по всей длине шины.</p>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-stone-200">
-                                <button type="button" onclick="event.stopPropagation(); openLampCategoryVariants('track')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                                    Выбрать
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
+                <div id="ready-works-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4" onclick="if(event.target===this) closeReadyWorksModal()">
+                    <div class="w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-5 sm:p-7 shadow-2xl"><div class="flex items-start justify-between gap-4 mb-5"><div><span class="text-[11px] uppercase tracking-widest font-extrabold text-emerald-700">ПОРТФОЛИО SIHA</span><h3 class="text-xl sm:text-2xl font-black text-stone-900 mt-1">Готовые решения</h3><p class="text-xs text-stone-500 mt-1">Выберите идею для своего потолка</p></div><button type="button" onclick="closeReadyWorksModal()" class="w-10 h-10 rounded-xl bg-stone-100 text-stone-600 font-bold">×</button></div><div class="siha-ready-tabs" role="tablist"><button type="button" class="siha-ready-tab is-active" data-ready-category="led" onclick="setReadyWorksCategory('led')">Светодиодные линии</button><button type="button" class="siha-ready-tab" data-ready-category="lamps" onclick="setReadyWorksCategory('lamps')">Светильники</button><button type="button" class="siha-ready-tab" data-ready-category="floating" onclick="setReadyWorksCategory('floating')">Парящие</button></div><div id="ready-works-grid" class="siha-ready-grid" aria-live="polite"></div></div>
                 </div>
 
             </div>
 
             <!-- ПРАВАЯ КОЛОНКА: ИТОГОВАЯ СМЕТА -->
-            <div class="lg:col-span-4 sticky top-28 space-y-4">
+            <div id="estimate" class="lg:col-span-4 sticky top-28 space-y-4">
                 <div class="bg-gradient-to-b from-white via-emerald-50/40 to-emerald-50 text-stone-900 rounded-3xl p-6 sm:p-7 shadow-xl border border-emerald-200/80 relative overflow-hidden">
                     <div class="flex items-center justify-between pb-4 border-b border-emerald-200/70">
                         <div>
@@ -726,6 +671,11 @@
                         </div>
                     </button>
 
+                    <button type="button" id="tab-btn-works" onclick="switchAdminTab('works')" class="admin-nav-btn">
+                        <span class="admin-nav-icon">✦</span>
+                        <div><span class="block leading-tight">Выполненные работы</span><span id="nav-count-works" class="block text-[10px] font-medium text-stone-400 mt-0.5">0 фото</span></div>
+                    </button>
+
                     <button type="button" id="tab-btn-prices" onclick="switchAdminTab('prices')" class="admin-nav-btn">
                         <span class="admin-nav-icon">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -901,6 +851,17 @@
                                 <!-- Рендерится через JS -->
                             </div>
                         </div>
+                    </div>
+
+                    <div id="admin-tab-works" class="hidden space-y-6">
+                        <div class="admin-card space-y-5 admin-only-el">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100"><div><h4 class="text-sm font-extrabold text-stone-900">Добавить выполненную работу</h4><p class="text-xs text-stone-500 mt-0.5">Фото появится в «Готовых вариантах» без цены и карточки товара.</p></div><span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Портфолио</span></div>
+                            <div class="admin-grid-row admin-grid-2"><div><label class="admin-label">Название работы</label><input type="text" id="new-work-title" placeholder="Геометричные световые линии" class="admin-input"></div><div><label class="admin-label">Раздел</label><select id="new-work-category" class="admin-input"><option value="led">Светодиодные линии</option><option value="lamps">Светильники</option><option value="floating">Парящие</option></select></div></div>
+                            <div><label class="admin-label">Описание (необязательно)</label><input type="text" id="new-work-desc" placeholder="Гостиная · белый матовый потолок" class="admin-input"></div>
+                            <div><label class="admin-label">Фотография работы</label><div class="flex flex-wrap items-center gap-4 p-3 rounded-2xl bg-stone-50 border border-stone-200"><div id="new-work-photo-preview" class="w-24 h-16 rounded-xl bg-white border border-stone-200 overflow-hidden flex items-center justify-center shrink-0"><span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span></div><label class="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-xs font-bold text-stone-700 cursor-pointer transition">Загрузить фото<input type="file" id="new-work-photo-file" accept="image/*" onchange="handleNewWorkFileUpload(this)" class="hidden"></label><button type="button" onclick="clearNewWorkPhoto()" class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-600 transition">Очистить</button></div><input type="url" id="new-work-photo-url" oninput="handleNewWorkPhotoUrl()" placeholder="Или вставьте ссылку на фото (https://...)" class="admin-input mt-3"></div>
+                            <div class="pt-2 flex justify-center"><button type="button" onclick="addNewWorkFromAdmin()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap transition shadow-sm">Добавить в готовые варианты</button></div>
+                        </div>
+                        <div class="space-y-4"><div class="flex items-center justify-between px-1"><span class="text-xs font-extrabold text-stone-700 uppercase tracking-wider">Фотографии в портфолио</span><button type="button" onclick="resetWorksCatalogToDefault()" class="text-xs font-semibold text-stone-500 hover:text-rose-600 underline transition">Очистить портфолио</button></div><div id="admin-works-list" class="space-y-3"></div></div>
                     </div>
 
                     <!-- ВКЛАДКА 3: ПРОФИЛИ, LED И УСЛУГИ -->

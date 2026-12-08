@@ -1133,3 +1133,452 @@
 #subscription-expired-overlay.siha-expired-overlay {background:radial-gradient(circle at 75% 15%,#39416c,#171c35 48%,#101529);overflow:auto}.siha-expired-card {width:min(100%,470px);padding:30px;border:1px solid #ffffff2a;border-radius:25px;background:#f9faff;box-shadow:0 32px 100px #05081c70}.siha-expired-brand {display:flex;justify-content:space-between;align-items:center;color:#252e55;font-weight:900;letter-spacing:.14em}.siha-expired-brand span {color:#929bb1;font-size:9px;letter-spacing:.13em}.siha-expired-icon {display:grid;place-items:center;width:58px;height:58px;margin:42px auto 24px;border-radius:18px;background:#e8ebff;color:#6170d7}.siha-expired-icon svg {width:29px;height:29px}.siha-expired-kicker {text-align:center;font-size:10px;letter-spacing:.13em;font-weight:800;color:#7985d5}.siha-expired-card h2 {margin:10px 0;color:#202846;font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1.13}.siha-expired-copy {margin:15px 0;color:#737f99;font-size:14px;line-height:1.65}.siha-expired-date {color:#8e99ac;font-size:12px;margin-bottom:24px}.siha-expired-primary,.siha-expired-secondary {display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:13px;font-size:13px;font-weight:750}.siha-expired-primary {background:#5865e5;color:white;gap:9px}.siha-expired-primary:hover {background:#4956cf}.siha-expired-secondary {margin-top:8px;background:#eff1f8;color:#596582}.siha-expired-secondary:hover {background:#e6e9f4}.siha-expired-status {padding:10px 0;color:#596582;font-size:12px;text-align:center}
 @media (max-width:600px) {.siha-plan-display {inset:58px 18px 82px}.siha-plan-outline {inset:20% 14% 18% 22%}.siha-expired-card {padding:24px}.siha-expired-icon {margin-top:30px}.siha-expired-card h2 {font-size:26px}.siha-filter-label,.siha-filter-label select {width:100%}}
 @media (prefers-reduced-motion:reduce) {.siha-plan-led {animation:none}}
+
+/* ================================================================
+   SIHA Android / Concept A — CAD professional theme
+   ================================================================ */
+:root {
+    --cad-bg: #0b1220;
+    --cad-surface: #121d2e;
+    --cad-surface-2: #17243a;
+    --cad-line: #2a3c58;
+    --cad-line-soft: #1d2c44;
+    --cad-text: #f2f6ff;
+    --cad-muted: #91a4bf;
+    --cad-blue: #1f7aff;
+    --cad-blue-2: #0d5edb;
+    --cad-cyan: #62c8ff;
+}
+
+body.bg-stone-50 {
+    background: var(--cad-bg) !important;
+    color: var(--cad-text) !important;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.siha-nav {
+    background: rgba(11, 18, 32, .94) !important;
+    border-bottom: 1px solid var(--cad-line) !important;
+    box-shadow: 0 8px 26px rgba(0,0,0,.24) !important;
+    backdrop-filter: blur(18px) saturate(130%);
+}
+.siha-nav-inner { max-width: 1440px; min-height: 68px; padding: 10px 24px; }
+.siha-brand-mark { background: var(--cad-blue) !important; color: #fff !important; box-shadow: 0 0 0 4px rgba(31,122,255,.15), 0 8px 22px rgba(31,122,255,.25) !important; }
+.siha-brand-copy strong { color: #fff !important; letter-spacing: .02em !important; }
+.siha-brand-copy small { color: var(--cad-muted) !important; }
+.siha-nav-links a { color: var(--cad-muted) !important; border-radius: 6px; }
+.siha-nav-links a:hover { color: #fff !important; background: var(--cad-surface-2) !important; }
+.siha-nav-button, .siha-nav-logout { min-height: 38px; border-radius: 7px !important; font-weight: 700; }
+.siha-nav-button { color: #d7e6ff !important; background: var(--cad-surface-2) !important; border: 1px solid var(--cad-line) !important; }
+.siha-nav-blueprint { background: #123766 !important; border-color: #1f7aff !important; color: #eaf3ff !important; }
+.siha-nav-logout { background: var(--cad-blue-2) !important; }
+
+.siha-hero {
+    background: #0f192b !important;
+    border-bottom: 1px solid var(--cad-line);
+}
+.siha-hero:before { background: radial-gradient(circle, rgba(31,122,255,.22), transparent 68%) !important; }
+.siha-hero:after { background: radial-gradient(ellipse, rgba(98,200,255,.12), transparent 68%) !important; }
+.siha-hero-inner { max-width: 1440px; min-height: 560px; padding: 56px 24px 64px; }
+.siha-eyebrow { color: var(--cad-cyan) !important; letter-spacing: .14em; }
+.siha-hero h1 { color: #f7faff !important; letter-spacing: -.045em; }
+.siha-hero h1 em { color: #6ea8ff !important; }
+.siha-hero-copy > p { color: #9fb1ca !important; }
+.siha-primary { background: var(--cad-blue) !important; border-radius: 7px !important; box-shadow: 0 9px 24px rgba(31,122,255,.28) !important; }
+.siha-secondary { color: #d8e6ff !important; background: var(--cad-surface-2) !important; border: 1px solid var(--cad-line) !important; border-radius: 7px !important; }
+.siha-hero-caption { color: var(--cad-muted) !important; }
+.siha-online-dot { background: var(--cad-cyan) !important; box-shadow: 0 0 10px var(--cad-cyan) !important; }
+.siha-hero-visual { border-radius: 10px !important; background: #101c30 !important; border: 1px solid var(--cad-line) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 54px rgba(0,0,0,.34) !important; }
+.siha-plan-display { background-image: linear-gradient(rgba(98,200,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(98,200,255,.09) 1px, transparent 1px) !important; }
+.siha-plan-outline { border-color: #87a7d7 !important; box-shadow: 0 12px 40px rgba(0,0,0,.5), inset 0 0 30px rgba(98,200,255,.06) !important; }
+.siha-plan-led { border-color: #eaf6ff !important; box-shadow: 0 0 5px #fff, 0 0 16px #62c8ff, 0 0 34px rgba(31,122,255,.7) !important; }
+.siha-plan-spot { background: #eaf6ff !important; box-shadow: 0 0 9px #fff, 0 0 20px #62c8ff !important; }
+
+#calculator { max-width: none !important; background: var(--cad-bg); padding-top: 54px !important; padding-bottom: 70px !important; }
+#calculator > .text-center h2 { color: var(--cad-text) !important; }
+#calculator > .text-center p { color: var(--cad-muted) !important; }
+#calculator > .text-center > span { color: var(--cad-cyan) !important; background: #102a45 !important; border-color: #214d74 !important; border-radius: 5px !important; }
+.siha-steps { border-color: var(--cad-line) !important; background: var(--cad-surface) !important; border-radius: 8px !important; box-shadow: none !important; }
+.siha-steps a { border-color: var(--cad-line-soft) !important; color: var(--cad-muted) !important; border-radius: 5px !important; }
+.siha-steps a:hover, .siha-steps a.is-active { background: #142a48 !important; color: #fff !important; }
+.siha-steps a span { color: var(--cad-cyan) !important; background: #12304f !important; }
+
+#calculator #step-room, #calculator #catalog, #calculator #lights {
+    background: var(--cad-surface) !important;
+    border: 1px solid var(--cad-line) !important;
+    border-radius: 9px !important;
+    box-shadow: 0 18px 42px rgba(0,0,0,.18) !important;
+}
+#calculator .bg-white { background: var(--cad-surface-2) !important; }
+#calculator .bg-white .text-stone-900, #calculator .bg-white .text-stone-800, #calculator .bg-white .text-stone-700 { color: #e8f0ff !important; }
+#calculator .bg-white .text-stone-500, #calculator .bg-white .text-stone-400 { color: #91a4bf !important; }
+#calculator .bg-white input[type=number], #calculator .bg-white input[type=text], #calculator .bg-white select { background: #0d1727 !important; color: #eef5ff !important; }
+#calculator h3, #calculator h4, #calculator label, #calculator .text-stone-900, #calculator .text-stone-800, #calculator .text-stone-700 { color: #e8f0ff !important; }
+#calculator .text-stone-500, #calculator .text-stone-400 { color: var(--cad-muted) !important; }
+#calculator .border-stone-100, #calculator .border-stone-200, #calculator .border-stone-200\/80 { border-color: var(--cad-line-soft) !important; }
+#calculator .bg-stone-50, #calculator .bg-stone-100 { background: #101a2b !important; }
+#calculator .bg-stone-200 { background: #263650 !important; }
+#calculator .bg-emerald-100 { background: #123b70 !important; }
+#calculator .text-emerald-800, #calculator .text-emerald-700 { color: var(--cad-cyan) !important; }
+#calculator input[type=number], #calculator input[type=text], #calculator select { background: #0d1727 !important; color: #ecf4ff !important; border-color: #314966 !important; border-radius: 6px !important; }
+#calculator input::placeholder { color: #6f849f !important; }
+#calculator input[type=range] { accent-color: var(--cad-blue); }
+#calculator input[type=range]::-webkit-slider-runnable-track { height: 6px; background: #2a3d5a; border-radius: 2px; }
+#calculator input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -6px; border: 2px solid #dcecff; background: var(--cad-blue); box-shadow: 0 0 0 3px rgba(31,122,255,.2), 0 2px 9px rgba(0,0,0,.42); }
+#calculator button { border-radius: 6px !important; }
+#calculator .fabric-card, #calculator .lamp-category-card { background: #101a2b !important; border-color: #2d4160 !important; border-radius: 7px !important; box-shadow: none !important; }
+#calculator .fabric-card:hover, #calculator .lamp-category-card:hover { border-color: var(--cad-blue) !important; box-shadow: 0 0 0 2px rgba(31,122,255,.12) !important; }
+#calculator .fabric-card[class*="border-emerald-600"] { background: #112d4f !important; border-color: var(--cad-blue) !important; }
+#calculator .lamp-category-card button, #calculator button[class*="bg-emerald-600"] { background: var(--cad-blue) !important; color: #fff !important; }
+#calculator .lamp-category-card button:hover, #calculator button[class*="bg-emerald-600"]:hover { background: var(--cad-blue-2) !important; }
+
+#calculator .sticky > div:first-child { background: var(--cad-surface) !important; color: var(--cad-text) !important; border: 1px solid var(--cad-line) !important; border-radius: 9px !important; box-shadow: 0 18px 42px rgba(0,0,0,.3) !important; }
+#calculator .sticky > div:first-child .border-emerald-200\/70 { border-color: var(--cad-line) !important; }
+#calculator .sticky > div:first-child .text-emerald-700 { color: var(--cad-cyan) !important; }
+#calculator .sticky > div:first-child .text-stone-900 { color: #f3f7ff !important; }
+#calculator .sticky > div:first-child .bg-emerald-100 { background: #11355b !important; }
+#calculator .sticky > div:first-child .text-emerald-800 { color: #9ad8ff !important; }
+#calculator .sticky > div:first-child .bg-gradient-to-br { background: linear-gradient(135deg, #1553a0, #1f7aff) !important; }
+#calculator .sticky > div:first-child button[onclick="sendCalculationToWhatsApp()"] { background: var(--cad-blue) !important; }
+
+#lights .lamp-category-card .bg-emerald-100 { background: #123b70 !important; }
+#lights .lamp-category-card .bg-emerald-400 { background: var(--cad-cyan) !important; }
+#lights .lamp-category-card .text-emerald-400, #lights .lamp-category-card .text-emerald-700 { color: var(--cad-cyan) !important; }
+
+#contacts { background: #080e19 !important; border-top-color: var(--cad-line) !important; }
+#contacts .siha-footer-mark { background: var(--cad-blue) !important; box-shadow: 0 8px 20px rgba(31,122,255,.25) !important; }
+#contacts .siha-footer-cta { background: var(--cad-blue) !important; }
+
+#access-gate-overlay { background: #080e19 !important; }
+#access-gate-overlay .siha-login-card { background: #101a2b !important; border-color: var(--cad-line) !important; border-radius: 9px !important; box-shadow: 0 30px 80px rgba(0,0,0,.45) !important; }
+#access-gate-overlay .siha-login-name { color: #f2f6ff !important; }
+#access-gate-overlay .siha-login-description, #access-gate-overlay .siha-login-label { color: var(--cad-muted) !important; }
+#access-gate-overlay .siha-login-form input { background: #0b1423 !important; border-color: #314966 !important; color: #fff !important; border-radius: 6px !important; }
+#access-gate-overlay .siha-login-form button[type=submit] { background: var(--cad-blue) !important; border-radius: 6px !important; }
+
+@media (max-width: 700px) {
+    .siha-nav-inner { padding: 9px 14px; }
+    .siha-hero-inner { padding: 42px 16px 30px; }
+    #calculator { padding-left: 12px !important; padding-right: 12px !important; }
+    #calculator #step-room, #calculator #catalog, #calculator #lights { padding: 16px !important; }
+}
+
+/* ================================================================
+   SIHA Concept A v2 — workflow-first layout
+   ================================================================ */
+.siha-nav-inner { min-height: 62px !important; padding: 8px 26px !important; }
+.siha-brand { gap: 10px !important; }
+.siha-brand-mark { width: 34px !important; height: 34px !important; border-radius: 7px !important; font-size: 15px !important; }
+.siha-brand-copy strong { font-size: 19px !important; }
+.siha-brand-copy small { font-size: 9px !important; letter-spacing: .04em; }
+.siha-nav-links { gap: 2px !important; }
+.siha-nav-links a { font-size: 11px !important; padding: 8px 10px !important; }
+.siha-nav-actions { gap: 6px !important; }
+.siha-nav-button, .siha-nav-logout { min-height: 34px !important; padding: 0 11px !important; font-size: 11px !important; border-radius: 6px !important; }
+.siha-nav-button svg, .siha-nav-logout svg { width: 15px; height: 15px; }
+
+.siha-hero-inner { min-height: 470px !important; grid-template-columns: minmax(0, .9fr) minmax(440px, 1.1fr) !important; gap: 44px !important; padding: 42px 26px 26px !important; }
+.siha-hero-copy { max-width: 520px !important; }
+.siha-eyebrow { font-size: 10px !important; }
+.siha-hero h1 { font-size: clamp(42px, 4.8vw, 66px) !important; line-height: .98 !important; margin: 20px 0 16px !important; }
+.siha-hero-copy > p { font-size: 15px !important; line-height: 1.55 !important; max-width: 420px !important; }
+.siha-hero-actions { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; margin-top: 24px !important; max-width: 470px; }
+.siha-primary, .siha-secondary { min-height: 62px !important; padding: 0 14px !important; border-radius: 7px !important; justify-content: flex-start !important; text-align: left !important; gap: 10px !important; }
+.siha-primary b, .siha-secondary b { display: block; font-size: 13px; line-height: 1.2; }
+.siha-primary small, .siha-secondary small { display: block; margin-top: 4px; font-size: 10px; font-weight: 500; opacity: .78; }
+.siha-action-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border: 1px solid currentColor; border-radius: 5px; font-size: 17px; line-height: 1; }
+.siha-hero-caption { margin-top: 16px !important; font-size: 10px !important; }
+.siha-hero-visual { min-height: 390px !important; border-radius: 9px !important; }
+.siha-plan-display { inset: 52px 25px 72px !important; }
+.siha-plan-footer { bottom: 15px !important; left: 18px !important; right: 18px !important; }
+.siha-plan-footer strong { font-size: 12px !important; }
+
+.siha-quick-grid { position: relative; z-index: 3; max-width: 1390px; margin: -2px auto 0; padding: 0 26px 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.siha-quick-card { display: flex; align-items: center; gap: 10px; min-height: 68px; padding: 10px 12px; color: #dce8fa; background: #111f34; border: 1px solid #2a4262; border-radius: 7px; transition: border-color .18s, background .18s, transform .18s; }
+.siha-quick-card:hover { color: #fff; background: #152b49; border-color: var(--cad-blue); transform: translateY(-2px); }
+.siha-quick-card > span:nth-child(2) { min-width: 0; flex: 1; }
+.siha-quick-card b { display: block; font-size: 12px; line-height: 1.2; }
+.siha-quick-card small { display: block; margin-top: 4px; color: #8ea6c4; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.siha-quick-card i { color: var(--cad-cyan); font-style: normal; font-size: 17px; }
+.siha-quick-number { display: grid; place-items: center; width: 27px; height: 27px; flex: none; border: 1px solid #365578; border-radius: 5px; color: var(--cad-cyan); font-size: 10px; font-weight: 800; }
+
+#calculator { padding-top: 42px !important; }
+#calculator > .text-center { margin-bottom: 26px !important; text-align: left !important; max-width: 1390px !important; }
+#calculator > .text-center h2 { font-size: 30px !important; }
+#calculator > .text-center p { max-width: 460px; }
+#calculator .siha-steps { max-width: 1390px; margin: 0 auto 20px !important; padding: 4px !important; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+#calculator .siha-steps a { min-height: 54px !important; padding: 8px 12px !important; display: grid !important; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; column-gap: 9px; align-content: center; }
+#calculator .siha-steps a span { grid-row: 1 / span 2; align-self: center; width: 27px; height: 27px; display: grid; place-items: center; font-size: 10px; border-radius: 5px; }
+#calculator .siha-steps a b { font-size: 11px; }
+#calculator .siha-steps a small { font-size: 9px; color: #7890ae; }
+#calculator > .grid { max-width: 1390px; margin: 0 auto; }
+#calculator #step-room, #calculator #catalog, #calculator #lights { padding: 22px !important; }
+#calculator .sticky > div:first-child { padding: 22px !important; }
+
+@media (max-width: 900px) {
+    .siha-hero-inner { grid-template-columns: 1fr !important; min-height: 0 !important; gap: 26px !important; }
+    .siha-hero-visual { min-height: 360px !important; }
+    .siha-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+    .siha-nav-inner { padding: 8px 12px !important; }
+    .siha-nav-links { display: none !important; }
+    .siha-nav-settings span, .siha-nav-logout span { display: none !important; }
+    .siha-nav-button, .siha-nav-logout { padding: 0 9px !important; }
+    .siha-hero-inner { padding: 34px 14px 18px !important; }
+    .siha-hero h1 { font-size: 43px !important; }
+    .siha-hero-actions { grid-template-columns: 1fr !important; max-width: none; }
+    .siha-quick-grid { padding: 0 14px 15px; gap: 6px; }
+    .siha-quick-card { min-height: 60px; padding: 8px; }
+    .siha-quick-card small { display: none; }
+    #calculator .siha-steps { display: flex; overflow-x: auto; }
+    #calculator .siha-steps a { min-width: 145px; }
+}
+
+/* Чертёжник занимает весь экран: контур не уезжает ниже viewport. */
+@media (max-height: 900px) {
+    #blueprint-page-view.cad-page { overflow: hidden !important; }
+    #blueprint-page-view .cad-main { height: calc(100dvh - 70px); overflow: hidden; padding: 12px 16px; }
+    #blueprint-page-view .cad-titlebar { margin-bottom: 10px; }
+    #blueprint-page-view .cad-titlebar p { margin: 0; }
+    #blueprint-page-view .cad-layout { min-height: 0; height: calc(100% - 160px); }
+    #blueprint-page-view .cad-canvas-wrap { height: clamp(360px, 52vh, 620px); min-height: 0; }
+    #blueprint-page-view .cad-saved { display: none; }
+}
+@media (min-width: 651px) and (max-height: 1200px) {
+    #blueprint-page-view.cad-page { overflow: hidden !important; }
+    #blueprint-page-view .cad-main { height: calc(100dvh - 86px); overflow: hidden; padding: 14px 20px; }
+    #blueprint-page-view .cad-titlebar { display: none; }
+    #blueprint-page-view .cad-titlebar .cad-kicker,
+    #blueprint-page-view .cad-titlebar p,
+    #blueprint-page-view .cad-unit-badge { display: none; }
+    #blueprint-page-view .cad-titlebar h1 { margin: 0; font-size: 24px; }
+    #blueprint-page-view .cad-room-bar { padding: 8px; margin-bottom: 8px; gap: 7px; }
+    #blueprint-page-view .cad-room-bar select,
+    #blueprint-page-view .cad-room-bar input,
+    #blueprint-page-view .cad-room-bar button { height: 40px; min-height: 40px; }
+    #blueprint-page-view .cad-ribbon { padding: 8px; margin-bottom: 8px; }
+    #blueprint-page-view .cad-layout { height: calc(100% - 72px); min-height: 0; }
+    #blueprint-page-view .cad-canvas-wrap { height: calc(100dvh - 430px); min-height: 500px; }
+    #blueprint-page-view .cad-saved { display: none; }
+}
+@media (max-width: 650px) {
+    #blueprint-page-view .cad-main { height: calc(100dvh - 62px); padding: 8px; }
+    #blueprint-page-view .cad-titlebar { display: none; }
+    #blueprint-page-view .cad-room-bar { margin-bottom: 7px; padding: 7px; max-height: 54px; overflow: hidden; gap: 5px; }
+    #blueprint-page-view .cad-room-bar > label { display: none; }
+    #blueprint-page-view .cad-room-bar select, #blueprint-page-view .cad-room-bar input { min-width: 0; height: 36px; flex: 1 1 100px; }
+    #blueprint-page-view .cad-room-bar button { min-height: 36px; padding: 0 9px; font-size: 10px; }
+    #blueprint-page-view .cad-ribbon { margin-bottom: 7px; min-height: 42px; }
+    #blueprint-page-view .cad-layout { height: calc(100% - 110px); }
+    #blueprint-page-view .cad-canvas-wrap { height: calc(100% - 70px); min-height: 300px; }
+    #blueprint-page-view .cad-properties { max-height: 112px; overflow: auto; padding: 8px; }
+    #blueprint-page-view .cad-property-note, #blueprint-page-view .cad-apply { display: none; }
+    #blueprint-page-view .cad-led-properties { margin: 4px 0; }
+}
+
+.room3d-control, .room3d-number {
+    min-height: 38px; padding: 8px 10px; border: 1px solid #536474; border-radius: 7px;
+    background: #303c49; color: #fff; font: 600 13px/1.2 system-ui, sans-serif;
+}
+.room3d-number { width: 82px; background: #111b27; }
+.room3d-control:focus, .room3d-number:focus { outline: 2px solid #63c4ff; outline-offset: 1px; }
+.cad-led-properties { display:grid; gap:8px; margin:14px 0; padding:12px; border:1px solid #405565; border-radius:7px; background:#1b2731; }
+.cad-led-properties .cad-panel-label { color:#82d8ef; font-size:10px; letter-spacing:.08em; }
+.cad-led-properties label { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#b9c9d4; font-size:11px; }
+.cad-led-properties input { width:82px; height:30px; padding:0 7px; border:1px solid #526b7a; border-radius:5px; background:#111a22; color:#fff; font-weight:700; text-align:center; }
+.room3d-panel { display:grid !important; grid-template-columns:auto minmax(150px,1fr) auto minmax(150px,1fr) auto auto auto auto auto auto; align-items:center; gap:8px 10px !important; padding:10px 18px !important; overflow:auto; }
+
+/* Чертёжник должен прокручиваться на телефоне и в эмуляторе. Ранее
+   компактный режим фиксировал страницу и блокировал вертикальный скролл. */
+#blueprint-page-view.cad-page { overflow-y:auto !important; overflow-x:hidden !important; }
+#blueprint-page-view .cad-main { height:auto !important; min-height:100%; overflow:visible !important; }
+#blueprint-page-view .cad-layout { height:auto !important; min-height:560px; }
+
+.siha-ready-tabs { display:flex; flex-wrap:wrap; gap:.55rem; margin-bottom:1.25rem; }
+.siha-ready-tab { border:1px solid #d6d3d1; background:#fafaf9; color:#57534e; border-radius:999px; padding:.65rem 1rem; font-size:.75rem; font-weight:800; transition:.2s; }
+.siha-ready-tab:hover { border-color:#059669; color:#047857; }
+.siha-ready-tab.is-active { background:#059669; border-color:#059669; color:#fff; box-shadow:0 8px 20px rgba(5,150,105,.2); }
+.siha-ready-grid { display:grid; grid-template-columns:repeat(1,minmax(0,1fr)); gap:1rem; }
+@media (min-width:640px) { .siha-ready-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (min-width:1024px) { .siha-ready-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.siha-ready-card { overflow:hidden; border:1px solid #e7e5e4; border-radius:1rem; background:#fafaf9; box-shadow:0 3px 12px rgba(28,25,23,.05); }
+.siha-ready-card img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:#e7e5e4; }
+.siha-ready-card-copy { padding:.85rem 1rem 1rem; }
+.siha-ready-card-copy h4 { color:#1c1917; font-size:.9rem; font-weight:800; }
+.siha-ready-card-copy p { color:#78716c; font-size:.75rem; line-height:1.45; margin-top:.25rem; }
+.siha-ready-empty { grid-column:1/-1; padding:2.5rem 1rem; text-align:center; color:#78716c; border:1px dashed #d6d3d1; border-radius:1rem; background:#fafaf9; }
+.room3d-panel label { color:#dce8f8; font-weight:700; white-space:nowrap; }
+.room3d-panel > span { color:#9fb4ca; white-space:nowrap; }
+.room3d-panel .room3d-control { min-width:150px; }
+@media (max-width: 760px) {
+    .room3d-panel { grid-template-columns:auto minmax(140px,1fr) auto minmax(140px,1fr); padding:10px 12px !important; }
+    .room3d-panel label:nth-of-type(3), .room3d-panel label:nth-of-type(4) { grid-column:auto; }
+    .room3d-panel .room3d-control { min-width:0; width:100%; }
+    .room3d-panel .room3d-number { width:76px; }
+}
+
+/* Final slider pass: high contrast, larger hit area, no washed-out labels */
+#calculator .siha-parameters-grid > div.space-y-2 {
+    color: #eef5ff !important;
+    background: #0f1d31 !important;
+    border: 1px solid #2b4568 !important;
+    border-radius: 10px !important;
+    padding: 16px 18px !important;
+    opacity: 1 !important;
+}
+#calculator .siha-parameters-grid > div.space-y-2 label,
+#calculator .siha-parameters-grid > div.space-y-2 label.font-bold,
+#calculator .siha-parameters-grid > div.space-y-2 .text-stone-700 {
+    color: #f3f7ff !important;
+    opacity: 1 !important;
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+}
+#calculator .siha-parameters-grid > div.space-y-2 .text-stone-400,
+#calculator .siha-parameters-grid > div.space-y-2 .text-stone-500 {
+    color: #a9bdd8 !important;
+    opacity: 1 !important;
+}
+#calculator .siha-parameters-grid > div.space-y-2 .font-extrabold,
+#calculator .siha-parameters-grid > div.space-y-2 [id$="val-label"] {
+    color: #ffffff !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    opacity: 1 !important;
+}
+#calculator .siha-parameters-grid > div.space-y-2 > .flex.items-center.gap-4 {
+    gap: 14px !important;
+    align-items: center !important;
+}
+#calculator .siha-parameters-grid input[type="range"] {
+    height: 34px !important;
+    min-width: 0 !important;
+    border-radius: 8px !important;
+    touch-action: none;
+}
+#calculator .siha-parameters-grid input[type="range"]::-webkit-slider-runnable-track {
+    height: 10px !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: #334d70 !important;
+}
+#calculator .siha-parameters-grid input[type="range"]::-moz-range-track {
+    height: 10px !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: #334d70 !important;
+}
+#calculator .siha-parameters-grid input[type="range"]::-webkit-slider-thumb {
+    width: 28px !important;
+    height: 28px !important;
+    margin-top: -9px !important;
+    border: 4px solid #eef6ff !important;
+    background: #3d91ff !important;
+    box-shadow: 0 0 0 3px #1f7aff, 0 3px 10px rgba(0,0,0,.45) !important;
+}
+#calculator .siha-parameters-grid input[type="range"]::-moz-range-thumb {
+    width: 22px !important;
+    height: 22px !important;
+    border: 4px solid #eef6ff !important;
+    background: #3d91ff !important;
+    box-shadow: 0 0 0 3px #1f7aff, 0 3px 10px rgba(0,0,0,.45) !important;
+}
+#calculator .siha-parameters-grid input[type="number"] {
+    width: 82px !important;
+    height: 44px !important;
+    border: 1px solid #58769b !important;
+    border-radius: 8px !important;
+    background: #081426 !important;
+    color: #ffffff !important;
+    font-size: 17px !important;
+    font-weight: 800 !important;
+}
+#calculator .siha-parameters-grid input[type="number"]:focus {
+    border-color: #63c4ff !important;
+    box-shadow: 0 0 0 3px rgba(99,196,255,.2) !important;
+}
+@media (max-width: 620px) {
+    #calculator .siha-parameters-grid > div.space-y-2 { padding: 14px !important; }
+    #calculator .siha-parameters-grid > div.space-y-2 label { font-size: 12px !important; }
+    #calculator .siha-parameters-grid input[type="number"] { width: 74px !important; height: 42px !important; }
+}
+
+/* Compact measurement controls — readable on phones and tablets */
+#calculator .siha-parameters-grid > div:not(.hidden) {
+    position: relative;
+    padding: 14px 16px !important;
+    border: 1px solid #263b59 !important;
+    border-radius: 8px !important;
+    background: #101b2e !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.025);
+}
+#calculator .siha-parameters-grid > div:not(.hidden) + div { margin-top: 0; }
+#calculator .siha-parameters-grid > div:not(.hidden) > .flex:first-child { margin-bottom: 10px; }
+#calculator .siha-parameters-grid > div:not(.hidden) label { color: #dce8f8 !important; font-size: 11px !important; letter-spacing: .01em; }
+#calculator .siha-parameters-grid > div:not(.hidden) .text-stone-400 { color: #7892b2 !important; }
+#calculator .siha-parameters-grid > div:not(.hidden) .font-extrabold { color: #f3f7ff !important; }
+#calculator .siha-parameters-grid > div:not(.hidden) > .flex.items-center.gap-4 { gap: 12px !important; }
+#calculator .siha-parameters-grid input[type=range] {
+    height: 24px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+#calculator .siha-parameters-grid input[type=range]::-webkit-slider-runnable-track {
+    height: 6px !important;
+    border: 1px solid #355274 !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #1f7aff 0%, #2a4d76 0%) !important;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.4);
+}
+#calculator .siha-parameters-grid input[type=range]::-moz-range-track {
+    height: 6px !important;
+    border: 1px solid #355274 !important;
+    border-radius: 999px !important;
+    background: #2a4160 !important;
+}
+#calculator .siha-parameters-grid input[type=range]::-webkit-slider-thumb {
+    width: 20px !important;
+    height: 20px !important;
+    margin-top: -8px !important;
+    border: 3px solid #ddecff !important;
+    border-radius: 50% !important;
+    background: #1f7aff !important;
+    box-shadow: 0 0 0 4px rgba(31,122,255,.18), 0 3px 10px rgba(0,0,0,.45) !important;
+    -webkit-appearance: none;
+}
+#calculator .siha-parameters-grid input[type=range]::-moz-range-thumb {
+    width: 16px !important;
+    height: 16px !important;
+    border: 3px solid #ddecff !important;
+    border-radius: 50% !important;
+    background: #1f7aff !important;
+    box-shadow: 0 0 0 4px rgba(31,122,255,.18), 0 3px 10px rgba(0,0,0,.45) !important;
+}
+#calculator .siha-parameters-grid input[type=number] {
+    width: 72px !important;
+    height: 38px !important;
+    padding: 0 8px !important;
+    border: 1px solid #385574 !important;
+    border-radius: 6px !important;
+    background: #0b1525 !important;
+    color: #f4f8ff !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    text-align: center;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.26);
+}
+#calculator .siha-parameters-grid input[type=number]:focus { border-color: #62c8ff !important; box-shadow: 0 0 0 3px rgba(98,200,255,.13) !important; outline: 0; }
+#calculator .siha-parameters-grid .whitespace-nowrap { color: #89a1bf !important; font-size: 10px !important; }
+#calculator .siha-parameters-grid > div.pt-4 { padding-top: 14px !important; }
+#calculator .siha-parameters-grid > div.border-t { border-top: 0 !important; }
+@media (max-width: 620px) {
+    #calculator .siha-parameters-grid > div:not(.hidden) { padding: 12px !important; }
+    #calculator .siha-parameters-grid > div:not(.hidden) > .flex.items-center.gap-4 { gap: 8px !important; }
+    #calculator .siha-parameters-grid input[type=number] { width: 64px !important; }
+}

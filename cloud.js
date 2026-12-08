@@ -237,6 +237,7 @@ let resolveCloudAccessKeys;
                             extraServicesCatalog: safeClone(BASE_SHARED_EXTRAS, window.DEFAULT_EXTRA_SERVICES_LIST || []),
                             curtainsCatalog: safeClone(BASE_SHARED_CURTAINS, window.DEFAULT_CURTAINS_LIST || []),
                             lightLinesCatalog: safeClone(BASE_SHARED_LIGHT_LINES, window.DEFAULT_LIGHT_LINES_LIST || []),
+                            readyWorksCatalog: safeClone(BASE_SHARED_WORKS, []),
                             isAccessRestricted: Boolean(window.isAccessRestricted),
                             allowedKeys: safeClone(options.allowedKeys || window.ALLOWED_ACCESS_KEYS, []),
                             adminPin: getStoredAdminPin(),
@@ -281,6 +282,13 @@ let resolveCloudAccessKeys;
 
                         if (Array.isArray(data.lightLinesCatalog) && data.lightLinesCatalog.length > 0) {
                             BASE_SHARED_LIGHT_LINES = data.lightLinesCatalog;
+                        }
+                        if (Array.isArray(data.readyWorksCatalog)) {
+                            BASE_SHARED_WORKS = data.readyWorksCatalog;
+                            READY_WORKS_LIST = JSON.parse(JSON.stringify(data.readyWorksCatalog));
+                            window.READY_WORKS_LIST = READY_WORKS_LIST;
+                            if (typeof saveReadyWorksToCache === 'function') saveReadyWorksToCache();
+                            if (typeof renderReadyWorks === 'function') renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led');
                         }
 
                         applyEffectivePricesForCurrentSession();

@@ -368,6 +368,40 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         window.LIGHT_LINES_LIST = LIGHT_LINES_LIST;
         let BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
 
+        // Портфолио выполненных работ. Это не каталог товаров: только фото, раздел и подпись.
+        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v1';
+        const READY_WORK_CATEGORIES = { led: 'Светодиодные линии', lamps: 'Светильники', floating: 'Парящие' };
+        function loadReadyWorksFromCache() {
+            try { const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS); const parsed = raw ? JSON.parse(raw) : null; if (Array.isArray(parsed)) return parsed; } catch (e) {}
+            return [];
+        }
+        let READY_WORKS_LIST = loadReadyWorksFromCache();
+        window.READY_WORKS_LIST = READY_WORKS_LIST;
+        let BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST));
+        function saveReadyWorksToCache() { try { localStorage.setItem(STORAGE_KEY_READY_WORKS, JSON.stringify(READY_WORKS_LIST)); } catch (e) {} }
+        function setReadyWorksCategory(category) {
+            document.querySelectorAll('.siha-ready-tab').forEach(btn => btn.classList.toggle('is-active', btn.dataset.readyCategory === category));
+            renderReadyWorks(category);
+        }
+        function openReadyWorksModal() {
+            const modal = document.getElementById('ready-works-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden'); modal.style.display = 'flex';
+            setReadyWorksCategory('led');
+        }
+        function closeReadyWorksModal() {
+            const modal = document.getElementById('ready-works-modal');
+            if (!modal) return;
+            modal.classList.add('hidden'); modal.style.display = 'none';
+        }
+        function renderReadyWorks(category = 'led') {
+            const grid = document.getElementById('ready-works-grid'); if (!grid) return;
+            const items = READY_WORKS_LIST.filter(item => item.category === category);
+            if (!items.length) { grid.innerHTML = `<div class="siha-ready-empty"><div class="text-2xl mb-2">✦</div><strong>Пока нет примеров в этом разделе</strong><p class="mt-1">Администратор может добавить фотографии в разделе «Выполненные работы».</p></div>`; return; }
+            const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            grid.innerHTML = items.map(item => `<article class="siha-ready-card"><img src="${esc(item.img)}" alt="${esc(item.title)}" loading="lazy"><div class="siha-ready-card-copy"><h4>${esc(item.title)}</h4>${item.desc ? `<p>${esc(item.desc)}</p>` : ''}<span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">${esc(READY_WORK_CATEGORIES[item.category])}</span></div></article>`).join('');
+        }
+
         function saveLightLinesCatalogToCache() {
             try {
                 localStorage.setItem(STORAGE_KEY_LIGHT_LINES_CATALOG, JSON.stringify(LIGHT_LINES_LIST));
@@ -603,6 +637,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             curtainLength: 0,
             lightLinesShade: LIGHT_LINES_LIST[0] ? LIGHT_LINES_LIST[0].id : 'll_warm',
             lightLinesLengthCm: 0,
+            // Дополнительные углы свыше четырёх. Явно инициализируем,
+            // чтобы кнопка «+» никогда не превращала значение в NaN.
+            corners: 0,
             pipes: 0,
             fabricKey: FABRICS_LIST[0] ? FABRICS_LIST[0].id : 'matte',
             profileKey: 'classic',
@@ -1507,6 +1544,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (lockCheckbox) lockCheckbox.checked = Boolean(window.isAccessRestricted);
             renderAdminFabricsList();
             renderAdminLampsList();
+            renderAdminWorksList();
             populateAdminForm();
             renderAccessKeysList();
             updateAdminSidebarCounts();
@@ -1523,12 +1561,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 lEl.textContent = `${totalLamps} мод.`;
             }
             if (kEl) kEl.textContent = `${window.ALLOWED_ACCESS_KEYS.length} шт.`;
+            const wEl = document.getElementById('nav-count-works');
+            if (wEl) wEl.textContent = `${READY_WORKS_LIST.length} фото`;
         }
 
         function switchAdminTab(tabKey) {
             const sectionCopy = {
                 fabrics: ['Полотна', 'Управляйте ассортиментом и стоимостью материалов.'],
                 lamps: ['Светильники', 'Добавляйте модели и настраивайте цены на освещение.'],
+                works: ['Выполненные работы', 'Добавляйте фотографии готовых потолков для портфолио.'],
                 prices: ['Профили и услуги', 'Изменяйте стоимость профилей, линий и дополнительных работ.'],
                 access: ['Доступ и подписки', 'Создавайте доступ мастерам и управляйте сроками подписки.'],
                 security: ['Безопасность', 'Изменяйте PIN-код администратора.']
@@ -1538,7 +1579,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const description = document.getElementById('siha-admin-section-desc');
             if (section && title) title.textContent = section[0];
             if (section && description) description.textContent = section[1];
-            ['fabrics', 'lamps', 'prices', 'access', 'security'].forEach(key => {
+            ['fabrics', 'lamps', 'works', 'prices', 'access', 'security'].forEach(key => {
                 const btn = document.getElementById(`tab-btn-${key}`);
                 const panel = document.getElementById(`admin-tab-${key}`);
                 if (btn) {
@@ -2253,6 +2294,35 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         let newLampUploadedImg = '';
+
+        let newWorkUploadedImg = '';
+        function renderNewWorkPhotoPreview() {
+            const box = document.getElementById('new-work-photo-preview'); if (!box) return;
+            const url = document.getElementById('new-work-photo-url')?.value.trim() || '';
+            box.innerHTML = (url || newWorkUploadedImg) ? `<img src="${url || newWorkUploadedImg}" alt="Предпросмотр" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<span class="text-[9px] font-bold text-stone-400 text-center px-1">Нет фото</span>';
+        }
+        function handleNewWorkFileUpload(inputEl) { handleAdminImageFileUpload(inputEl, null, dataUrl => { newWorkUploadedImg = dataUrl; renderNewWorkPhotoPreview(); }); }
+        function handleNewWorkPhotoUrl() { const url = document.getElementById('new-work-photo-url'); if (url?.value.trim()) { newWorkUploadedImg = ''; const file = document.getElementById('new-work-photo-file'); if (file) file.value = ''; } renderNewWorkPhotoPreview(); }
+        function clearNewWorkPhoto() { newWorkUploadedImg = ''; const file = document.getElementById('new-work-photo-file'); const url = document.getElementById('new-work-photo-url'); if (file) file.value = ''; if (url) url.value = ''; renderNewWorkPhotoPreview(); }
+        function addNewWorkFromAdmin() {
+            const titleEl = document.getElementById('new-work-title'); const catEl = document.getElementById('new-work-category'); const descEl = document.getElementById('new-work-desc');
+            const title = (titleEl?.value || '').trim(); const photoUrl = document.getElementById('new-work-photo-url')?.value.trim() || ''; const img = photoUrl || newWorkUploadedImg; const category = catEl?.value || 'led'; const desc = (descEl?.value || '').trim();
+            if (!title) { showToast('Введите название работы'); titleEl?.focus(); return; }
+            if (!img) { showToast('Загрузите фотографию выполненной работы'); return; }
+            if (photoUrl) { try { const parsed = new URL(photoUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('protocol'); } catch (e) { showToast('Ссылка должна начинаться с https:// или http://'); return; } }
+            const item = { id: `work_${Date.now()}`, title, category, desc, img, createdAt: Date.now() };
+            READY_WORKS_LIST = [...READY_WORKS_LIST, item]; window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST)); saveReadyWorksToCache();
+            renderReadyWorks(category); renderAdminWorksList(); updateAdminSidebarCounts();
+            if (titleEl) titleEl.value = ''; if (descEl) descEl.value = ''; clearNewWorkPhoto();
+            if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast('Работа добавлена в портфолио');
+        }
+        function renderAdminWorksList() {
+            const box = document.getElementById('admin-works-list'); if (!box) return;
+            if (!READY_WORKS_LIST.length) { box.innerHTML = '<div class="text-xs text-stone-500 p-4 rounded-xl bg-stone-50 border border-dashed border-stone-200 text-center">Фотографии ещё не добавлены.</div>'; return; }
+            box.innerHTML = READY_WORKS_LIST.map(item => `<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-stone-200"><img src="${item.img}" class="w-16 h-12 rounded-xl object-cover bg-stone-100" alt=""><div class="min-w-0 flex-1"><div class="text-xs font-extrabold text-stone-800 truncate">${item.title}</div><div class="text-[10px] text-emerald-700 font-bold uppercase mt-1">${READY_WORK_CATEGORIES[item.category] || ''}</div></div><button type="button" onclick="deleteReadyWork('${item.id}')" class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-bold">×</button></div>`).join('');
+        }
+        function deleteReadyWork(id) { READY_WORKS_LIST = READY_WORKS_LIST.filter(item => item.id !== id); window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = JSON.parse(JSON.stringify(READY_WORKS_LIST)); saveReadyWorksToCache(); renderAdminWorksList(); renderReadyWorks(document.querySelector('.siha-ready-tab.is-active')?.dataset.readyCategory || 'led'); updateAdminSidebarCounts(); if (window.cloudSync?.enabled) window.cloudSync.saveAll(); }
+        function resetWorksCatalogToDefault() { READY_WORKS_LIST = []; window.READY_WORKS_LIST = READY_WORKS_LIST; BASE_SHARED_WORKS = []; saveReadyWorksToCache(); renderAdminWorksList(); renderReadyWorks('led'); updateAdminSidebarCounts(); if (window.cloudSync?.enabled) window.cloudSync.saveAll(); showToast('Портфолио очищено'); }
 
         function renderNewLampPhotoPreview() {
             const previewBox = document.getElementById('new-lamp-photo-preview');
@@ -3264,18 +3334,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function changeExtraCorners(delta) {
-            let newVal = calcState.corners + delta;
+            let newVal = (Number.isFinite(Number(calcState.corners)) ? Number(calcState.corners) : 0) + (Number(delta) || 0);
             if (newVal < 0) newVal = 0;
             calcState.corners = newVal;
-            document.getElementById('corners-count').textContent = newVal;
+            const el = document.getElementById('corners-count');
+            if (el) el.textContent = newVal;
             calculateTotal();
         }
 
         function changePipes(delta) {
-            let newVal = calcState.pipes + delta;
+            let newVal = (Number.isFinite(Number(calcState.pipes)) ? Number(calcState.pipes) : 0) + (Number(delta) || 0);
             if (newVal < 0) newVal = 0;
             calcState.pipes = newVal;
-            document.getElementById('pipes-count').textContent = newVal;
+            const el = document.getElementById('pipes-count');
+            if (el) el.textContent = newVal;
             calculateTotal();
         }
 
@@ -3710,7 +3782,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             pxPerMeter: 80,
             activeBlueprintId: null,
             roomHeightCm: 270,
-            ceilingFinish: 'matte', lightPattern: 'none', lightTone: 'warm'
+            ceilingFinish: 'matte', lightPattern: 'none', lightTone: 'warm', lightLengthCm: 0, lightOffsetCm: 30
         };
 
         // Старые функции редактируют активную комнату через те же свойства состояния.
@@ -3728,11 +3800,37 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 select.value=blueprintState.activeRoomId;
             }
             if(input) input.value=activeBlueprintRoom().name;
+            const room=activeBlueprintRoom(), ledLength=document.getElementById('bp-led-length'), ledOffset=document.getElementById('bp-led-offset');
+            if(ledLength) ledLength.value=normalizeLedLengthCm(room.lightLengthCm)||'';
+            if(ledOffset) ledOffset.value=Number(room.lightOffsetCm)||30;
+        }
+        function updateBlueprintLedSettings() {
+            const room=activeBlueprintRoom();
+            const length=document.getElementById('bp-led-length'), offset=document.getElementById('bp-led-offset');
+            room.lightLengthCm=Math.max(0,Number(length?.value)||0);
+            room.lightOffsetCm=Math.max(0,Number(offset?.value)||0);
+            drawBlueprintCanvas();
+        }
+        function normalizeLedLengthCm(value) {
+            const n=Number(value)||0;
+            // В ранней версии значение сохранялось в метрах (например, 2.3).
+            // Переводим такие старые записи в сантиметры один раз при чтении.
+            return n>0 && n<10 ? n*100 : n;
         }
         function roomLedSegments(room){
             const pts=room.vertices,pattern=room.lightPattern||'none';if(pattern==='none'||pts.length<3)return [];
             const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
-            const point=(x,y)=>({x:left+x*w,y:top+y*h});
+            const offsetPx=Math.max(0,Number(room.lightOffsetCm)||30)/100*blueprintState.pxPerMeter;
+            // Отступ задаётся поперёк линий. Он не должен уменьшать их
+            // продольный размер: при ширине комнаты 400 см лента 400 см
+            // должна доходить от стены до стены.
+            const maxH=Math.max(.05,1-2*offsetPx/Math.max(h,1));
+            const requested=normalizeLedLengthCm(room.lightLengthCm);
+            const requestedPx=requested>0?requested/100*blueprintState.pxPerMeter:Infinity;
+            const baseHorizontalSpan=.6;
+            const scaleX=requested>0?Math.min(1/baseHorizontalSpan,requestedPx/(baseHorizontalSpan*w)):1;
+            const scaleY=requested>0?Math.min(maxH,requestedPx/(baseHorizontalSpan*h)):maxH;
+            const point=(x,y)=>({x:left+(0.5+(x-.5)*scaleX)*w,y:top+(0.5+(y-.5)*scaleY)*h});
             const lines=[];const add=(x1,y1,x2,y2)=>lines.push([point(x1,y1),point(x2,y2)]);
             const rect=(a,b,c,d)=>{add(a,b,c,b);add(c,b,c,d);add(c,d,a,d);add(a,d,a,b);};
             if(pattern==='line')add(.2,.5,.8,.5);
@@ -3762,7 +3860,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function addBlueprintRoom() {
             const points=allBlueprintVertices(),ppm=blueprintState.pxPerMeter;
             const left=Math.max(...points.map(p=>p.x))+ppm*0.75,top=Math.min(...points.map(p=>p.y));
-            const room={id:'room_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name:'Комната '+(blueprintState.rooms.length+1),vertices:[{x:left,y:top},{x:left+4*ppm,y:top},{x:left+4*ppm,y:top+3*ppm},{x:left,y:top+3*ppm}],items:[],diagonals:[]};
+            const room={id:'room_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name:'Комната '+(blueprintState.rooms.length+1),lightPattern:'none',lightTone:'warm',lightLengthCm:0,lightOffsetCm:30,vertices:[{x:left,y:top},{x:left+4*ppm,y:top},{x:left+4*ppm,y:top+3*ppm},{x:left,y:top+3*ppm}],items:[],diagonals:[]};
             blueprintState.rooms.push(room);blueprintState.activeRoomId=room.id;
             blueprintState.selectedDiagonalStartIdx=-1;renderBlueprintRoomControls();fitBlueprintRooms();
         }
@@ -3808,7 +3906,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let room3dEngine = null;
         function load3dLibrary(url, name) {
             if (window[name]) return Promise.resolve();
-            return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить 3D-библиотеку. Проверьте подключение к интернету.'));document.head.appendChild(script);});
+            return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить встроенную 3D-библиотеку. Переустановите приложение.'));document.head.appendChild(script);});
+        }
+        function load3dPlugin(url) {
+            return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить встроенный загрузчик GLB.'));document.head.appendChild(script);});
         }
         async function openRoom3D() {
             const room=activeBlueprintRoom();
@@ -3817,20 +3918,31 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto"></span><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
             overlay.querySelector('[data-name]').textContent=room.name;
             const panel=document.createElement('div');
+            panel.className='room3d-panel';
             panel.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 18px;background:#202a35;color:#e3eaf0;font:13px sans-serif';
-            panel.innerHTML='<label for="room3d-pattern">Рисунок ленты</label><select id="room3d-pattern" style="background:#303c49;color:white;padding:8px;border:1px solid #536474;border-radius:6px"><option value="none">Без ленты</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option></select><label for="room3d-tone">Оттенок</label><select id="room3d-tone" style="background:#303c49;color:white;padding:8px;border:1px solid #536474;border-radius:6px"><option value="warm">Тёплый белый · 2700 K</option><option value="neutral">Нейтральный белый · 4000 K</option><option value="cool">Холодный белый · 6500 K</option></select>';
+            panel.innerHTML='<label for="room3d-pattern">Рисунок ленты</label><select id="room3d-pattern" class="room3d-control"><option value="none">Без ленты</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option></select><label for="room3d-tone">Оттенок</label><select id="room3d-tone" class="room3d-control"><option value="warm">Тёплый белый · 2700 K</option><option value="neutral">Нейтральный белый · 4000 K</option><option value="cool">Холодный белый · 6500 K</option></select><label for="room3d-length">Размер</label><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" step="1" placeholder="авто"><span>см</span><label for="room3d-offset">Отступ от края</label><input id="room3d-offset" class="room3d-number" type="number" min="0" max="500" step="1"><span>см</span>';
             overlay.insertBefore(panel,overlay.children[1]);
-            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone');
+            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),offsetInput=panel.querySelector('#room3d-offset');
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
+            lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';offsetInput.value=Number(room.lightOffsetCm)||30;
             let refreshLed=null;
-            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;drawBlueprintCanvas();if(refreshLed)refreshLed();};
+            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightOffsetCm=Math.max(0,Number(offsetInput.value)||0);drawBlueprintCanvas();if(refreshLed)refreshLed();};
             patternSelect.addEventListener('change',updateLed);toneSelect.addEventListener('change',updateLed);
+            lengthInput.addEventListener('input',updateLed);offsetInput.addEventListener('input',updateLed);
 
             document.body.appendChild(overlay);
             let closed=false,engine=null,disposeControls=null;const close=()=>{closed=true;if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
             overlay.querySelector('[data-close]').onclick=close;
             try {
-                await Promise.all([load3dLibrary('https://cdn.jsdelivr.net/npm/babylonjs@8.31.0/babylon.js','BABYLON'),load3dLibrary('https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js','earcut')]);
+                // Библиотеки лежат внутри приложения: 3D работает без интернета.
+                await Promise.all([load3dLibrary('vendor/babylon.js','BABYLON'),load3dLibrary('vendor/earcut.min.js','earcut')]);
+                // GLB/GLTF-загрузчик также хранится в APK и не требует сети.
+                await load3dPlugin('vendor/babylonjs.loaders.min.js');
+                // earcut 3.x публикует UMD-объект с функцией в поле default.
+                // Нормализуем экспорт, чтобы старая геометрия могла вызывать window.earcut(...).
+                if (window.earcut && typeof window.earcut !== 'function' && typeof window.earcut.default === 'function') {
+                    window.earcut = window.earcut.default;
+                }
                 if(closed)return;
                 const B=window.BABYLON, canvas=overlay.querySelector('[data-canvas]');
                 engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});room3dEngine=engine;
@@ -3948,6 +4060,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.PointLight('fixtureLight'+index,new B.Vector3(x,height-.2,z),scene);spot.diffuse=new B.Color3(1,.9,.73);spot.intensity=1.1;spot.range=3;}
                 });
+                // Локальный набор интерьерных GLB-моделей. Текстуры встроены в файлы,
+                // поэтому после упаковки APK загрузка не требует интернета.
+                async function loadInteriorKit(file,position,rotation=0){
+                    try {
+                        const result=await B.SceneLoader.ImportMeshAsync('', 'models/interior_kit/interior_kit_v1/models/', file, scene);
+                        const root=new B.TransformNode('kit_'+file.replace(/[^a-z0-9]/gi,'_'),scene);
+                        result.meshes.filter(mesh=>!mesh.parent).forEach(mesh=>{mesh.parent=root;});
+                        root.position=new B.Vector3(position.x,position.y,position.z);root.rotation.y=rotation;
+                        return root;
+                    } catch(error) { console.warn('Не удалось загрузить интерьерную модель',file,error); return null; }
+                }
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();engine.runRenderLoop(()=>scene.render());
                 const resize=()=>{if(!closed)engine.resize();else window.removeEventListener('resize',resize);};window.addEventListener('resize',resize);
@@ -4090,6 +4213,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             saveBlueprintsMapToCache();
             renderSavedBlueprintsList();
+            renderReadyWorks('led');
+            updateAdminSidebarCounts();
             if (window.cloudSync && window.cloudSync.saveOwnerBlueprints) {
                 window.cloudSync.saveOwnerBlueprints(ownerKey, window.BLUEPRINTS_MAP[ownerKey]);
             }
@@ -4108,7 +4233,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.items = (found.items || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
             blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
             if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
-                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightOffsetCm:Number(room.lightOffsetCm)||30,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
                 blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
             } else {
                 blueprintState.rooms=[{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];
@@ -4231,7 +4356,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             setTimeout(() => {
                 initBlueprintCanvas();
                 renderBlueprintRoomControls();
-                if (!blueprintInitialViewCentered) { fitBlueprintRooms(); blueprintInitialViewCentered=true; }
+                if (!blueprintInitialViewCentered) { resetBlueprintZoom(); centerBlueprintView(); blueprintInitialViewCentered=true; }
                 drawBlueprintCanvas();
             }, 30);
         }
@@ -4439,7 +4564,39 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.fillText(dLabel, dMidX, dMidY);
                     }
                 });
-                ctx.save();ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;roomLedSegments(room).forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();});ctx.restore();
+                const ledSegmentsForPlan = roomLedSegments(room);
+                const configuredLedCm=normalizeLedLengthCm(room.lightLengthCm);
+                const drawLedCadDimension=(a,b,label,side)=>{
+                    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<2)return;
+                    const nx=-dy/len*(18+side*0),ny=dx/len*(18+side*0);
+                    const p1={x:a.x+nx,y:a.y+ny},p2={x:b.x+nx,y:b.y+ny};
+                    const ux=dx/len,uy=dy/len;
+                    ctx.save();ctx.strokeStyle='#e240e8';ctx.fillStyle='#f06cf3';ctx.lineWidth=1;
+                    ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(p1.x,p1.y);ctx.moveTo(b.x,b.y);ctx.lineTo(p2.x,p2.y);ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+                    const arrow=(p,dir)=>{const bx=p.x+dir*ux*8,by=p.y+dir*uy*8;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(bx-uy*4,by+ux*4);ctx.lineTo(bx+uy*4,by-ux*4);ctx.closePath();ctx.fill();};
+                    arrow(p1,1);arrow(p2,-1);
+                    ctx.font='bold 10px sans-serif';const tw=ctx.measureText(label).width+8,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
+                    ctx.fillStyle='#121c28';ctx.fillRect(mx-tw/2,my-8,tw,16);ctx.fillStyle='#ffd6ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);ctx.restore();
+                };
+                ctx.save();
+                ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;
+                ledSegmentsForPlan.forEach(([a,b], ledIndex)=>{
+                    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+                    // Показываем заданный размер рисунка, а не длину отдельного
+                    // отрезка (у рамки и параллельных линий они разные).
+                    const actualCm=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/blueprintState.pxPerMeter*10)/10;
+                    ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;
+                    drawLedCadDimension(a,b,`${actualCm} см`,ledIndex%2===0?1:-1);
+                });
+                ctx.restore();
+                if (room.lightPattern && room.lightPattern !== 'none' && ledSegmentsForPlan.length) {
+                    const info=`ЛЕНТА · размер: ${configuredLedCm>0?configuredLedCm:'авто'} см · отступ: ${Number(room.lightOffsetCm)||30} см`;
+                    ctx.save();ctx.font='bold 10px sans-serif';const iw=ctx.measureText(info).width+16;
+                    const ix=Math.max(8,Math.min(canvas.width-iw-8,(Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2-iw/2));
+                    const iy=Math.max(26,Math.min(...pts.map(p=>p.y))-30);
+                    ctx.fillStyle='#182a35';ctx.fillRect(ix,iy,iw,18);ctx.strokeStyle='#e7a458';ctx.lineWidth=1;ctx.strokeRect(ix,iy,iw,18);
+                    ctx.fillStyle='#ffd39a';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(info,ix+iw/2,iy+9);ctx.restore();
+                }
                 blueprintState.diagonals = validDiagonals;
 
                 for (let i = 0; i < pts.length; i++) {
@@ -4700,8 +4857,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return Math.hypot(item.x-pos.x,item.y-pos.y)<=16;
             }
             let pan = null;
+            // На Android один тап по canvas может вызвать touchstart и
+            // затем синтетический mousedown. Не обрабатываем его второй раз.
+            let lastTouchAt = 0;
             const onDown = (e) => {
                 if (e.button !== undefined && e.button !== 0) return;
+                if (e.type === 'touchstart') {
+                    lastTouchAt = Date.now();
+                    if (e.cancelable) e.preventDefault();
+                } else if (Date.now() - lastTouchAt < 700) {
+                    return;
+                }
                 const pos = getCoords(e);
                 const labelHit=(blueprintState.wallLabelBounds||[]).find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
                 const ordered=[activeBlueprintRoom(),...blueprintState.rooms.filter(room=>room.id!==blueprintState.activeRoomId).reverse()];
