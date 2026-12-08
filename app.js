@@ -441,6 +441,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const counter = document.getElementById('ready-photo-lightbox-counter');
             if (counter) counter.textContent = `${READY_PHOTO_INDEX + 1} / ${READY_PHOTO_ITEMS.length}`;
             modal.classList.remove('hidden'); modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         }
         function moveReadyPhoto(step) { if (!READY_PHOTO_ITEMS.length) return; openReadyPhoto((READY_PHOTO_INDEX + step + READY_PHOTO_ITEMS.length) % READY_PHOTO_ITEMS.length); }
         function closeReadyPhoto() {
@@ -448,6 +449,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const image = document.getElementById('ready-photo-lightbox-img');
             if (image) image.src = '';
             if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
+            document.body.style.overflow = '';
         }
         function renderReadyWorks(category = 'led') {
             const grid = document.getElementById('ready-works-grid'); if (!grid) return;
