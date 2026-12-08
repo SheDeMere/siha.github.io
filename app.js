@@ -393,6 +393,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         function loadReadyWorksFromCache() {
             const defaults = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) ? window.SIHA_DEFAULT_READY_WORKS : [];
+            if (!defaults.length) {
+                for (let index = 1; index <= 146; index++) {
+                    const number = String(index).padStart(3, '0');
+                    defaults.push({ id: `offline-${number}`, category: 'led', img: `gallery/work-${number}.jpeg` });
+                }
+            }
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS);
                 const parsed = raw ? JSON.parse(raw) : null;
