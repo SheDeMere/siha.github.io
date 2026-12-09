@@ -4099,31 +4099,80 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         async function openRoom3D() {
             const room=activeBlueprintRoom();
             const overlay=document.createElement('div');
+            overlay.className = 'room3d-overlay';
             overlay.style.cssText='position:fixed;inset:0;z-index:200;background:#10151d;display:flex;flex-direction:column;color:white';
-            overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;background:#1d2631"><strong>3D · </strong><span data-name></span><span style="margin-left:auto"></span><button type="button" class="cad-secondary" data-close>Закрыть</button></div><div style="position:relative;flex:1;min-height:0"><canvas data-canvas style="width:100%;height:100%;display:block;touch-action:none"></canvas><div data-status style="position:absolute;top:20px;left:20px;color:white">Загрузка 3D…</div></div>';
+            overlay.innerHTML = '<header class="room3d-header"><strong>3D</strong><span data-name></span><div class="room3d-header-actions"><a class="room3d-credits" href="models/credits.html" target="_blank" rel="noopener">Ресурсы</a><button type="button" class="cad-secondary" data-settings aria-expanded="true">Настройки</button><button type="button" class="cad-secondary" data-close>Закрыть</button></div></header><div class="room3d-viewport"><canvas data-canvas></canvas><div data-status class="room3d-status">Загрузка 3D…</div></div>';
             overlay.querySelector('[data-name]').textContent=room.name;
             const panel=document.createElement('div');
-            panel.className='room3d-panel';
-            panel.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 18px;background:#202a35;color:#e3eaf0;font:13px sans-serif';
-            panel.innerHTML=`<label for="room3d-pattern">Световые линии</label><select id="room3d-pattern" class="room3d-control"><option value="none">Без ленты</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option></select><label for="room3d-tone">Температура</label><select id="room3d-tone" class="room3d-control"><option value="warm">Тёплый · 2700 K</option><option value="neutral">Нейтральный · 4000 K</option><option value="cool">Холодный · 6500 K</option></select><label for="room3d-length">Размер</label><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" step="1" placeholder="авто"><span>см</span><label for="room3d-offset">Отступ</label><input id="room3d-offset" class="room3d-number" type="number" min="0" max="500" step="1"><span>см</span><span class="room3d-divider"></span><label for="room3d-quality">Качество</label><select id="room3d-quality" class="room3d-control"><option value="low">Низкое · смартфон</option><option value="high" selected>Высокое</option><option value="photo">Фотореалистичное</option></select><label for="room3d-scene-mode">Сцена</label><select id="room3d-scene-mode" class="room3d-control"><option value="day">День</option><option value="night">Ночь</option></select><label for="room3d-finish">Потолок</label><select id="room3d-finish" class="room3d-control"><option value="matte">Матовый</option><option value="satin">Сатиновый</option><option value="glossy">Глянцевый</option></select><label for="room3d-brightness">Яркость</label><input id="room3d-brightness" type="range" min="0" max="1.6" step="0.05" value="1"><span id="room3d-brightness-value" class="room3d-value">100%</span><label class="room3d-toggle"><input id="room3d-led-toggle" type="checkbox" checked> Линии</label><label class="room3d-toggle"><input id="room3d-fixture-toggle" type="checkbox" checked> Светильники</label><label class="room3d-toggle"><input id="room3d-contour-toggle" type="checkbox" checked> Контур</label><button type="button" id="room3d-save" class="room3d-save">Сохранить PNG</button><span class="room3d-quality-note">WebGL · PBR · Bloom · 360°</span>`;
+            panel.className = 'room3d-interior-panel';
+            panel.innerHTML = `
+                <label class="room3d-field">Световые линии
+                    <select id="room3d-pattern" class="room3d-control">
+                        <option value="none">Без ленты</option><option value="line">Линия</option>
+                        <option value="parallel">Две линии</option><option value="triple">Три линии</option>
+                        <option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option>
+                        <option value="cross">Пересечение</option><option value="triangle">Треугольник</option>
+                        <option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option>
+                        <option value="zigzag">Зигзаг</option>
+                    </select>
+                </label>
+                <label class="room3d-field">Температура
+                    <select id="room3d-tone" class="room3d-control">
+                        <option value="warm">2700 K · Тёплый</option><option value="neutral">4000 K · Нейтральный</option>
+                        <option value="cool">6500 K · Холодный</option>
+                    </select>
+                </label>
+                <label class="room3d-field">Размер, см <input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></label>
+                <label class="room3d-field">Отступ, см <input id="room3d-offset" class="room3d-number" type="number" min="0" max="500"></label>
+                <label class="room3d-field">Качество
+                    <select id="room3d-quality" class="room3d-control">
+                        <option value="low">Низкое</option><option value="high" selected>Высокое</option>
+                        <option value="photo">Презентационное</option>
+                    </select>
+                </label>
+                <label class="room3d-field">Сцена
+                    <select id="room3d-scene-mode" class="room3d-control"><option value="day">День</option><option value="night">Ночь</option></select>
+                </label>
+                <label class="room3d-field">Потолок
+                    <select id="room3d-finish" class="room3d-control">
+                        <option value="matte">Матовый</option><option value="satin">Сатиновый</option><option value="glossy">Глянцевый</option>
+                    </select>
+                </label>
+                <label class="room3d-field">Яркость <span class="room3d-range"><input id="room3d-brightness" type="range" min="0" max="1.6" step="0.05" value="1"><output id="room3d-brightness-value">100%</output></span></label>
+                <div class="room3d-options">
+                    <label class="room3d-toggle"><input id="room3d-led-toggle" type="checkbox" checked> Линии</label>
+                    <label class="room3d-toggle"><input id="room3d-fixture-toggle" type="checkbox" checked> Светильники</label>
+                    <label class="room3d-toggle"><input id="room3d-contour-toggle" type="checkbox"> Контур</label>
+                    <button type="button" id="room3d-save" class="room3d-save">Сохранить PNG</button>
+                </div>`;
             overlay.insertBefore(panel,overlay.children[1]);
+            const settingsButton = overlay.querySelector('[data-settings]');
+            const setSettingsOpen = open => {
+                panel.hidden = !open;
+                settingsButton.setAttribute('aria-expanded', String(open));
+                room3dEngine?.resize();
+            };
+            setSettingsOpen(!window.matchMedia('(max-width: 680px), (max-height: 490px)').matches);
+            settingsButton.onclick = () => setSettingsOpen(panel.hidden);
             const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),offsetInput=panel.querySelector('#room3d-offset');
             const qualitySelect=panel.querySelector('#room3d-quality'),sceneModeSelect=panel.querySelector('#room3d-scene-mode'),finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
             lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';offsetInput.value=Number(room.lightOffsetCm)||30;
-            let refreshLed=null;
-            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightOffsetCm=Math.max(0,Number(offsetInput.value)||0);drawBlueprintCanvas();if(refreshLed)refreshLed();};
+            let refreshLed=null, refreshLighting=null;
+            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightOffsetCm=Math.max(0,Number(offsetInput.value)||0);drawBlueprintCanvas();if(refreshLed)refreshLed();if(refreshLighting)refreshLighting();};
             patternSelect.addEventListener('change',updateLed);toneSelect.addEventListener('change',updateLed);
             lengthInput.addEventListener('input',updateLed);offsetInput.addEventListener('input',updateLed);
 
             document.body.appendChild(overlay);
-            let closed=false,engine=null,disposeControls=null,setQuality=null,setSceneMode=null,setFinish=null,setBrightness=null,setLightingGroups=null,saveSnapshot=null;const close=()=>{closed=true;if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
+            let closed=false,engine=null,disposeControls=null,setQuality=null,setSceneMode=null,setFinish=null,setBrightness=null,saveSnapshot=null;const close=()=>{closed=true;if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
             overlay.querySelector('[data-close]').onclick=close;
             try {
                 // Библиотеки лежат внутри приложения: 3D работает без интернета.
                 await Promise.all([load3dLibrary('vendor/babylon.js','BABYLON'),load3dLibrary('vendor/earcut.min.js','earcut')]);
                 // GLB/GLTF-загрузчик также хранится в APK и не требует сети.
-                await load3dPlugin('vendor/babylonjs.loaders.min.js');
+                if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
+                    await load3dPlugin('vendor/babylonjs.loaders.min.js');
+                }
                 // earcut 3.x публикует UMD-объект с функцией в поле default.
                 // Нормализуем экспорт, чтобы старая геометрия могла вызывать window.earcut(...).
                 if (window.earcut && typeof window.earcut !== 'function' && typeof window.earcut.default === 'function') {
@@ -4156,64 +4205,59 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const z=farthest.z+(next.z-farthest.z)/dl*distance+(prev.z-farthest.z)/dr*distance;
                     if(blueprintContainsPoint(pts.map(p=>({x:p.x,y:p.z})),x,z)){viewX=x;viewZ=z;break;}
                 }
+                if (windowWall.len > .2) {
+                    const area = pts.reduce((sum, p, i) => {
+                        const q = pts[(i + 1) % pts.length];
+                        return sum + p.x * q.z - q.x * p.z;
+                    }, 0);
+                    const inwardX = Math.sign(area) * (windowWall.p.z - windowWall.q.z) / windowWall.len;
+                    const inwardZ = Math.sign(area) * (windowWall.q.x - windowWall.p.x) / windowWall.len;
+                    const outline = room.vertices.map(p => ({ x: p.x / ppm, y: p.y / ppm }));
+                    for (let distance = .48; distance <= 30; distance += .12) {
+                        const within = distance + .3;
+                        if (!blueprintContainsPoint(outline, wx + inwardX * within, wz + inwardZ * within)) break;
+                        viewX = wx + inwardX * distance;
+                        viewZ = wz + inwardZ * distance;
+                    }
+                }
                 const camera=new B.UniversalCamera('camera',new B.Vector3(viewX,Math.min(.95,height*.35),viewZ),scene);
                 disposeControls=window.createRoom3DControls({B,camera,canvas,scene,overlay,points:pts,height,lookAt:{x:wx,z:wz}});
                 scene.imageProcessingConfiguration.toneMappingEnabled=true;
                 scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;
-                scene.imageProcessingConfiguration.exposure=1.05;
-                scene.imageProcessingConfiguration.contrast=1.08;
-                const hemi=new B.HemisphericLight('ambient',new B.Vector3(0,1,0),scene);
-                hemi.intensity=.17;hemi.groundColor=new B.Color3(.38,.36,.33);
-                const daylight=new B.DirectionalLight('daylight',new B.Vector3(-.6,-1,.4),scene);
-                daylight.intensity=.07;daylight.diffuse=new B.Color3(1,.97,.92);
-                const light=new B.PointLight('ceilingLight',new B.Vector3(cx,height-.22,cz),scene);
-                light.intensity=.05;light.diffuse=new B.Color3(1,.91,.8);light.range=18;
-                function material(name,color,roughness){const m=new B.PBRMaterial(name,scene);m.albedoColor=B.Color3.FromHexString(color);m.roughness=roughness;m.metallic=0;return m;}
-                const wall=material('wall','#ffffff',.98),ceiling=material('ceiling','#fafafa',blueprintState.ceilingFinish==='glossy'?.2:.93),floor=material('floor','#ffffff',.72);
-                const baseSceneColor=new B.Color4(.77,.78,.79,1),nightSceneColor=new B.Color4(.018,.027,.05,1);
-                // Текстуры генерируются локально и не требуют внешних изображений.
-                function makeTexture(name,size,paint){const texture=new B.DynamicTexture(name,{width:size,height:size},scene,false);const ctx=texture.getContext();paint(ctx,size);texture.update();texture.wrapU=B.Texture.WRAP_ADDRESSMODE;texture.wrapV=B.Texture.WRAP_ADDRESSMODE;return texture;}
-                let seed=3417;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-                wall.albedoTexture=makeTexture('plaster',512,(ctx,n)=>{ctx.fillStyle='#f8f8f6';ctx.fillRect(0,0,n,n);for(let i=0;i<24000;i++){const shade=Math.floor(210+random()*40);ctx.fillStyle=`rgba(${shade},${shade},${shade},${random()*.035})`;ctx.fillRect(random()*n,random()*n,1+random()*2,1+random()*2);}});
-                floor.albedoTexture=makeTexture('parquet',1024,(ctx,n)=>{ctx.fillStyle='#b79873';ctx.fillRect(0,0,n,n);const rows=8,rowH=n/rows;for(let row=0;row<rows;row++){const offset=row%2?256:0;for(let x=-offset;x<n;x+=512){const shade=Math.floor(165+random()*25);ctx.fillStyle=`rgb(${shade+24},${shade},${Math.floor(shade*.75)})`;ctx.fillRect(x,row*rowH,511,rowH-1);ctx.strokeStyle='rgba(64,43,29,.28)';ctx.lineWidth=2;ctx.strokeRect(x,row*rowH,512,rowH);for(let k=0;k<24;k++){const y=row*rowH+random()*rowH;ctx.strokeStyle=`rgba(92,62,41,${.02+random()*.07})`;ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+160,y-3+random()*6,x+350,y-3+random()*6,x+512,y);ctx.stroke();}}}});
-                // Текстуры Poly Haven (CC0); до загрузки используются резервные материалы.
-                function applyDownloadedTexture(mat,slot,url,strength){
-                    const texture=new B.Texture(url,scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{mat[slot]=texture;if(mat===floor && slot==='albedoTexture'){mat.emissiveTexture=texture;mat.emissiveColor=new B.Color3(.16,.16,.16);}if(strength!==undefined)texture.level=strength;},()=>{texture.dispose();});
+                scene.imageProcessingConfiguration.exposure=1.02;
+                scene.imageProcessingConfiguration.contrast=1.02;
+                camera.maxZ = 65;
+                const hemi = new B.HemisphericLight('reflected-daylight', new B.Vector3(-.18, 1, .28), scene);
+                hemi.groundColor.set(.78, .76, .73);
+                const baseSceneColor = new B.Color4(.58, .72, .88, 1);
+                const nightSceneColor = new B.Color4(.021, .03, .055, 1);
+                function material(name, color, roughness) {
+                    const surface = new B.PBRMaterial(name, scene);
+                    surface.albedoColor = B.Color3.FromHexString(color);
+                    surface.roughness = roughness;
+                    surface.metallic = 0;
+                    return surface;
                 }
-                // Стены должны оставаться белыми; используем только нормаль
-                // штукатурки, без серой цветовой карты.
-                applyDownloadedTexture(wall,'bumpTexture','textures/wall-normal.jpg',.32);
-                applyDownloadedTexture(floor,'albedoTexture','textures/parquet-chevron.jpg');
-                applyDownloadedTexture(floor,'bumpTexture','textures/parquet-chevron-normal.jpg',.45);
-                const flat=pts.flatMap(p=>[p.x,p.z]);const triangles=window.earcut(flat);if(!triangles.length)throw new Error('Не удалось построить поверхность. Проверьте контур комнаты.');
-                function surface(name,y,mat,up){const mesh=new B.Mesh(name,scene),data=new B.VertexData();data.positions=pts.flatMap(p=>[p.x,y,p.z]);data.indices=[];for(let i=0;i<triangles.length;i+=3){const a=triangles[i],b=triangles[i+1],c=triangles[i+2];const cross=(pts[b].z-pts[a].z)*(pts[c].x-pts[a].x)-(pts[b].x-pts[a].x)*(pts[c].z-pts[a].z);if((cross>0)===up)data.indices.push(a,b,c);else data.indices.push(a,c,b);}data.uvs=pts.flatMap(p=>[p.x/2,p.z/2]);data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mat.backFaceCulling=false;mesh.material=mat;return mesh;}
-                const floorMesh=surface('floor',0,floor,true),ceilingMesh=surface('ceiling',height,ceiling,false);
-                const frame=material('windowFrame','#f4f3ef',.55),glass=material('windowGlass','#081221',.75),fabric=material('curtain','#a8a39c',.95);
-                glass.emissiveColor=new B.Color3(.008,.015,.035);
-                const whiteFixture=material('fixtureWhite','#efefeb',.48),blackFixture=material('fixtureBlack','#242628',.55),lit=material('lightFace','#fff7e2',.4);
-                lit.emissiveColor=new B.Color3(1,.84,.65);lit.emissiveIntensity=2;
-                function box(name,w,h,d,x,y,z,rotation,mat){const mesh=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);mesh.position=new B.Vector3(x,y,z);mesh.rotation.y=rotation||0;mesh.material=mat;return mesh;}
-                const edges=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],dx=q.x-p.x,dz=q.z-p.z;return {p,q,dx,dz,len:Math.hypot(dx,dz)};});
-                const windowEdge=edges.reduce((best,e,i)=>e.len>edges[best].len?i:best,0);
-                const signed=pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p.x*q.z-q.x*p.z;},0);
-                edges.forEach((edge,i)=>{const {p,q,dx,dz,len}=edge;if(len<.001)return;const ux=dx/len,uz=dz/len,rot=-Math.atan2(dz,dx),nx=(signed>0?-uz:uz),nz=(signed>0?ux:-ux);
-                    const at=(along,y,inside=0)=>({x:p.x+ux*along+nx*inside,y,z:p.z+uz*along+nz*inside});
-                    const part=(name,along,y,w,h,depth,inside,mat)=>{const v=at(along,y,inside);return box(name,w,h,depth,v.x,v.y,v.z,rot,mat);};
-                    if(i!==windowEdge||len<1.4||height<2.1){part('wall',len/2,height/2,len,height,.06,0,wall);return;}
-                    const ww=Math.min(1.7,len-.6),wh=Math.min(1.45,height-.65),bottom=Math.min(.75,height-wh-.15),side=(len-ww)/2,top=bottom+wh;
-                    if(side>.001){part('wallLeft',side/2,height/2,side,height,.06,0,wall);part('wallRight',len-side/2,height/2,side,height,.06,0,wall);}
-                    if(bottom>.001)part('wallBelow',len/2,bottom/2,ww,bottom,.06,0,wall);
-                    if(height-top>.001)part('wallAbove',len/2,(height+top)/2,ww,height-top,.06,0,wall);
-                    part('glass',len/2,bottom+wh/2,ww,wh,.025,0,glass);
-                    [.0,ww/2,ww].forEach(v=>part('windowVertical',side+v,bottom+wh/2,.055,wh+.1,.085,.025,frame));
-                    [bottom,top].forEach(y=>part('windowHorizontal',len/2,y,ww+.1,.06,.085,.025,frame));
-                    // Небольшие складки создают объём ткани по краям окна.
-                    const curtainWidth=Math.min(.4,side+.12);
-                    [-1,1].forEach(sign=>{for(let k=0;k<8;k++){const along=len/2+sign*(ww/2+curtainWidth*(k+.5)/8);part('curtain',along,height/2,.065,height-.12,.06,.12+(.5+.5*Math.cos(k*Math.PI))*.035,fabric);}});
-                    part('curtainRail',len/2,height-.04,Math.min(len-.05,ww+curtainWidth*2),.035,.035,.15,frame);
+                function box(name, width, height, depth, x, y, z, angle, surface) {
+                    const mesh = B.MeshBuilder.CreateBox(name, { width, height, depth }, scene);
+                    mesh.position.set(x, y, z);
+                    mesh.rotation.y = angle || 0;
+                    mesh.material = surface;
+                    return mesh;
+                }
+                const interior = await window.buildWhiteRoom({
+                    B, scene, points: pts, height, windowIndex: cameraEdges.indexOf(windowWall),
+                    triangulate: window.earcut, material, box, isClosed: () => closed
                 });
+                if (closed) return;
+                const ceiling = interior.ceiling;
+                const whiteFixture = material('fixture-white', '#ecebe9', .43);
+                const blackFixture = material('fixture-black', '#252627', .44);
+                const lit = material('light-face', '#d6d1c8', .39);
                 const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:32});glow.intensity=.28;
-                let ledMeshes=[],ledLights=[],ledMaterialCurrent=null,fixtureLights=[],ledEnabled=true,fixtureEnabled=true,contourEnabled=true;
+                let ledMeshes = [], ledLights = [], ledMaterialCurrent = null;
+                const fixtureLights = [], manualLedMaterials = [], manualLedMeshes = [], manualLedLights = [];
+                let ledEnabled = true, fixtureEnabled = true, contourEnabled = false;
                 refreshLed=()=>{
                 ledMeshes.forEach(mesh=>{glow.removeIncludedOnlyMesh(mesh);mesh.dispose();});ledLights.forEach(light=>light.dispose());if(ledMaterialCurrent)ledMaterialCurrent.dispose();ledMeshes=[];ledLights=[];ledMaterialCurrent=null;
                 const ledSegments=roomLedSegments(room);
@@ -4231,37 +4275,79 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         if(Math.abs(den)<.2)return {x:nx*halfWidth,z:ny*halfWidth};
                         return {x:mx*halfWidth/den,z:my*halfWidth/den};
                     }
-                    ledMaterial.backFaceCulling=false;
+                    ledMaterial.unlit = true;
+                    ledMaterial.backFaceCulling = false;
                     ledSegments.forEach(([a,b],index)=>{
                         const x1=a.x/ppm,z1=a.y/ppm,x2=b.x/ppm,z2=b.y/ppm,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
                         const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=height-.016;
                         const mesh=new B.Mesh('ledStrip'+index,scene),data=new B.VertexData();
-                        data.positions=[x1+v1.x,y,z1+v1.z,x1-v1.x,y,z1-v1.z,x2+v2.x,y,z2+v2.z,x2-v2.x,y,z2-v2.z];
-                        data.indices=[0,1,2,1,3,2];data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
-                        const ledLight=new B.PointLight('ledLight'+index,new B.Vector3((x1+x2)/2,height-.15,(z1+z2)/2),scene);ledLight.diffuse=ledColor;ledLight.intensity=.65;ledLight.range=3;ledLights.push(ledLight);
+                        data.positions=[x1+v1.x,y,z1+v1.z,x1-v1.x,y,z1-v1.z,x2-v2.x,y,z2-v2.z,x2+v2.x,y,z2+v2.z];
+                        data.indices=[0,2,1,1,2,3];data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
+                        const ledLight = new B.SpotLight('ledLight'+index,
+                            new B.Vector3((x1+x2)/2,height-.04,(z1+z2)/2), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
+                        ledLight.range = 5;
+                        ledLights.push(ledLight);
                     });
                 }
                 };
                 refreshLed();
                 let ssaoPipeline=null,sceneMode='day',brightness=1;
-                const applyBrightness=()=>{
-                    const multiplier=brightness*(sceneMode==='night'?.72:1);
-                    hemi.intensity=(sceneMode==='night'?.045:.17)*multiplier;
-                    daylight.intensity=(sceneMode==='night'?.008:.07)*multiplier;
-                    light.intensity=(contourEnabled?.05:0)*multiplier;
-                    ledLights.forEach(item=>{item.intensity=(ledEnabled?.65:0)*multiplier;});
-                    fixtureLights.forEach(item=>{item.intensity=(fixtureEnabled?1.1:0)*multiplier;});
+                const applyBrightness = () => {
+                    const ledColor = B.Color3.FromHexString(roomLedColor(room));
+                    const day = sceneMode === 'day';
+                    hemi.intensity = day ? .84 : .17;
+                    interior.setDaylight(day);
+                    interior.setContour(contourEnabled, brightness, ledColor);
+                    const ledPower = ledEnabled ? brightness : 0;
+                    for (const source of [...ledLights, ...manualLedLights]) {
+                        source.setEnabled(ledPower > 0);
+                        source.diffuse.copyFrom(ledColor);
+                        source.intensity = 2.2 * ledPower;
+                    }
+                    for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
+                        if (!surface) continue;
+                        surface.emissiveColor.copyFrom(ledColor);
+                        surface.emissiveIntensity = 2.6 * ledPower;
+                    }
+                    for (const source of fixtureLights) {
+                        source.setEnabled(fixtureEnabled && brightness > 0);
+                        source.diffuse.copyFrom(ledColor);
+                        source.intensity = 2.5 * brightness;
+                    }
+                    lit.emissiveColor.copyFrom(ledColor);
+                    lit.emissiveIntensity = fixtureEnabled ? 2.9 * brightness : 0;
+                    for (const mesh of [...ledMeshes, ...manualLedMeshes]) mesh.isVisible = ledEnabled;
                 };
-                setLightingGroups=()=>{ledMeshes.forEach(mesh=>{mesh.isVisible=ledEnabled;});applyBrightness();};
-                setBrightness=value=>{brightness=Math.max(0,Math.min(1.6,Number(value)||0));brightnessValue.textContent=Math.round(brightness*100)+'%';applyBrightness();};
-                setSceneMode=value=>{sceneMode=value==='night'?'night':'day';scene.clearColor=sceneMode==='night'?nightSceneColor:baseSceneColor;applyBrightness();};
+                refreshLighting = applyBrightness;
+                setBrightness = value => {
+                    brightness = Math.max(0, Math.min(1.6, Number(value) || 0));
+                    brightnessValue.textContent = Math.round(brightness * 100) + '%';
+                    applyBrightness();
+                };
+                setSceneMode = value => {
+                    sceneMode = value === 'night' ? 'night' : 'day';
+                    scene.clearColor = sceneMode === 'night' ? nightSceneColor : baseSceneColor;
+                    applyBrightness();
+                };
                 setFinish=value=>{const finish=['matte','satin','glossy'].includes(value)?value:'matte';room.ceilingFinish=finish;ceiling.roughness=finish==='glossy'?.16:finish==='satin'?.46:.93;ceiling.metallic=finish==='glossy'?.03:0;};
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
                     if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1.45,high:1,photo:.78}[mode]);
                     glow.intensity=mode==='low'?.12:mode==='photo'?.48:.3;
-                    if(mode==='low'&&ssaoPipeline){try{scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('siha-ssao',camera);ssaoPipeline.dispose();}catch(e){}ssaoPipeline=null;}
-                    if(mode!=='low'&&!ssaoPipeline&&B.SSAO2RenderingPipeline){try{ssaoPipeline=new B.SSAO2RenderingPipeline('siha-ssao',scene,{ssaoRatio:mode==='photo'?1:.7,blurRatio:mode==='photo'?1:.7});ssaoPipeline.radius=.55;ssaoPipeline.totalStrength=mode==='photo'?1.15:.8;ssaoPipeline.maxZ=12;scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('siha-ssao',[camera]);}catch(e){console.warn('SSAO недоступен',e);}}
+                    if (mode === 'low' && ssaoPipeline) {
+                        ssaoPipeline.dispose();
+                        ssaoPipeline = null;
+                    }
+                    if (mode !== 'low' && !ssaoPipeline && B.SSAO2RenderingPipeline?.IsSupported) {
+                        try {
+                            ssaoPipeline = new B.SSAO2RenderingPipeline('siha-ssao', scene, { ssaoRatio: .65, blurRatio: .65 }, [camera]);
+                            ssaoPipeline.radius = .16;
+                            ssaoPipeline.maxZ = 12;
+                        } catch (error) {
+                            console.warn('SSAO недоступен', error);
+                        }
+                    }
+                    if (ssaoPipeline) ssaoPipeline.totalStrength = mode === 'photo' ? .34 : .18;
                 };
                 saveSnapshot=()=>{try{engine.resize();const url=engine.getRenderingCanvas().toDataURL('image/png');const a=document.createElement('a');a.href=url;a.download='siha-3d-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';a.click();showToast('PNG-визуализация сохранена');}catch(e){showToast('Не удалось сохранить изображение');}};
                 room.items.forEach((item,index)=>{const x=item.x/ppm,z=item.y/ppm;
@@ -4269,41 +4355,29 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(item.type==='gx53'){cylinder('gx53',.18,.025,height-.015,whiteFixture);cylinder('gx53Light',.135,.012,height-.035,lit);}
                     else if(item.type==='tube'){cylinder('tube',.09,.18,height-.09,blackFixture);cylinder('tubeLight',.065,.01,height-.185,lit);}
                     else if(item.type==='track'){const angle=Number(item.angle)||0;box('track',.8,.045,.045,x,height-.03,z,-angle,blackFixture);[-.23,0,.23].forEach(offset=>{const sx=x+offset*Math.cos(angle),sz=z+offset*Math.sin(angle);const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(sx,height-.115,sz);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(sx,height-.185,sz);lens.material=lit;});}
-                    else if(item.type==='led_strip'){const color=B.Color3.FromHexString(roomLedColor(room)),strip=material('individualLed'+index,roomLedColor(room),.45);strip.emissiveColor=color;strip.emissiveIntensity=.9;const mesh=box('individualLed'+index,Math.max(.01,Number(item.lengthM)||1),.012,.035,x,height-.016,z,-(Number(item.angle)||0),strip);glow.addIncludedOnlyMesh(mesh);const source=new B.PointLight('individualLedLight'+index,new B.Vector3(x,height-.15,z),scene);source.diffuse=color;source.intensity=.65;source.range=3;}
+                    else if (item.type === 'led_strip') {
+                        const strip = material('individualLed'+index, roomLedColor(room), .45);
+                        strip.unlit = true;
+                        const mesh = box('individualLed'+index, Math.max(.01,Number(item.lengthM)||1), .012, .035,
+                            x, height-.016, z, -(Number(item.angle)||0), strip);
+                        glow.addIncludedOnlyMesh(mesh);
+                        const source = new B.SpotLight('individualLedLight'+index,
+                            new B.Vector3(x,height-.04,z), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
+                        source.range = 5;
+                        manualLedLights.push(source);
+                        manualLedMaterials.push(strip);
+                        manualLedMeshes.push(mesh);
+                    }
                     else if(item.type==='chandelier'){cylinder('chandelierMount',.09,.035,height-.02,whiteFixture);cylinder('chandelierCord',.012,.35,height-.2,blackFixture);cylinder('chandelier',.36,.1,height-.4,lit);}
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
-                    if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.PointLight('fixtureLight'+index,new B.Vector3(x,height-.2,z),scene);spot.diffuse=new B.Color3(1,.9,.73);spot.intensity=1.1;spot.range=3;fixtureLights.push(spot);}
+                    if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
                 });
-                // Локальный набор интерьерных GLB-моделей. Текстуры встроены в файлы,
-                // поэтому после упаковки APK загрузка не требует интернета.
-                async function loadInteriorKit(file,position,rotation=0){
-                    try {
-                        const result=await B.SceneLoader.ImportMeshAsync('', 'models/interior_kit/interior_kit_v1/models/', file, scene);
-                        const root=new B.TransformNode('kit_'+file.replace(/[^a-z0-9]/gi,'_'),scene);
-                        result.meshes.filter(mesh=>!mesh.parent).forEach(mesh=>{mesh.parent=root;});
-                        root.position=new B.Vector3(position.x,position.y,position.z);root.rotation.y=rotation;
-                        return root;
-                    } catch(error) { console.warn('Не удалось загрузить интерьерную модель',file,error); return null; }
-                }
-                // GLB-поддержка остаётся локальной: пользователь может положить
-                // собственный интерьер в models/room_shell_clean.glb и открыть его
-                // без сети, не меняя чертёж и расчёт.
-                async function loadBundledRoomModel(){
-                    try {
-                        const result=await B.SceneLoader.ImportMeshAsync('', 'models/', 'room_shell_clean.glb', scene);
-                        const root=new B.TransformNode('bundledRoomModel',scene);
-                        result.meshes.filter(mesh=>!mesh.parent).forEach(mesh=>{mesh.parent=root;});
-                        root.setEnabled(false);
-                        return root;
-                    } catch(error) { console.info('Встроенная GLB-модель комнаты не активирована',error); return null; }
-                }
-                loadBundledRoomModel();
                 qualitySelect.addEventListener('change',()=>setQuality(qualitySelect.value));
                 sceneModeSelect.addEventListener('change',()=>setSceneMode(sceneModeSelect.value));
                 finishSelect.value=['matte','satin','glossy'].includes(room.ceilingFinish)?room.ceilingFinish:'matte';
                 finishSelect.addEventListener('change',()=>setFinish(finishSelect.value));
                 brightnessInput.addEventListener('input',()=>setBrightness(brightnessInput.value));
-                panel.querySelector('#room3d-led-toggle').addEventListener('change',event=>{ledEnabled=event.target.checked;setLightingGroups();});
+                panel.querySelector('#room3d-led-toggle').addEventListener('change',event=>{ledEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
@@ -4311,7 +4385,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();engine.runRenderLoop(()=>scene.render());
                 const resize=()=>{if(!closed)engine.resize();else window.removeEventListener('resize',resize);};window.addEventListener('resize',resize);
-            } catch(error) {if(engine)engine.dispose();if(!closed)overlay.querySelector('[data-status]').textContent=error.message||'Не удалось открыть 3D.';}
+            } catch(error) {if(disposeControls){disposeControls();disposeControls=null;}if(engine){if(room3dEngine===engine)room3dEngine=null;engine.dispose();engine=null;}if(!closed)overlay.querySelector('[data-status]').textContent=error.message||'Не удалось открыть 3D.';}
         }
 
         function loadBlueprintsMapFromCache() {

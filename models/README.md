@@ -1,5 +1,6 @@
-# Offline 3D models
+# Архитектурная сцена SIHA
 
-Положите сюда готовую модель комнаты в формате `.glb` одним файлом (текстуры должны быть встроены в GLB). Файл попадёт в `www/models` и затем в APK при `npm run cap:sync`.
+- `white-room.glb` — адаптация **The White Room Cycles** от **Jay-Artist**. [Оригинал](https://blendswap.com/blend/5014), [конвертация ErfanMo77](https://github.com/ErfanMo77/gltf-research-scenes/tree/575161c/scenes/living-room-2), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Из сцены выделены материалы и модель окна. Масштаб окна и контур комнаты подстраиваются под действующий чертёж SIHA. Цвет стен изменён на белый.
+- `daylight.hdr` — **Skydome from The Breakfast Room** от **Benedikt Bitterli**, из сцены **The Breakfast Room** от **Wig42**. [Оригинал сцены](https://blendswap.com/blend/13363), [источник HDR](https://github.com/ErfanMo77/gltf-research-scenes/blob/575161c/scenes/breakfast-room/gltf/breakfast_room_environment_LICENSE.txt), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
-Поддерживаемый рекомендуемый профиль для Android: glTF 2.0, Draco/Meshopt, 2K PBR-текстуры, 50–150 MB. Фотографии интерьера сами по себе не являются 3D-моделью и не могут быть импортированы как геометрия.
+Чтобы повторить экспорт GLB, поместите `living_room_2_extended.gltf` и `living_room_2.bin` из указанной ревизии в одну папку и запустите `node scripts/prepare-white-room.mjs <папка>`. Оба ресурса копируются в Android через `npm run cap:sync`.

@@ -37,7 +37,7 @@
         }
         camera.position.x = start.x; camera.position.z = start.z;
         camera.position.y = Math.min(1.05, height * .4); camera.minZ = .04; camera.fov = 1.05;
-        camera.setTarget(new B.Vector3(lookAt.x, height * .75, lookAt.z));
+        camera.setTarget(new B.Vector3(lookAt.x, height * .93, lookAt.z));
         const initial = { position: camera.position.clone(), rotation: camera.rotation.clone(), fov: camera.fov };
         const pressed = new Set(); let drag = null;
         function move(forward, right) {

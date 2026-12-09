@@ -1,11 +1,92 @@
-.room3d-panel{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:10px 18px;background:linear-gradient(180deg,#202a35,#18212b);color:#e3eaf0;font:13px/1.2 system-ui,sans-serif;box-shadow:0 2px 12px #0004;z-index:3}
-.room3d-panel label{font-weight:650;color:#b8c6d5;white-space:nowrap}
-.room3d-control,.room3d-number,.room3d-panel input[type=range]{height:34px;border:1px solid #65768a;border-radius:8px;background:#101a25;color:#f5f8fb;padding:0 9px;font:600 13px system-ui,sans-serif}
-.room3d-number{width:78px}.room3d-panel input[type=range]{width:112px;padding:0;accent-color:#59c8f2}
-.room3d-panel select:focus,.room3d-panel input:focus{outline:2px solid #55c5ee;outline-offset:1px}
-.room3d-divider{width:1px;height:26px;background:#536476;margin:0 2px}
-.room3d-toggle{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #536476;border-radius:8px;background:#101a25;color:#dce8f2;cursor:pointer;user-select:none}
-.room3d-toggle input{accent-color:#55c5ee}.room3d-save{height:34px;padding:0 13px;border:1px solid #55c5ee;border-radius:8px;background:#23769d;color:#fff;font:700 13px system-ui,sans-serif;cursor:pointer}
-.room3d-save:hover,.room3d-toggle:hover{background:#2c8bb7}.room3d-value{min-width:50px;color:#fff;font-variant-numeric:tabular-nums}.room3d-quality-note{color:#8fa5b8;font-size:11px}
-@media(max-width:900px){.room3d-panel{gap:6px;padding:7px 9px;font-size:12px}.room3d-control,.room3d-number,.room3d-panel input[type=range],.room3d-save{height:31px;font-size:12px}.room3d-panel input[type=range]{width:86px}.room3d-divider{display:none}}
+body:has(.room3d-overlay) { overflow: hidden; }
+.room3d-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    background: #1d2631;
+    flex-shrink: 0;
+}
+.room3d-header [data-name] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room3d-header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.room3d-header .cad-secondary { padding: 7px 12px; }
+.room3d-credits { font-size: 12px; color: #acc1d7; }
+.room3d-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.room3d-viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.room3d-status { position: absolute; top: 14px; left: 14px; padding: 8px 12px; border-radius: 6px; background: #101722e8; }
+.room3d-interior-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px 12px;
+    max-height: 37vh;
+    overflow-y: auto;
+    padding: 9px 16px;
+    background: linear-gradient(#202a35, #18212b);
+    color: #e3eaf0;
+    box-shadow: 0 2px 10px #0004;
+    font: 12px/1.2 system-ui, sans-serif;
+    z-index: 3;
+}
+.room3d-interior-panel[hidden] { display: none; }
+.room3d-field { display: grid; gap: 4px; font-weight: 650; color: #c7d5e3; white-space: nowrap; min-width: 0; }
+.room3d-interior-panel select, .room3d-interior-panel input[type=number] {
+    height: 33px;
+    padding: 0 8px;
+    font: 600 13px system-ui, sans-serif;
+    border: 1px solid #5e6e84;
+    border-radius: 6px;
+    background: #121c27;
+    color: #f5f8fb;
+}
+.room3d-interior-panel #room3d-pattern { max-width: 165px; }
+.room3d-interior-panel .room3d-number { width: 66px; }
+.room3d-range { display: flex; align-items: center; gap: 5px; height: 33px; }
+.room3d-range input { width: 82px; accent-color: #60c1ec; }
+.room3d-range output { min-width: 35px; font-variant-numeric: tabular-nums; }
+.room3d-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.room3d-toggle, .room3d-save {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 33px;
+    padding: 0 8px;
+    border: 1px solid #5e6e84;
+    border-radius: 6px;
+    color: white;
+    cursor: pointer;
+    font: 600 12px system-ui, sans-serif;
+}
+.room3d-toggle { background: #121c27; }
+.room3d-toggle input { accent-color: #60c1ec; }
+.room3d-save { background: #236d90; }
+.room3d-controls {
+    position: absolute;
+    left: 50%;
+    bottom: 15px;
+    z-index: 2;
+    transform: translateX(-50%);
+    max-width: calc(100% - 16px);
+    width: max-content;
+}
+.room3d-control-buttons { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.room3d-control-buttons button {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 9px;
+    border: 1px solid #7e91a4;
+    border-radius: 7px;
+    background: #202d3eea;
+    color: #fff;
+    font: 600 15px system-ui, sans-serif;
+    cursor: pointer;
+}
+.room3d-control-buttons button:last-child { font-size: 12px; }
+.room3d-control-buttons button:is(:hover, :focus-visible) { background: #435b77; }
+@media (max-width: 680px) {
+    .room3d-header { padding: 6px 8px; gap: 7px; }
+    .room3d-header-actions { gap: 6px; }
+    .room3d-interior-panel { padding: 8px; gap: 8px; }
+    .room3d-controls { bottom: 8px; }
+}
 
