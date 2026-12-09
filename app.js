@@ -4169,18 +4169,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const light=new B.PointLight('ceilingLight',new B.Vector3(cx,height-.22,cz),scene);
                 light.intensity=.05;light.diffuse=new B.Color3(1,.91,.8);light.range=18;
                 function material(name,color,roughness){const m=new B.PBRMaterial(name,scene);m.albedoColor=B.Color3.FromHexString(color);m.roughness=roughness;m.metallic=0;return m;}
-                const wall=material('wall','#ededeb',.96),ceiling=material('ceiling','#fafafa',blueprintState.ceilingFinish==='glossy'?.2:.93),floor=material('floor','#ffffff',.72);
+                const wall=material('wall','#ffffff',.98),ceiling=material('ceiling','#fafafa',blueprintState.ceilingFinish==='glossy'?.2:.93),floor=material('floor','#ffffff',.72);
                 const baseSceneColor=new B.Color4(.77,.78,.79,1),nightSceneColor=new B.Color4(.018,.027,.05,1);
                 // Текстуры генерируются локально и не требуют внешних изображений.
                 function makeTexture(name,size,paint){const texture=new B.DynamicTexture(name,{width:size,height:size},scene,false);const ctx=texture.getContext();paint(ctx,size);texture.update();texture.wrapU=B.Texture.WRAP_ADDRESSMODE;texture.wrapV=B.Texture.WRAP_ADDRESSMODE;return texture;}
                 let seed=3417;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-                wall.albedoTexture=makeTexture('plaster',512,(ctx,n)=>{ctx.fillStyle='#dededb';ctx.fillRect(0,0,n,n);for(let i=0;i<24000;i++){const shade=Math.floor(110+random()*100);ctx.fillStyle=`rgba(${shade},${shade},${shade},${random()*.08})`;ctx.fillRect(random()*n,random()*n,1+random()*2,1+random()*2);}});
+                wall.albedoTexture=makeTexture('plaster',512,(ctx,n)=>{ctx.fillStyle='#f8f8f6';ctx.fillRect(0,0,n,n);for(let i=0;i<24000;i++){const shade=Math.floor(210+random()*40);ctx.fillStyle=`rgba(${shade},${shade},${shade},${random()*.035})`;ctx.fillRect(random()*n,random()*n,1+random()*2,1+random()*2);}});
                 floor.albedoTexture=makeTexture('parquet',1024,(ctx,n)=>{ctx.fillStyle='#b79873';ctx.fillRect(0,0,n,n);const rows=8,rowH=n/rows;for(let row=0;row<rows;row++){const offset=row%2?256:0;for(let x=-offset;x<n;x+=512){const shade=Math.floor(165+random()*25);ctx.fillStyle=`rgb(${shade+24},${shade},${Math.floor(shade*.75)})`;ctx.fillRect(x,row*rowH,511,rowH-1);ctx.strokeStyle='rgba(64,43,29,.28)';ctx.lineWidth=2;ctx.strokeRect(x,row*rowH,512,rowH);for(let k=0;k<24;k++){const y=row*rowH+random()*rowH;ctx.strokeStyle=`rgba(92,62,41,${.02+random()*.07})`;ctx.lineWidth=.5+random();ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+160,y-3+random()*6,x+350,y-3+random()*6,x+512,y);ctx.stroke();}}}});
                 // Текстуры Poly Haven (CC0); до загрузки используются резервные материалы.
                 function applyDownloadedTexture(mat,slot,url,strength){
                     const texture=new B.Texture(url,scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{mat[slot]=texture;if(mat===floor && slot==='albedoTexture'){mat.emissiveTexture=texture;mat.emissiveColor=new B.Color3(.16,.16,.16);}if(strength!==undefined)texture.level=strength;},()=>{texture.dispose();});
                 }
-                applyDownloadedTexture(wall,'albedoTexture','textures/wall.jpg');
+                // Стены должны оставаться белыми; используем только нормаль
+                // штукатурки, без серой цветовой карты.
                 applyDownloadedTexture(wall,'bumpTexture','textures/wall-normal.jpg',.32);
                 applyDownloadedTexture(floor,'albedoTexture','textures/parquet-chevron.jpg');
                 applyDownloadedTexture(floor,'bumpTexture','textures/parquet-chevron-normal.jpg',.45);
