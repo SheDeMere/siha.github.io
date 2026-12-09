@@ -145,32 +145,116 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         const DEFAULT_LAMP_VARIANTS_CATALOG = {
             gx53: {
                 title: 'GX53 — Встраиваемые споты',
-                defaultVariantId: 'gx53_white',
+                defaultVariantId: 'gx53_ourlight_dr55_black',
                 items: [
                     {
-                        id: 'gx53_white',
-                        name: 'GX53 Белый матовый (10W)',
-                        desc: 'Ультратонкий корпус, ровный рассеянный свет 4000K',
+                        id: 'gx53_ourlight_dr55_black',
+                        name: 'OurLight DR55 чёрный (10W)',
+                        desc: 'Круглый встраиваемый спот GX53, матовый чёрный корпус',
                         unit: 'шт',
                         price: 450,
                         isBasePriceLinked: true,
-                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/498971.webp'
+                        img: 'catalog/gx53/01-ourlight-dr55-10w-black.png'
                     },
                     {
-                        id: 'gx53_black',
-                        name: 'GX53 Чёрный матовый (10W)',
-                        desc: 'Контрастный акцент для современных интерьеров',
+                        id: 'gx53_leader_36w',
+                        name: 'Leader GX53 36W',
+                        desc: 'Встраиваемая круглая модель с декоративным металлическим кольцом',
                         unit: 'шт',
                         price: 550,
-                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/498969.webp'
+                        img: 'catalog/gx53/02-leader-36w.png'
                     },
                     {
-                        id: 'gx53_gold',
-                        name: 'GX53 Сатин / Шампань (12W)',
-                        desc: 'Мягкий металлический отблеск с диммируемой лампой',
+                        id: 'gx53_leader_white_open',
+                        name: 'Leader белый открытый',
+                        desc: 'Белый встраиваемый корпус GX53 с пружинными фиксаторами',
                         unit: 'шт',
-                        price: 650,
-                        img: 'https://cdn.basicdecor.ru/files/media/product_pictures/1000/1000/498973.webp'
+                        price: 500,
+                        img: 'catalog/gx53/03-leader-white-open.png'
+                    },
+                    {
+                        id: 'gx53_ourlight_15w_black',
+                        name: 'OurLight 15W чёрный',
+                        desc: 'Тонкий чёрный спот для ровного общего освещения',
+                        unit: 'шт', price: 550,
+                        img: 'catalog/gx53/04-ourlight-15w-black.png'
+                    },
+                    {
+                        id: 'gx53_leader_black_open',
+                        name: 'Leader чёрный открытый',
+                        desc: 'Чёрный корпус GX53 с посадочным кольцом и пружинами',
+                        unit: 'шт', price: 550,
+                        img: 'catalog/gx53/05-leader-black-open.png'
+                    },
+                    {
+                        id: 'gx53_leader_crystal',
+                        name: 'Leader GX53 Crystal',
+                        desc: 'Декоративный хрустальный рассеиватель для акцентного света',
+                        unit: 'шт', price: 650,
+                        img: 'catalog/gx53/06-leader-gx53-crystal.png'
+                    },
+                    {
+                        id: 'gx53_white_round_springs',
+                        name: 'Круглый белый на пружинах',
+                        desc: 'Белый металлический встраиваемый спот GX53',
+                        unit: 'шт', price: 450,
+                        img: 'catalog/gx53/07-white-round-metal-springs.png'
+                    },
+                    {
+                        id: 'gx53_black_round_springs',
+                        name: 'Круглый чёрный на пружинах',
+                        desc: 'Чёрный металлический встраиваемый спот GX53',
+                        unit: 'шт', price: 500,
+                        img: 'catalog/gx53/08-black-round-metal-springs.png'
+                    },
+                    {
+                        id: 'gx53_ledspower_white_black',
+                        name: 'LEDspower R02BW',
+                        desc: 'Белый рассеиватель и чёрное основание, посадка GX53',
+                        unit: 'шт', price: 600,
+                        img: 'catalog/gx53/09-ledspower-gx53-r02bw.png'
+                    },
+                    {
+                        id: 'gx53_ledspower_black_white',
+                        name: 'LEDspower R02WB',
+                        desc: 'Чёрный рассеиватель и белое основание, посадка GX53',
+                        unit: 'шт', price: 600,
+                        img: 'catalog/gx53/10-ledspower-gx53-r02wb.png'
+                    },
+                    {
+                        id: 'gx53_feron_dl3102_black',
+                        name: 'Feron DL3102 чёрный',
+                        desc: 'Глубокий чёрный корпус с мягким рассеянным светом',
+                        unit: 'шт', price: 700,
+                        img: 'catalog/gx53/11-feron-dl3102-black.png'
+                    },
+                    {
+                        id: 'gx53_feron_dl3301_black',
+                        name: 'Feron DL3301 чёрный',
+                        desc: 'Декоративный спот с прозрачным оптическим рассеивателем',
+                        unit: 'шт', price: 800,
+                        img: 'catalog/gx53/12-feron-dl3301-black.png'
+                    },
+                    {
+                        id: 'gx53_feron_dl2811_silver',
+                        name: 'Feron DL2811 серебро',
+                        desc: 'Поворотный серебристый встраиваемый спот',
+                        unit: 'шт', price: 900,
+                        img: 'catalog/gx53/13-feron-dl2811-silver.png'
+                    },
+                    {
+                        id: 'gx53_feron_dl2811_black',
+                        name: 'Feron DL2811 чёрный',
+                        desc: 'Поворотный чёрный встраиваемый спот',
+                        unit: 'шт', price: 900,
+                        img: 'catalog/gx53/14-feron-dl2811-black.png'
+                    },
+                    {
+                        id: 'gx53_ourlight_10w_white',
+                        name: 'OurLight 10W белый',
+                        desc: 'Белый ультратонкий светильник GX53 с ровным светом',
+                        unit: 'шт', price: 450,
+                        img: 'catalog/gx53/15-ourlight-10w-white.png'
                     }
                 ]
             },

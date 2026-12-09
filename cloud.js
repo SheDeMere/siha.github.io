@@ -274,7 +274,24 @@ let resolveCloudAccessKeys;
                             BASE_SHARED_FABRICS = data.fabricsCatalog.map(item => ({ ...item, badge: '' }));
                         }
                         if (data.lampCatalog && data.lampCatalog.gx53 && data.lampCatalog.tube && data.lampCatalog.track) {
-                            BASE_SHARED_LAMPS = data.lampCatalog;
+                            // Keep newly bundled catalog models available even when an older
+                            // Firebase snapshot still contains the previous shorter catalog.
+                            // Existing cloud entries win by id, so administrator edits remain intact.
+                            const bundled = window.DEFAULT_LAMP_VARIANTS_CATALOG || {};
+                            BASE_SHARED_LAMPS = ['gx53', 'tube', 'track'].reduce((catalog, key) => {
+                                const remoteCategory = data.lampCatalog[key] || {};
+                                const bundledCategory = bundled[key] || {};
+                                const merged = new Map();
+                                [...(bundledCategory.items || []), ...(remoteCategory.items || [])].forEach(item => {
+                                    if (item && item.id) merged.set(item.id, item);
+                                });
+                                catalog[key] = {
+                                    ...bundledCategory,
+                                    ...remoteCategory,
+                                    items: Array.from(merged.values())
+                                };
+                                return catalog;
+                            }, {});
                         }
                         if (Array.isArray(data.curtainsCatalog) && data.curtainsCatalog.length > 0) {
                             BASE_SHARED_CURTAINS = data.curtainsCatalog;
