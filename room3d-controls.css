@@ -1,2 +1,11 @@
-.room3d-controls{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:calc(100% - 24px);font:12px sans-serif}.room3d-control-hint{padding:7px 12px;border-radius:8px;background:#101722d9;color:#dfe7ef;text-align:center}.room3d-control-buttons{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}.room3d-control-buttons button{min-width:40px;height:38px;padding:0 12px;border:1px solid #718092;border-radius:8px;background:#202d3eea;color:#fff;font:600 16px sans-serif;cursor:pointer}.room3d-control-buttons button:last-child{font-size:12px}.room3d-control-buttons button:hover,.room3d-control-buttons button:focus-visible{background:#465b77;outline:2px solid #b1c6f0}@media(max-width:600px){.room3d-controls{bottom:8px;width:100%}.room3d-control-hint{font-size:10px}.room3d-control-buttons button{height:34px;min-width:35px}}
+.room3d-panel{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:10px 18px;background:linear-gradient(180deg,#202a35,#18212b);color:#e3eaf0;font:13px/1.2 system-ui,sans-serif;box-shadow:0 2px 12px #0004;z-index:3}
+.room3d-panel label{font-weight:650;color:#b8c6d5;white-space:nowrap}
+.room3d-control,.room3d-number,.room3d-panel input[type=range]{height:34px;border:1px solid #65768a;border-radius:8px;background:#101a25;color:#f5f8fb;padding:0 9px;font:600 13px system-ui,sans-serif}
+.room3d-number{width:78px}.room3d-panel input[type=range]{width:112px;padding:0;accent-color:#59c8f2}
+.room3d-panel select:focus,.room3d-panel input:focus{outline:2px solid #55c5ee;outline-offset:1px}
+.room3d-divider{width:1px;height:26px;background:#536476;margin:0 2px}
+.room3d-toggle{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #536476;border-radius:8px;background:#101a25;color:#dce8f2;cursor:pointer;user-select:none}
+.room3d-toggle input{accent-color:#55c5ee}.room3d-save{height:34px;padding:0 13px;border:1px solid #55c5ee;border-radius:8px;background:#23769d;color:#fff;font:700 13px system-ui,sans-serif;cursor:pointer}
+.room3d-save:hover,.room3d-toggle:hover{background:#2c8bb7}.room3d-value{min-width:50px;color:#fff;font-variant-numeric:tabular-nums}.room3d-quality-note{color:#8fa5b8;font-size:11px}
+@media(max-width:900px){.room3d-panel{gap:6px;padding:7px 9px;font-size:12px}.room3d-control,.room3d-number,.room3d-panel input[type=range],.room3d-save{height:31px;font-size:12px}.room3d-panel input[type=range]{width:86px}.room3d-divider{display:none}}
 
