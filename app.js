@@ -255,7 +255,27 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         desc: 'Белый ультратонкий светильник GX53 с ровным светом',
                         unit: 'шт', price: 450,
                         img: 'catalog/gx53/15-ourlight-10w-white.png'
-                    }
+                    },
+                    { id: 'gx53_new_16', name: 'Maytoni DL130-GX53-B ORB', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1590, img: 'catalog/gx53/16-maytoni-dl130-gx53-b.png' },
+                    { id: 'gx53_new_17', name: 'Maytoni DL130-GX53-W ORB', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1590, img: 'catalog/gx53/17-maytoni-dl130-gx53-w.png' },
+                    { id: 'gx53_new_18', name: 'Maytoni DL130-GX53-MG ORB', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1590, img: 'catalog/gx53/18-maytoni-dl130-gx53-mg.png' },
+                    { id: 'gx53_new_19', name: 'Maytoni DL086-GX53-RD-B HOOP', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1200, img: 'catalog/gx53/19-maytoni-dl086-gx53-rd-b.png' },
+                    { id: 'gx53_new_20', name: 'Maytoni DL086-GX53-RD-W HOOP', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1200, img: 'catalog/gx53/20-maytoni-dl086-gx53-rd-w.png' },
+                    { id: 'gx53_new_21', name: 'Maytoni DL086-GX53-SQ-B HOOP', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1200, img: 'catalog/gx53/21-maytoni-dl086-gx53-sq-b.png' },
+                    { id: 'gx53_new_22', name: 'Maytoni DL086-GX53-SQ-W HOOP', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1200, img: 'catalog/gx53/22-maytoni-dl086-gx53-sq-w.png' },
+                    { id: 'gx53_new_23', name: 'Maytoni DL027-GX53-B SLIM', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1190, img: 'catalog/gx53/23-maytoni-dl027-gx53-b.png' },
+                    { id: 'gx53_new_24', name: 'Maytoni DL027-GX53-W SLIM', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1190, img: 'catalog/gx53/24-maytoni-dl027-gx53-w.png' },
+                    { id: 'gx53_new_25', name: 'Feron 29715 DL388', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 382, img: 'catalog/gx53/25-feron-29715.png' },
+                    { id: 'gx53_new_26', name: 'Feron 29717 DL393', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 364, img: 'catalog/gx53/26-feron-29717.png' },
+                    { id: 'gx53_new_27', name: 'Feron 41284 HL453', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 657, img: 'catalog/gx53/27-feron-41284.png' },
+                    { id: 'gx53_new_28', name: 'Feron 41285 HL453', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 623, img: 'catalog/gx53/28-feron-41285.png' },
+                    { id: 'gx53_new_29', name: 'Maytoni DL019-GX53-B INTRO', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1680, img: 'catalog/gx53/29-maytoni-dl019-gx53-b.png' },
+                    { id: 'gx53_new_30', name: 'Maytoni DL019-GX53-W INTRO', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1680, img: 'catalog/gx53/30-maytoni-dl019-gx53-w.png' },
+                    { id: 'gx53_new_31', name: 'Maytoni DL126-GX53-B SHARE', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1190, img: 'catalog/gx53/31-maytoni-dl126-gx53-b.png' },
+                    { id: 'gx53_new_32', name: 'Maytoni DL126-GX53-W SHARE', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1190, img: 'catalog/gx53/32-maytoni-dl126-gx53-w.png' },
+                    { id: 'gx53_new_33', name: 'Arte Lamp A2264PL-1WH IMAI', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1260, img: 'catalog/gx53/33-arte-lamp-a2264pl-1wh.png' },
+                    { id: 'gx53_new_34', name: 'Arte Lamp A4513PL-1BK ATIK', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1200, img: 'catalog/gx53/34-arte-lamp-a4513pl-1bk.png' },
+                    { id: 'gx53_new_35', name: 'Maytoni DL144-GX53-B INTRO', desc: 'Встраиваемый светильник под лампу GX53', unit: 'шт', price: 1890, img: 'catalog/gx53/35-maytoni-dl144-gx53-b.png' }
                 ]
             },
             tube: {
@@ -330,6 +350,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && parsed.gx53 && parsed.tube && parsed.track) {
+                        // Existing installations keep their catalog edits, while newly bundled
+                        // GX53 models appear even when an older catalog is saved locally.
+                        if (!Array.isArray(parsed.gx53.items)) parsed.gx53.items = [];
+                        const knownIds = new Set(parsed.gx53.items.map(item => item.id));
+                        DEFAULT_LAMP_VARIANTS_CATALOG.gx53.items.forEach(item => {
+                            if (item.id.startsWith('gx53_new_') && !knownIds.has(item.id)) {
+                                parsed.gx53.items.push({ ...item });
+                            }
+                        });
                         return parsed;
                     }
                 }
