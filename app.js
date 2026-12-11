@@ -5012,6 +5012,27 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.fillText('R ' + Math.round(item.outerRadiusM * 100) + ' см', 0, -outer - 5);
                         ctx.textBaseline = 'top';
                         ctx.fillText('R ' + Math.round(item.innerRadiusM * 100) + ' см', 0, 5);
+                        const gap = outer - inner;
+                        const gapX = Math.cos(Math.PI / 4);
+                        const gapY = Math.sin(Math.PI / 4);
+                        const mark = (radius) => {
+                            const x = gapX * radius, y = gapY * radius;
+                            ctx.moveTo(x - gapY * 5, y + gapX * 5);
+                            ctx.lineTo(x + gapY * 5, y - gapX * 5);
+                        };
+                        ctx.strokeStyle = '#f2cf72';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(gapX * inner, gapY * inner);
+                        ctx.lineTo(gapX * outer, gapY * outer);
+                        mark(inner);
+                        mark(outer);
+                        ctx.stroke();
+                        ctx.font = '600 12px sans-serif';
+                        ctx.textAlign = 'left';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = '#f2cf72';
+                        ctx.fillText('Отступ ' + Math.round(gap / blueprintState.pxPerMeter * 100) + ' см', gapX * (inner + outer) / 2 + 8, gapY * (inner + outer) / 2);
                         for (const [x, color] of [[outer, '#69cce9'], [-inner, '#f2cf72']]) {
                             ctx.beginPath();
                             ctx.arc(x, 0, 7, 0, Math.PI * 2);
