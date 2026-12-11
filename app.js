@@ -4055,6 +4055,32 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if(maxY-minY>1)handles.push({axis:'height',x:(minX+maxX)/2,y:maxY,sizeCm:(maxY-minY)/blueprintState.pxPerMeter*100});
             return handles;
         }
+        function blueprintLedWallDimensions(room, segments=roomLedSegments(room)) {
+            if(!segments.length)return [];
+            const points=segments.flat(),xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+            const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+            const midpoint=(matches,axis)=>matches.reduce((sum,p)=>sum+p[axis],0)/matches.length;
+            const anchors=[
+                {side:'top',from:{x:midpoint(points.filter(p=>Math.abs(p.y-minY)<.5),'x'),y:minY},dx:0,dy:-1},
+                {side:'right',from:{x:maxX,y:midpoint(points.filter(p=>Math.abs(p.x-maxX)<.5),'y')},dx:1,dy:0},
+                {side:'bottom',from:{x:midpoint(points.filter(p=>Math.abs(p.y-maxY)<.5),'x'),y:maxY},dx:0,dy:1},
+                {side:'left',from:{x:minX,y:midpoint(points.filter(p=>Math.abs(p.x-minX)<.5),'y')},dx:-1,dy:0}
+            ];
+            return anchors.flatMap(({side,from,dx,dy})=>{
+                let nearest=Infinity;
+                const vertices=room.vertices;
+                for(let i=0;i<vertices.length;i++){
+                    const a=vertices[i],b=vertices[(i+1)%vertices.length];
+                    const ex=b.x-a.x,ey=b.y-a.y,den=dx*ey-dy*ex;
+                    if(Math.abs(den)<1e-8)continue;
+                    const rx=a.x-from.x,ry=a.y-from.y;
+                    const distance=(rx*ey-ry*ex)/den;
+                    const alongWall=(rx*dy-ry*dx)/den;
+                    if(distance>=-1e-6&&alongWall>=-1e-6&&alongWall<=1+1e-6)nearest=Math.min(nearest,Math.max(0,distance));
+                }
+                return Number.isFinite(nearest)?[{side,from,to:{x:from.x+dx*nearest,y:from.y+dy*nearest},distanceCm:Math.round(nearest/blueprintState.pxPerMeter*1000)/10}]:[];
+            });
+        }
         function roomLedColor(room){return {warm:'#ffb766',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ffdba0';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
@@ -4927,17 +4953,33 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.font='bold 10px sans-serif';const tw=ctx.measureText(label).width+8,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
                     ctx.fillStyle='#121c28';ctx.fillRect(mx-tw/2,my-8,tw,16);ctx.fillStyle='#ffd6ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);ctx.restore();
                 };
+                const drawLedWallDimension=({from,to,distanceCm})=>{
+                    const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
+                    const nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
+                    const shift=14,p1={x:from.x+nx*shift,y:from.y+ny*shift},p2={x:to.x+nx*shift,y:to.y+ny*shift};
+                    ctx.save();ctx.strokeStyle='#f2c975';ctx.fillStyle='#f2c975';ctx.lineWidth=1;ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(from.x,from.y);ctx.lineTo(p1.x+nx*5,p1.y+ny*5);
+                    ctx.moveTo(to.x,to.y);ctx.lineTo(p2.x+nx*5,p2.y+ny*5);
+                    ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+                    for(const p of [p1,p2]){ctx.moveTo(p.x-nx*5,p.y-ny*5);ctx.lineTo(p.x+nx*5,p.y+ny*5);}
+                    ctx.stroke();
+                    const label=`${distanceCm} см`,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
+                    ctx.font='bold 10px sans-serif';const tw=ctx.measureText(label).width+8;
+                    ctx.fillStyle='#182a35';ctx.fillRect(mx-tw/2,my-8,tw,16);
+                    ctx.fillStyle='#ffdda1';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);
+                    ctx.restore();
+                };
                 ctx.save();
                 ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;
                 ledSegmentsForPlan.forEach(([a,b], ledIndex)=>{
                     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-                    // Показываем заданный размер рисунка, а не длину отдельного
-                    // отрезка (у рамки и параллельных линий они разные).
-                    const actualCm=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/blueprintState.pxPerMeter*10)/10;
+                    const actualCm=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/blueprintState.pxPerMeter*1000)/10;
                     ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;
                     drawLedCadDimension(a,b,`${actualCm} см`,ledIndex%2===0?1:-1);
                 });
                 ctx.restore();
+                if(isSelectedRoom)blueprintLedWallDimensions(room,ledSegmentsForPlan).forEach(drawLedWallDimension);
                 if (room.lightPattern && room.lightPattern !== 'none' && ledSegmentsForPlan.length) {
                     const configuredHeightCm=Number(room.lightHeightCm)||0;
                     const info=`ЛЕНТА · ширина: ${configuredLedCm>0?configuredLedCm:'авто'} см · высота: ${configuredHeightCm>0?configuredHeightCm:'авто'} см · отступ: ${blueprintLedOffsetCm(room)} см`;
