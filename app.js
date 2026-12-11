@@ -3967,7 +3967,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             pxPerMeter: 80,
             activeBlueprintId: null,
             roomHeightCm: 270,
-            ceilingFinish: 'matte', lightPattern: 'none', lightTone: 'warm', lightLengthCm: 0, lightOffsetCm: 30
+            ceilingFinish: 'matte', lightPattern: 'none', lightTone: 'warm', lightLengthCm: 0, lightHeightCm: 0, lightOffsetCm: 30
         };
 
         // Старые функции редактируют активную комнату через те же свойства состояния.
@@ -3985,14 +3985,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 select.value=blueprintState.activeRoomId;
             }
             if(input) input.value=activeBlueprintRoom().name;
-            const room=activeBlueprintRoom(), ledLength=document.getElementById('bp-led-length'), ledOffset=document.getElementById('bp-led-offset');
+            const room=activeBlueprintRoom(), ledLength=document.getElementById('bp-led-length'), ledHeight=document.getElementById('bp-led-height'), ledOffset=document.getElementById('bp-led-offset');
             if(ledLength) ledLength.value=normalizeLedLengthCm(room.lightLengthCm)||'';
+            if(ledHeight) ledHeight.value=Number(room.lightHeightCm)||'';
             if(ledOffset) ledOffset.value=Number(room.lightOffsetCm)||30;
         }
         function updateBlueprintLedSettings() {
             const room=activeBlueprintRoom();
-            const length=document.getElementById('bp-led-length'), offset=document.getElementById('bp-led-offset');
+            const length=document.getElementById('bp-led-length'), height=document.getElementById('bp-led-height'), offset=document.getElementById('bp-led-offset');
             room.lightLengthCm=Math.max(0,Number(length?.value)||0);
+            room.lightHeightCm=Math.max(0,Number(height?.value)||0);
             room.lightOffsetCm=Math.max(0,Number(offset?.value)||0);
             drawBlueprintCanvas();
         }
@@ -4006,17 +4008,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const pts=room.vertices,pattern=room.lightPattern||'none';if(pattern==='none'||pts.length<3)return [];
             const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
             const offsetPx=Math.max(0,Number(room.lightOffsetCm)||30)/100*blueprintState.pxPerMeter;
-            // Отступ задаётся поперёк линий. Он не должен уменьшать их
-            // продольный размер: при ширине комнаты 400 см лента 400 см
-            // должна доходить от стены до стены.
             const maxH=Math.max(.05,1-2*offsetPx/Math.max(h,1));
-            const requested=normalizeLedLengthCm(room.lightLengthCm);
-            const requestedPx=requested>0?requested/100*blueprintState.pxPerMeter:Infinity;
-            const baseHorizontalSpan=.6;
-            const scaleX=requested>0?Math.min(1/baseHorizontalSpan,requestedPx/(baseHorizontalSpan*w)):1;
-            const scaleY=requested>0?Math.min(maxH,requestedPx/(baseHorizontalSpan*h)):maxH;
-            const point=(x,y)=>({x:left+(0.5+(x-.5)*scaleX)*w,y:top+(0.5+(y-.5)*scaleY)*h});
-            const lines=[];const add=(x1,y1,x2,y2)=>lines.push([point(x1,y1),point(x2,y2)]);
+            const requestedWidth=normalizeLedLengthCm(room.lightLengthCm);
+            const requestedHeight=Number(room.lightHeightCm)||0;
+            const lines=[];const add=(x1,y1,x2,y2)=>lines.push([{x:x1,y:y1},{x:x2,y:y2}]);
             const rect=(a,b,c,d)=>{add(a,b,c,b);add(c,b,c,d);add(c,d,a,d);add(a,d,a,b);};
             if(pattern==='line')add(.2,.5,.8,.5);
             if(pattern==='parallel'){add(.2,.38,.8,.38);add(.2,.62,.8,.62);}
@@ -4028,8 +4023,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if(pattern==='zigzag'){add(.12,.7,.32,.3);add(.32,.3,.5,.7);add(.5,.7,.68,.3);add(.68,.3,.88,.7);}
             if(pattern==='triple'){add(.16,.3,.84,.3);add(.16,.5,.84,.5);add(.16,.7,.84,.7);}
             if(pattern==='hexagon'){add(.3,.18,.7,.18);add(.7,.18,.86,.5);add(.86,.5,.7,.82);add(.7,.82,.3,.82);add(.3,.82,.14,.5);add(.14,.5,.3,.18);}
+            if(!lines.length)return [];
+            const points=lines.flat(),minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+            const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
+            const spanX=Math.max(maxX-minX,.001),spanY=maxY-minY;
+            // Размеры задают фактический габарит рисунка, включая рамки и фигуры.
+            // Пустое поле оставляет прежний автоматический размер.
+            const scaleX=requestedWidth>0?Math.min(1/spanX,requestedWidth/100*blueprintState.pxPerMeter/(spanX*w)):1;
+            const scaleY=requestedHeight>0&&spanY>0
+                ?Math.min(maxH/spanY,requestedHeight/100*blueprintState.pxPerMeter/(spanY*h))
+                :requestedWidth>0?Math.min(maxH,requestedWidth/100*blueprintState.pxPerMeter/(.6*h)):maxH;
+            const point=p=>({x:left+(0.5+(p.x-(minX+maxX)/2)*scaleX)*w,y:top+(0.5+(p.y-(minY+maxY)/2)*scaleY)*h});
+            const scaledLines=lines.map(([a,b])=>[point(a),point(b)]);
             // Разбиваем линии по пересечениям с контуром: для Г- и П-образных комнат лента остаётся внутри.
-            return lines.flatMap(([a,b])=>{const dx=b.x-a.x,dy=b.y-a.y,ts=[0,1];for(let i=0;i<pts.length;i++){const c=pts[i],d=pts[(i+1)%pts.length],ex=d.x-c.x,ey=d.y-c.y,den=dx*ey-dy*ex;if(Math.abs(den)<1e-8)continue;const t=((c.x-a.x)*ey-(c.y-a.y)*ex)/den,u=((c.x-a.x)*dy-(c.y-a.y)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1)ts.push(t);}ts.sort((x,y)=>x-y);const out=[];for(let i=0;i<ts.length-1;i++){const t=ts[i],v=ts[i+1],m=(t+v)/2;if(v-t>1e-7&&blueprintContainsPoint(pts,a.x+dx*m,a.y+dy*m))out.push([{x:a.x+dx*t,y:a.y+dy*t},{x:a.x+dx*v,y:a.y+dy*v}]);}return out;});
+            return scaledLines.flatMap(([a,b])=>{const dx=b.x-a.x,dy=b.y-a.y,ts=[0,1];for(let i=0;i<pts.length;i++){const c=pts[i],d=pts[(i+1)%pts.length],ex=d.x-c.x,ey=d.y-c.y,den=dx*ey-dy*ex;if(Math.abs(den)<1e-8)continue;const t=((c.x-a.x)*ey-(c.y-a.y)*ex)/den,u=((c.x-a.x)*dy-(c.y-a.y)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1)ts.push(t);}ts.sort((x,y)=>x-y);const out=[];for(let i=0;i<ts.length-1;i++){const t=ts[i],v=ts[i+1],m=(t+v)/2;if(v-t>1e-7&&blueprintContainsPoint(pts,a.x+dx*m,a.y+dy*m))out.push([{x:a.x+dx*t,y:a.y+dy*t},{x:a.x+dx*v,y:a.y+dy*v}]);}return out;});
         }
         function roomLedColor(room){return {warm:'#ffb766',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ffdba0';}
         function selectBlueprintRoom(id, redraw=true) {
@@ -4045,7 +4052,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function addBlueprintRoom() {
             const points=allBlueprintVertices(),ppm=blueprintState.pxPerMeter;
             const left=Math.max(...points.map(p=>p.x))+ppm*0.75,top=Math.min(...points.map(p=>p.y));
-            const room={id:'room_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name:'Комната '+(blueprintState.rooms.length+1),lightPattern:'none',lightTone:'warm',lightLengthCm:0,lightOffsetCm:30,vertices:[{x:left,y:top},{x:left+4*ppm,y:top},{x:left+4*ppm,y:top+3*ppm},{x:left,y:top+3*ppm}],items:[],diagonals:[]};
+            const room={id:'room_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name:'Комната '+(blueprintState.rooms.length+1),lightPattern:'none',lightTone:'warm',lightLengthCm:0,lightHeightCm:0,lightOffsetCm:30,vertices:[{x:left,y:top},{x:left+4*ppm,y:top},{x:left+4*ppm,y:top+3*ppm},{x:left,y:top+3*ppm}],items:[],diagonals:[]};
             blueprintState.rooms.push(room);blueprintState.activeRoomId=room.id;
             blueprintState.selectedDiagonalStartIdx=-1;renderBlueprintRoomControls();fitBlueprintRooms();
         }
@@ -4122,7 +4129,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         <option value="cool">6500 K · Холодный</option>
                     </select>
                 </label>
-                <label class="room3d-field">Размер, см <input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></label>
+                <label class="room3d-field">Ширина, см <input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></label>
+                <label class="room3d-field">Высота, см <input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></label>
                 <label class="room3d-field">Отступ, см <input id="room3d-offset" class="room3d-number" type="number" min="0" max="500"></label>
                 <label class="room3d-field">Качество
                     <select id="room3d-quality" class="room3d-control">
@@ -4154,14 +4162,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
             setSettingsOpen(!window.matchMedia('(max-width: 680px), (max-height: 490px)').matches);
             settingsButton.onclick = () => setSettingsOpen(panel.hidden);
-            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),offsetInput=panel.querySelector('#room3d-offset');
+            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height'),offsetInput=panel.querySelector('#room3d-offset');
             const qualitySelect=panel.querySelector('#room3d-quality'),sceneModeSelect=panel.querySelector('#room3d-scene-mode'),finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
-            lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';offsetInput.value=Number(room.lightOffsetCm)||30;
+            lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';offsetInput.value=Number(room.lightOffsetCm)||30;
             let refreshLed=null, refreshLighting=null;
-            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightOffsetCm=Math.max(0,Number(offsetInput.value)||0);drawBlueprintCanvas();if(refreshLed)refreshLed();if(refreshLighting)refreshLighting();};
+            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightHeightCm=Math.max(0,Number(heightInput.value)||0);room.lightOffsetCm=Math.max(0,Number(offsetInput.value)||0);renderBlueprintRoomControls();drawBlueprintCanvas();if(refreshLed)refreshLed();if(refreshLighting)refreshLighting();};
             patternSelect.addEventListener('change',updateLed);toneSelect.addEventListener('change',updateLed);
-            lengthInput.addEventListener('input',updateLed);offsetInput.addEventListener('input',updateLed);
+            lengthInput.addEventListener('input',updateLed);heightInput.addEventListener('input',updateLed);offsetInput.addEventListener('input',updateLed);
 
             document.body.appendChild(overlay);
             let closed=false,engine=null,disposeControls=null,setQuality=null,setSceneMode=null,setFinish=null,setBrightness=null,saveSnapshot=null;const close=()=>{closed=true;if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
@@ -4544,7 +4552,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.items = (found.items || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
             blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
             if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
-                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightOffsetCm:Number(room.lightOffsetCm)||30,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:Number(room.lightOffsetCm)||30,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
                 blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
             } else {
                 blueprintState.rooms=[{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];
@@ -4901,7 +4909,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 });
                 ctx.restore();
                 if (room.lightPattern && room.lightPattern !== 'none' && ledSegmentsForPlan.length) {
-                    const info=`ЛЕНТА · размер: ${configuredLedCm>0?configuredLedCm:'авто'} см · отступ: ${Number(room.lightOffsetCm)||30} см`;
+                    const configuredHeightCm=Number(room.lightHeightCm)||0;
+                    const info=`ЛЕНТА · ширина: ${configuredLedCm>0?configuredLedCm:'авто'} см · высота: ${configuredHeightCm>0?configuredHeightCm:'авто'} см · отступ: ${Number(room.lightOffsetCm)||30} см`;
                     ctx.save();ctx.font='bold 10px sans-serif';const iw=ctx.measureText(info).width+16;
                     const ix=Math.max(8,Math.min(canvas.width-iw-8,(Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2-iw/2));
                     const iy=Math.max(26,Math.min(...pts.map(p=>p.y))-30);
