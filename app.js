@@ -4081,7 +4081,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return Number.isFinite(nearest)?[{side,from,to:{x:from.x+dx*nearest,y:from.y+dy*nearest},distanceCm:Math.round(nearest/blueprintState.pxPerMeter*1000)/10}]:[];
             });
         }
-        function roomLedColor(room){return {warm:'#ffb766',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ffdba0';}
+        function roomLedColor(room){return {warm:'#ff9e45',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
             blueprintState.activeRoomId=id;blueprintState.selectedDiagonalStartIdx=-1;blueprintState.ledStart=null;
@@ -4377,7 +4377,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 ledMeshes.forEach(mesh=>{glow.removeIncludedOnlyMesh(mesh);mesh.dispose();});ledLights.forEach(light=>light.dispose());if(ledMaterialCurrent)ledMaterialCurrent.dispose();ledMeshes=[];ledLights=[];ledMaterialCurrent=null;
                 const ledSegments=roomLedSegments(room);
                 if(ledSegments.length){
-                    const ledMaterial=material('ledStrip',roomLedColor(room),.45),ledColor=B.Color3.FromHexString(roomLedColor(room));ledMaterialCurrent=ledMaterial;ledMaterial.emissiveColor=ledColor;ledMaterial.emissiveIntensity=.9;
+                    const ledMaterial=material('ledStrip',roomLedColor(room),.45);ledMaterialCurrent=ledMaterial;
                     // Срезы под углом дают общий ровный стык без торчащих концов.
                     const halfWidth=.0175;
                     function ledJoin(point,other,segmentIndex){
@@ -4421,18 +4421,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
-                        surface.albedoColor.copyFrom(ledColor);
-                        surface.emissiveColor.copyFrom(ledColor);
-                        surface.emissiveIntensity = 2.6 * ledPower;
+                        surface.albedoColor.copyFrom(ledColor.scale(.12 * ledPower));
+                        surface.emissiveColor.copyFrom(ledColor.scale(.68 * ledPower));
+                        surface.emissiveIntensity = 1;
                     }
                     for (const source of fixtureLights) {
                         source.setEnabled(fixtureEnabled && brightness > 0);
                         source.diffuse.copyFrom(ledColor);
                         source.intensity = 2.5 * brightness;
                     }
-                    lit.albedoColor.copyFrom(ledColor);
-                    lit.emissiveColor.copyFrom(ledColor);
-                    lit.emissiveIntensity = fixtureEnabled ? 2.9 * brightness : 0;
+                    const fixturePower = fixtureEnabled ? brightness : 0;
+                    lit.albedoColor.copyFrom(ledColor.scale(.12 * fixturePower));
+                    lit.emissiveColor.copyFrom(ledColor.scale(.68 * fixturePower));
+                    lit.emissiveIntensity = 1;
                     for (const mesh of [...ledMeshes, ...manualLedMeshes]) mesh.isVisible = ledEnabled;
                 };
                 refreshLighting = applyBrightness;
