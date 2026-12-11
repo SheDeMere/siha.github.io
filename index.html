@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261204-1">
+    <link rel="stylesheet" href="styles.css?v=20261211-1">
     <link rel="stylesheet" href="room3d-controls.css?v=2">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -91,12 +91,12 @@
                 <section class="cad-drawing" aria-label="Рабочее поле чертежа">
                     <div class="cad-drawing-bar"><div><span class="cad-drawing-dot"></span><strong>Модель</strong><span> / План помещения</span></div><span class="cad-drawing-scale">СЕТКА 10 СМ · ШАГ 1 СМ</span></div>
                     <div id="bp-2d-view" class="cad-canvas-wrap"><canvas id="blueprint-canvas" class="w-full h-full block cursor-crosshair" aria-label="План помещения. Выберите инструмент и работайте с чертежом."></canvas>
-                        <div class="cad-canvas-hint">Лента: две точки · поворот: нажмите на трек · размер: нажмите на подпись</div>
+                        <div class="cad-canvas-hint">Лента: две точки · рисунок LED: тяните точки ширины и высоты · размер стены: нажмите на подпись</div>
                         <div class="cad-zoom"><button type="button" onclick="changeBlueprintZoom(-20)" aria-label="Уменьшить масштаб">−</button><button type="button" onclick="resetBlueprintZoom()" title="Сбросить масштаб" id="bp-zoom-label">100%</button><button type="button" onclick="changeBlueprintZoom(20)" aria-label="Увеличить масштаб">+</button></div>
                     </div>
                     <div class="cad-statusbar"><span><i></i> ЧЕРТЁЖ ГОТОВ</span><span>Привязка: 1 см</span><span>Единицы: см</span></div>
                 </section>
-                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Свет / трубы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Отступ от края, см<input id="bp-led-offset" type="number" min="0" max="500" step="1" oninput="updateBlueprintLedSettings()"></label></div><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
+                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Свет / трубы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Готовый рисунок<select id="bp-led-pattern" onchange="updateBlueprintLedPreset(this.value)"><option value="none">Без линий</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option></select></label><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Отступ от края, см<input id="bp-led-offset" type="number" min="0" max="500" step="1" oninput="updateBlueprintLedSettings()"></label></div><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
             </div>
             <section class="cad-saved" aria-labelledby="bp-profile-owner-label"><div class="cad-saved-head"><div><span class="cad-kicker">БИБЛИОТЕКА ПРОЕКТОВ</span><h2 id="bp-profile-owner-label">Мои сохранённые чертежи</h2><p>Сохраняйте планы, чтобы вернуться к ним позже.</p></div><div class="cad-save-controls"><label class="cad-sr-only" for="blueprint-project-name">Название проекта</label><input type="text" id="blueprint-project-name" placeholder="Название объекта"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button></div></div><div id="saved-blueprints-list" class="cad-saved-list"></div></section>
         </main>
@@ -1261,7 +1261,7 @@
         });
       }
     </script>
-    <script src="app.js?v=20261211-3"></script>
+    <script src="app.js?v=20261211-4"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261209-3"></script>

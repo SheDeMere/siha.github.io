@@ -1386,7 +1386,9 @@ body.bg-stone-50 {
 .cad-led-properties { display:grid; gap:8px; margin:14px 0; padding:12px; border:1px solid #405565; border-radius:7px; background:#1b2731; }
 .cad-led-properties .cad-panel-label { color:#82d8ef; font-size:10px; letter-spacing:.08em; }
 .cad-led-properties label { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#b9c9d4; font-size:11px; }
-.cad-led-properties input { width:82px; height:30px; padding:0 7px; border:1px solid #526b7a; border-radius:5px; background:#111a22; color:#fff; font-weight:700; text-align:center; }
+.cad-led-properties input, .cad-led-properties select { width:82px; height:30px; padding:0 7px; border:1px solid #526b7a; border-radius:5px; background:#111a22; color:#fff; font-weight:700; text-align:center; }
+.cad-led-properties select { width:120px; text-align:left; }
+@media(max-width:1050px) { #blueprint-page-view .cad-properties .cad-led-properties { grid-column:1 / -1; } }
 .room3d-panel { display:grid !important; grid-template-columns:auto minmax(150px,1fr) auto minmax(150px,1fr) auto auto auto auto auto auto; align-items:center; gap:8px 10px !important; padding:10px 18px !important; overflow:auto; }
 
 /* Чертёжник должен прокручиваться на телефоне и в эмуляторе. Ранее
