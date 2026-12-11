@@ -5069,7 +5069,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                 });
                 const ledSegmentsForPlan = roomLedSegments(room);
-                const configuredLedCm=normalizeLedLengthCm(room.lightLengthCm);
                 const drawLedCadDimension=(a,b,label,side)=>{
                     const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<2)return;
                     const nx=-dy/len*(18+side*0),ny=dx/len*(18+side*0);
@@ -5109,15 +5108,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 });
                 ctx.restore();
                 if(isSelectedRoom)blueprintLedWallDimensions(room,ledSegmentsForPlan).forEach(drawLedWallDimension);
-                if (room.lightPattern && room.lightPattern !== 'none' && ledSegmentsForPlan.length) {
-                    const configuredHeightCm=Number(room.lightHeightCm)||0;
-                    const info=`ЛЕНТА · ширина: ${configuredLedCm>0?configuredLedCm:'авто'} см · высота: ${configuredHeightCm>0?configuredHeightCm:'авто'} см · отступ: ${blueprintLedOffsetCm(room)} см`;
-                    ctx.save();ctx.font='bold 10px sans-serif';const iw=ctx.measureText(info).width+16;
-                    const ix=Math.max(8,Math.min(canvas.width-iw-8,(Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2-iw/2));
-                    const iy=Math.max(26,Math.min(...pts.map(p=>p.y))-30);
-                    ctx.fillStyle='#182a35';ctx.fillRect(ix,iy,iw,18);ctx.strokeStyle='#e7a458';ctx.lineWidth=1;ctx.strokeRect(ix,iy,iw,18);
-                    ctx.fillStyle='#ffd39a';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(info,ix+iw/2,iy+9);ctx.restore();
-                }
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
                     for (const handle of blueprintLedResizeHandles(room, ledSegmentsForPlan)) {
