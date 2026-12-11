@@ -4683,7 +4683,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.tool = tool;
             blueprintState.ledStart = null;
             blueprintState.selectedDiagonalStartIdx = -1;
-            ['move', 'add_corner', 'diagonal', 'gx53', 'tube', 'track', 'rotate_track', 'led_strip', 'chandelier', 'pipe', 'erase'].forEach(t => {
+            ['move', 'add_corner', 'diagonal', 'gx53', 'tube', 'track', 'rotate_track', 'led_strip', 'ceiling_ring', 'chandelier', 'pipe', 'erase'].forEach(t => {
                 const btn = document.getElementById(`bp-tool-${t}`);
                 if (!btn) return;
                 btn.classList.toggle('is-active', t === tool);
@@ -4994,6 +4994,33 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.fillRect(13, -2, 12, 4);
                 } else if (item.type === 'led_strip') {
                     ctx.rotate(Number(item.angle)||0);const half=(Number(item.lengthM)||1)*blueprintState.pxPerMeter/2;ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-half,0);ctx.lineTo(half,0);ctx.stroke();
+                } else if (item.type === 'ceiling_ring') {
+                    const outer = item.outerRadiusM * blueprintState.pxPerMeter;
+                    const inner = item.innerRadiusM * blueprintState.pxPerMeter;
+                    ctx.strokeStyle = '#69cce9';
+                    ctx.lineWidth = 2;
+                    for (const radius of [outer, inner]) {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    if (isSelectedRoom) {
+                        ctx.font = '600 12px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'bottom';
+                        ctx.fillStyle = '#d6f3ff';
+                        ctx.fillText('R ' + Math.round(item.outerRadiusM * 100) + ' см', 0, -outer - 5);
+                        ctx.textBaseline = 'top';
+                        ctx.fillText('R ' + Math.round(item.innerRadiusM * 100) + ' см', 0, 5);
+                        for (const [x, color] of [[outer, '#69cce9'], [-inner, '#f2cf72']]) {
+                            ctx.beginPath();
+                            ctx.arc(x, 0, 7, 0, Math.PI * 2);
+                            ctx.fillStyle = color;
+                            ctx.fill();
+                            ctx.strokeStyle = '#161b22';
+                            ctx.stroke();
+                        }
+                    }
                 } else if (item.type === 'chandelier') {
                     ctx.beginPath();
                     ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -5161,13 +5188,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             function itemHit(item,pos){
+                if (item.type === 'ceiling_ring') {
+                    const distance = Math.hypot(item.x - pos.x, item.y - pos.y);
+                    return distance <= 16 || Math.abs(distance - item.outerRadiusM * blueprintState.pxPerMeter) <= 12 || Math.abs(distance - item.innerRadiusM * blueprintState.pxPerMeter) <= 12;
+                }
                 if(item.type==='track'||item.type==='led_strip'){
                     const half=(item.type==='track'?.4:(Number(item.lengthM)||1)/2)*blueprintState.pxPerMeter,angle=Number(item.angle)||0,dx=Math.cos(angle)*half,dy=Math.sin(angle)*half;
                     return distToSegment(pos.x,pos.y,item.x-dx,item.y-dy,item.x+dx,item.y+dy)<=12;
                 }
                 return Math.hypot(item.x-pos.x,item.y-pos.y)<=16;
             }
-            let pan = null;
+            let pan = null, ringResize = null;
             // На Android один тап по canvas может вызвать touchstart и
             // затем синтетический mousedown. Не обрабатываем его второй раз.
             let lastTouchAt = 0;
@@ -5199,6 +5230,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         if(![.25,.5,.75].every(t=>blueprintContainsPoint(pts,start.x+dx*t,start.y+dy*t))){showToast('Лента должна находиться внутри комнаты');return;}
                         blueprintState.items.push({type:'led_strip',x:(start.x+p.x)/2,y:(start.y+p.y)/2,lengthM:length/blueprintState.pxPerMeter,angle:Math.atan2(dy,dx)});drawBlueprintCanvas();}
                 } else if (blueprintState.tool === 'move') {
+                    for (let i = blueprintState.items.length - 1; i >= 0; i--) {
+                        const item = blueprintState.items[i];
+                        if (item.type !== 'ceiling_ring') continue;
+                        const ppm = blueprintState.pxPerMeter;
+                        if (Math.hypot(pos.x - (item.x + item.outerRadiusM * ppm), pos.y - item.y) <= 15) {
+                            ringResize = { item, radius: 'outerRadiusM' };
+                            return;
+                        }
+                        if (Math.hypot(pos.x - (item.x - item.innerRadiusM * ppm), pos.y - item.y) <= 15) {
+                            ringResize = { item, radius: 'innerRadiusM' };
+                            return;
+                        }
+                    }
                     const hitLabel = (blueprintState.wallLabelBounds || []).find(
                         b => pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h
                     );
@@ -5284,6 +5328,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             drawBlueprintCanvas();
                         }
                     }
+                } else if (blueprintState.tool === 'ceiling_ring') {
+                    if (!hitRoom || !blueprintContainsPoint(pts, pos.x, pos.y)) {
+                        showToast('Укажите центр круга внутри комнаты');
+                        return;
+                    }
+                    blueprintState.items.push({ type: 'ceiling_ring', x: snap(pos.x), y: snap(pos.y), innerRadiusM: .9, outerRadiusM: 1.5 });
+                    setBlueprintTool('move');
+                    showToast('Перетаскивайте цветные точки, чтобы изменить радиусы');
                 } else {
                     blueprintState.items.push({
                         type: blueprintState.tool,
@@ -5296,6 +5348,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             const onMove = (e) => {
                 if (pan) { if(e.cancelable)e.preventDefault(); const pos=getCoords(e),dx=pos.x-pan.x,dy=pos.y-pan.y; [...allBlueprintVertices(),...allBlueprintItems()].forEach(p=>{p.x+=dx;p.y+=dy;});pan=pos;drawBlueprintCanvas();return; }
+                if (ringResize) {
+                    if (e.cancelable) e.preventDefault();
+                    const pos = getCoords(e), item = ringResize.item;
+                    const radius = Math.round(Math.hypot(pos.x - item.x, pos.y - item.y) / blueprintState.pxPerMeter * 100) / 100;
+                    if (ringResize.radius === 'innerRadiusM') item.innerRadiusM = Math.max(.01, Math.min(radius, item.outerRadiusM - .01));
+                    else item.outerRadiusM = Math.max(item.innerRadiusM + .01, radius);
+                    drawBlueprintCanvas();
+                    return;
+                }
                 if (blueprintState.draggingVertexIdx === -1 && blueprintState.draggingItemIdx === -1 && !blueprintState.draggingPolygon) return;
                 if (e.cancelable) e.preventDefault();
                 const pos = getCoords(e);
@@ -5317,7 +5378,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onUp = () => {
-                pan=null; canvas.style.cursor='';
+                pan=null; ringResize=null; canvas.style.cursor='';
                 blueprintState.draggingVertexIdx = -1;
                 blueprintState.draggingItemIdx = -1;
                 blueprintState.draggingPolygon = null;

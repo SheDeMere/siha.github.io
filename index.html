@@ -83,6 +83,7 @@
                         <button type="button" id="bp-tool-track" onclick="setBlueprintTool('track')" class="cad-tool" aria-pressed="false" title="Трек"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v6H3zM7 9V6m10 3V6M7 15v3m10-3v3"/></svg><span>Трек</span></button>
                         <button type="button" id="bp-tool-rotate_track" onclick="setBlueprintTool('rotate_track')" class="cad-tool" aria-pressed="false" title="Нажмите на трек, чтобы повернуть на 45°"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 1-3-6M17 2v4h4"/></svg><span>Повернуть трек</span></button>
                         <button type="button" id="bp-tool-led_strip" onclick="setBlueprintTool('led_strip')" class="cad-tool" aria-pressed="false" title="Укажите начало и конец ленты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17 20 7M4 13v8M20 3v8"/></svg><span>LED-лента</span></button>
+                        <button type="button" id="bp-tool-ceiling_ring" onclick="setBlueprintTool('ceiling_ring')" class="cad-tool" aria-pressed="false" title="Двухуровневый круг"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg><span>Двойной круг</span></button>
                         <button type="button" id="bp-tool-chandelier" onclick="setBlueprintTool('chandelier')" class="cad-tool" aria-pressed="false" title="Люстра"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3.5 3.5m7 7L19 19m0-14-3.5 3.5m-7 7L5 19"/></svg><span>Люстра</span></button>
                         <button type="button" id="bp-tool-pipe" onclick="setBlueprintTool('pipe')" class="cad-tool" aria-pressed="false" title="Труба"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg><span>Труба</span></button>
                         <button type="button" id="bp-tool-erase" onclick="setBlueprintTool('erase')" class="cad-tool" aria-pressed="false" title="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 15 9-9 7 7-7 7H9l-5-5Zm5 5h11"/></svg><span>Удалить</span></button>
@@ -1260,7 +1261,7 @@
         });
       }
     </script>
-    <script src="app.js?v=20261209-4"></script>
+    <script src="app.js?v=20261211-1"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261209-3"></script>
