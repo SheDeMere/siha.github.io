@@ -182,6 +182,7 @@
             },
             setContour(active, brightness, color) {
                 for (const mesh of coveMeshes) mesh.setEnabled(active && brightness > 0);
+                cove.albedoColor.copyFrom(color);
                 cove.emissiveColor.copyFrom(color);
                 cove.emissiveIntensity = brightness * 1.55;
                 washMaterial.emissiveColor.copyFrom(color);

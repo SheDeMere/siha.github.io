@@ -4421,6 +4421,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
+                        surface.albedoColor.copyFrom(ledColor);
                         surface.emissiveColor.copyFrom(ledColor);
                         surface.emissiveIntensity = 2.6 * ledPower;
                     }
@@ -4429,6 +4430,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         source.diffuse.copyFrom(ledColor);
                         source.intensity = 2.5 * brightness;
                     }
+                    lit.albedoColor.copyFrom(ledColor);
                     lit.emissiveColor.copyFrom(ledColor);
                     lit.emissiveIntensity = fixtureEnabled ? 2.9 * brightness : 0;
                     for (const mesh of [...ledMeshes, ...manualLedMeshes]) mesh.isVisible = ledEnabled;
