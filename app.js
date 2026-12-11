@@ -4222,7 +4222,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     </select>
                 </label>
                 <label class="room3d-field">Ширина, см <span class="room3d-range"><input id="room3d-width-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить ширину рисунка"><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
-                <label class="room3d-field">Высота, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить высоту рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
+                <label class="room3d-field">Длина, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить длину рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Отступ, см <input id="room3d-offset" class="room3d-number" type="number" min="0" max="500"></label>
                 <label class="room3d-field">Качество
                     <select id="room3d-quality" class="room3d-control">
