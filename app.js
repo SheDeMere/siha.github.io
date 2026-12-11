@@ -4224,12 +4224,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 <label class="room3d-field">Ширина, см <span class="room3d-range"><input id="room3d-width-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить ширину рисунка"><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Длина, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить длину рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Отступ, см <input id="room3d-offset" class="room3d-number" type="number" min="0" max="500"></label>
-                <label class="room3d-field">Качество
-                    <select id="room3d-quality" class="room3d-control">
-                        <option value="low">Низкое</option><option value="high" selected>Высокое</option>
-                        <option value="photo">Презентационное</option>
-                    </select>
-                </label>
                 <label class="room3d-field">Сцена
                     <select id="room3d-scene-mode" class="room3d-control"><option value="day">День</option><option value="night">Ночь</option></select>
                 </label>
@@ -4256,7 +4250,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             settingsButton.onclick = () => setSettingsOpen(panel.hidden);
             const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height'),offsetInput=panel.querySelector('#room3d-offset');
             const widthSlider=panel.querySelector('#room3d-width-slider'),heightSlider=panel.querySelector('#room3d-height-slider');
-            const qualitySelect=panel.querySelector('#room3d-quality'),sceneModeSelect=panel.querySelector('#room3d-scene-mode'),finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
+            const sceneModeSelect=panel.querySelector('#room3d-scene-mode'),finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
             lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';offsetInput.value=blueprintLedOffsetCm(room);
             const syncLedSliders=()=>{
@@ -4296,9 +4290,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});room3dEngine=engine;
                 // Небольшие экраны получают облегчённый рендер, а презентационный
                 // режим использует больше сэмплов и сохраняет буфер для PNG-снимка.
-                const qualityDefaults={low:1.45,high:1,photo:.78};
-                const quality=qualitySelect.value||'high';
-                if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(qualityDefaults[quality]||1);
+                if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(.78);
                 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.77,.78,.79,1);
                 const ppm=blueprintState.pxPerMeter, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
                 if(pts.length<3)throw new Error('Для 3D необходимо не менее трёх углов.');
@@ -4490,7 +4482,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
                 });
-                qualitySelect.addEventListener('change',()=>setQuality(qualitySelect.value));
                 sceneModeSelect.addEventListener('change',()=>setSceneMode(sceneModeSelect.value));
                 finishSelect.value=['matte','satin','glossy'].includes(room.ceilingFinish)?room.ceilingFinish:'matte';
                 finishSelect.addEventListener('change',()=>setFinish(finishSelect.value));
@@ -4499,7 +4490,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
-                setBrightness(brightnessInput.value);setSceneMode(sceneModeSelect.value);setFinish(finishSelect.value);setQuality(qualitySelect.value);
+                setBrightness(brightnessInput.value);setSceneMode(sceneModeSelect.value);setFinish(finishSelect.value);setQuality('photo');
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();engine.runRenderLoop(()=>scene.render());
                 const resize=()=>{if(!closed)engine.resize();else window.removeEventListener('resize',resize);};window.addEventListener('resize',resize);
