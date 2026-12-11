@@ -4306,7 +4306,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const height=Math.max(2,Math.min(6,(blueprintState.roomHeightCm||270)/100));
                 // Камера располагается у вершины напротив самой длинной стены с окном.
                 const cameraEdges=pts.map((p,i)=>{const q=pts[(i+1)%pts.length];return {p,q,len:Math.hypot(q.x-p.x,q.z-p.z)};});
-                const windowWall=cameraEdges.reduce((best,e)=>e.len>best.len?e:best,cameraEdges[0]);
+                const roomOpenings=(room.items||[]).filter(item=>(item.type==='window'||item.type==='door')&&Number.isInteger(item.wallIdx)&&item.wallIdx>=0&&item.wallIdx<cameraEdges.length).map(item=>({type:item.type,wallIdx:item.wallIdx,t:item.t,widthCm:item.widthCm,flip:item.flip}));
+                const viewOpening=roomOpenings.find(item=>item.type==='window')||roomOpenings[0];
+                const windowWall=viewOpening ? cameraEdges[viewOpening.wallIdx] : cameraEdges.reduce((best,e)=>e.len>best.len?e:best,cameraEdges[0]);
                 const wx=(windowWall.p.x+windowWall.q.x)/2,wz=(windowWall.p.z+windowWall.q.z)/2;
                 const farthest=pts.reduce((best,p)=>Math.hypot(p.x-wx,p.z-wz)>Math.hypot(best.x-wx,best.z-wz)?p:best,pts[0]);
                 const cornerIndex=pts.indexOf(farthest), next=pts[(cornerIndex+1)%pts.length], prev=pts[(cornerIndex+pts.length-1)%pts.length];
@@ -4318,7 +4320,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const z=farthest.z+(next.z-farthest.z)/dl*distance+(prev.z-farthest.z)/dr*distance;
                     if(blueprintContainsPoint(pts.map(p=>({x:p.x,y:p.z})),x,z)){viewX=x;viewZ=z;break;}
                 }
-                if (windowWall.len > .2) {
+                if (!roomOpenings.length && windowWall.len > .2) {
                     const area = pts.reduce((sum, p, i) => {
                         const q = pts[(i + 1) % pts.length];
                         return sum + p.x * q.z - q.x * p.z;
@@ -4359,7 +4361,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return mesh;
                 }
                 const interior = await window.buildWhiteRoom({
-                    B, scene, points: pts, height, windowIndex: cameraEdges.indexOf(windowWall),
+                    B, scene, points: pts, height, openings: roomOpenings,
                     triangulate: window.earcut, material, box, isClosed: () => closed
                 });
                 if (closed) return;
@@ -4975,11 +4977,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const color=item.type==='window'?'#7fdbf5':'#f7bd83';
                     ctx.strokeStyle=color;ctx.lineWidth=2;
                     if(item.type==='window'){
-                        for(const side of [-1,1]){
-                            ctx.beginPath();ctx.moveTo(p1.x+nx*side*4,p1.y+ny*side*4);
-                            ctx.lineTo(p2.x+nx*side*4,p2.y+ny*side*4);ctx.stroke();
+                        const windowCorners=[p1,p2].flatMap(p=>[-1,1].map(side=>({x:p.x+nx*side*7,y:p.y+ny*side*7})));
+                        ctx.beginPath();ctx.moveTo(windowCorners[0].x,windowCorners[0].y);
+                        ctx.lineTo(windowCorners[2].x,windowCorners[2].y);
+                        ctx.lineTo(windowCorners[3].x,windowCorners[3].y);
+                        ctx.lineTo(windowCorners[1].x,windowCorners[1].y);ctx.closePath();
+                        ctx.fillStyle='rgba(127,219,245,.3)';ctx.fill();ctx.stroke();
+                        for(const along of [-1,0,1]){
+                            const p=along<0?p1:along>0?p2:center;
+                            ctx.beginPath();ctx.moveTo(p.x-nx*7,p.y-ny*7);
+                            ctx.lineTo(p.x+nx*7,p.y+ny*7);ctx.stroke();
                         }
-                        ctx.beginPath();ctx.moveTo(center.x-nx*6,center.y-ny*6);ctx.lineTo(center.x+nx*6,center.y+ny*6);ctx.stroke();
+                        ctx.strokeStyle='#def7ff';ctx.lineWidth=1;
+                        ctx.beginPath();ctx.moveTo(p1.x+nx*2,p1.y+ny*2);
+                        ctx.lineTo(p2.x+nx*2,p2.y+ny*2);ctx.stroke();
                     }else{
                         ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p1.x+nx*widthPx,p1.y+ny*widthPx);ctx.stroke();
                         ctx.setLineDash([4,4]);ctx.lineWidth=1;

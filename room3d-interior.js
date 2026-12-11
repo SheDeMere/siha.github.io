@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    async function buildWhiteRoom({ B, scene, points, height, windowIndex, triangulate, material, box, isClosed }) {
+    async function buildWhiteRoom({ B, scene, points, height, openings = [], triangulate, material, box, isClosed }) {
         const triangles = triangulate(points.flatMap(point => [point.x, point.z]));
         if (!triangles.length) throw new Error('Не удалось построить поверхности. Проверьте контур комнаты.');
 
@@ -16,8 +16,7 @@
         const wall = pieces.get('WhiteWalls').material;
         const ceiling = wall.clone('SIHA ceiling');
         const finish = pieces.get('WindowFrame').material;
-        const templateMeshes = ['OakFloor', 'WhiteWalls', 'CeilingFinish'].map(name => pieces.get(name));
-        templateMeshes.forEach(mesh => mesh.setEnabled(false));
+        kit.meshes.forEach(mesh => mesh.setEnabled(false));
         for (const surface of [wall, ceiling, finish]) {
             surface.albedoColor.set(1, 1, 1);
             surface.metallic = 0;
@@ -53,27 +52,16 @@
         horizontalSurface('white-room-ceiling', height, ceiling, false);
         floorMesh.receiveShadows = true;
 
-        // Keep the ready-made window's bevels, sash and trim. Only its outer
-        // dimensions change when it is fitted to the wall of the current plan.
-        const windowFit = new B.TransformNode('white-room-window', scene);
-        const windowCentering = new B.TransformNode('white-room-window-origin', scene);
-        windowCentering.parent = windowFit;
-        for (const root of kit.rootNodes) root.parent = windowCentering;
-        const windowMeshes = ['WindowFrame', 'WindowSash'].map(name => pieces.get(name));
-        let boundsMin = new B.Vector3(Infinity, Infinity, Infinity);
-        let boundsMax = new B.Vector3(-Infinity, -Infinity, -Infinity);
-        for (const mesh of windowMeshes) {
-            mesh.computeWorldMatrix(true);
-            const bounds = mesh.getBoundingInfo().boundingBox;
-            boundsMin = B.Vector3.Minimize(boundsMin, bounds.minimumWorld);
-            boundsMax = B.Vector3.Maximize(boundsMax, bounds.maximumWorld);
-        }
-        const frameSize = boundsMax.subtract(boundsMin);
-        const frameCenter = boundsMax.add(boundsMin).scale(.5);
-        windowCentering.position.set(-frameCenter.x, -boundsMin.y, -frameCenter.z);
-        windowFit.setEnabled(false);
-
         const skirting = material('painted-skirting', '#f0efec', .72);
+        const doorPaint = material('door-painted-wood', '#e8e6e1', .58);
+        const doorInset = material('door-inset-panel', '#dedbd5', .66);
+        const handleMetal = material('door-handle-metal', '#9c958c', .27);
+        handleMetal.metallic = .72;
+        const glass = material('window-glass', '#c0d8e5', .08);
+        glass.alpha = .36;
+        glass.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+        glass.backFaceCulling = false;
+        const glazingSeal = material('window-glazing-seal', '#6c7880', .65);
         const recess = material('ceiling-shadow-gap', '#55524f', .92);
         const cove = material('cove-diffuser', '#fff1d9', .62);
         const washMaterial = new B.StandardMaterial('soft-cove-wall-wash', scene);
@@ -87,7 +75,7 @@
             const next = points[(i + 1) % points.length];
             return area + point.x * next.z - next.x * point.z;
         }, 0));
-        let windowLight = null;
+        const windowLights = [];
 
         points.forEach((a, i) => {
             const b = points[(i + 1) % points.length];
@@ -101,11 +89,12 @@
                 return box(name, w, h, d, position.x, y, position.z, angle, surface);
             };
             const wallPart = (along, y, w, h) => {
+                if(w<=.001||h<=.001)return;
                 const mesh = part('white-plaster', along, y, w, h, .16, -.08, wall);
                 mesh.receiveShadows = true;
+                if(y-h/2<=.001)part('skirting', along, .04, w, .08, .016, .005, skirting);
             };
             const mid = length / 2;
-            part('skirting', mid, .04, length, .08, .016, .005, skirting);
             part('shadow-gap', mid, height - .023, length, .047, .017, .006, recess);
             coveMeshes.push(part('cove-diffuser', mid, height - .024, length, .013, .016, .019, cove));
 
@@ -127,29 +116,58 @@
             wash.material = washMaterial;
             coveMeshes.push(wash);
 
-            if (i !== windowIndex || length < 1.8) {
+            const wallOpenings = openings.filter(item => item.wallIdx === i && (item.type === 'window' || item.type === 'door') && length > .3).map(item => {
+                const width = Math.min(Math.max(.15, Number(item.widthCm || (item.type === 'door' ? 90 : 120)) / 100), length - .08);
+                const half = width / 2;
+                const center = Math.max(half + .04, Math.min(length - half - .04, (Number(item.t) || 0) * length));
+                return { ...item, width, center, start: center - half, end: center + half };
+            }).sort((a,b) => a.start - b.start);
+            if (!wallOpenings.length) {
                 wallPart(mid, height / 2, length, height);
                 return;
             }
-            const width = Math.min(1.92, length * .64);
-            const bottom = Math.min(.72, height * .26);
-            const windowHeight = Math.min(1.62, height - bottom - .5);
-            const top = bottom + windowHeight;
-            const side = (length - width) / 2;
-            wallPart(side / 2, height / 2, side, height);
-            wallPart(length - side / 2, height / 2, side, height);
-            wallPart(mid, bottom / 2, width, bottom);
-            wallPart(mid, (height + top) / 2, width, height - top);
-            part('window-sill', mid, bottom + .013, width + .09, .032, .22, -.037, finish);
-            windowFit.position.copyFrom(at(mid, bottom, -.073));
-            windowFit.rotation.y = angle + (edgeSign > 0 ? 0 : Math.PI);
-            windowFit.scaling.set((width + .008) / frameSize.x, windowHeight / frameSize.y, .16 / frameSize.z);
-            windowFit.setEnabled(true);
-            windowLight = new B.SpotLight('window-daylight', at(mid, bottom + windowHeight * .7, .14),
-                new B.Vector3(nx, -.39, nz), Math.PI * .94, 1.1, scene);
-            windowLight.diffuse.set(.91, .95, 1);
-            windowLight.range = Math.max(8, length * 3);
-            windowLight.specular.set(.2, .2, .2);
+            let cursor = 0;
+            wallOpenings.forEach(opening => {
+                if(opening.start<cursor-.01 || opening.end<=cursor+.1)return;
+                const start=Math.max(cursor,opening.start),end=opening.end,width=end-start,center=(start+end)/2;
+                wallPart((cursor+start)/2,height/2,start-cursor,height);
+                if(opening.type==='window'){
+                    const bottom=Math.min(.78,height*.28),windowHeight=Math.max(.55,Math.min(1.48,height-bottom-.35));
+                    const top=bottom+windowHeight;
+                    wallPart(center,bottom/2,width,bottom);
+                    wallPart(center,(height+top)/2,width,height-top);
+                    // White inner/outer frame, dark rubber seal and two glazed sashes.
+                    part('window-reveal-left',start+.025,bottom+windowHeight/2,.05,windowHeight,.16,-.08,wall);
+                    part('window-reveal-right',end-.025,bottom+windowHeight/2,.05,windowHeight,.16,-.08,wall);
+                    part('window-frame-left',start+.035,bottom+windowHeight/2,.07,windowHeight+.05,.13,-.045,finish);
+                    part('window-frame-right',end-.035,bottom+windowHeight/2,.07,windowHeight+.05,.13,-.045,finish);
+                    part('window-frame-top',center,top-.028,width,.065,.13,-.045,finish);
+                    part('window-frame-bottom',center,bottom+.028,width,.065,.13,-.045,finish);
+                    part('window-seal-left',start+.075,bottom+windowHeight/2,.014,windowHeight-.12,.018,-.01,glazingSeal);
+                    part('window-seal-right',end-.075,bottom+windowHeight/2,.014,windowHeight-.12,.018,-.01,glazingSeal);
+                    part('window-seal-top',center,top-.075,width-.15,.014,.018,-.01,glazingSeal);
+                    part('window-seal-bottom',center,bottom+.075,width-.15,.014,.018,-.01,glazingSeal);
+                    part('window-glass',center,bottom+windowHeight/2,width-.14,windowHeight-.14,.012,.005,glass);
+                    part('window-mullion',center,bottom+windowHeight/2,.055,windowHeight-.07,.09,.015,finish);
+                    part('window-sill',center,bottom+.012,width+.11,.03,.24,.025,finish);
+                    const light=new B.SpotLight('window-daylight',at(center,bottom+windowHeight*.7,.14),new B.Vector3(nx,-.39,nz),Math.PI*.94,1.1,scene);
+                    light.diffuse.set(.91,.95,1);light.range=Math.max(8,length*3);light.specular.set(.2,.2,.2);
+                    windowLights.push(light);
+                }else{
+                    const doorHeight=Math.min(2.12,height-.08);
+                    wallPart(center,(height+doorHeight)/2,width,height-doorHeight);
+                    part('door-jamb-left',start+.025,doorHeight/2,.05,doorHeight,.15,-.025,finish);
+                    part('door-jamb-right',end-.025,doorHeight/2,.05,doorHeight,.15,-.025,finish);
+                    part('door-frame-top',center,doorHeight-.025,width,.05,.15,-.025,finish);
+                    part('door-leaf',center,doorHeight/2,width-.09,doorHeight-.07,.045,.015,doorPaint);
+                    for(const panelY of [doorHeight*.32,doorHeight*.7]){
+                        part('door-panel',center,panelY,width-.25,doorHeight*.28,.008,.045,doorInset);
+                    }
+                    part('door-handle',end-.15,Math.min(1.03,doorHeight*.48),.1,.022,.06,.08,handleMetal);
+                }
+                cursor=end;
+            });
+            wallPart((cursor+length)/2,height/2,length-cursor,height);
         });
 
         const environment = new B.HDRCubeTexture('models/daylight.hdr', scene, 128);
@@ -158,7 +176,7 @@
         return {
             ceiling,
             setDaylight(day) {
-                if (windowLight) windowLight.intensity = day ? 2.8 : 0;
+                for (const light of windowLights) light.intensity = day ? 2.8 : 0;
                 scene.environmentIntensity = day ? .16 : .015;
                 if (sky) sky.setEnabled(day);
             },
