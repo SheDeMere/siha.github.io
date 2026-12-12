@@ -70,6 +70,7 @@
             <div class="cad-header-actions"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить чертёж</button><button type="button" onclick="document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})" class="cad-secondary">Мои чертежи</button><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
         </header>
         <main class="cad-main">
+            <p id="bp-save-status" role="status" aria-live="polite" style="color:#8899aa;font-size:13px;margin-bottom:10px"></p>
             <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
             <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="fitBlueprintRooms()" class="cad-secondary">Вписать всё</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button></div>
             <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
@@ -1265,10 +1266,10 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261212-7"></script>
+    <script src="app.js?v=20261212-8"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
-    <script src="cloud.js?v=20261212-6"></script>
+    <script src="cloud.js?v=20261212-8"></script>
 </body>
 </html>
 

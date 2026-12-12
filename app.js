@@ -4655,7 +4655,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }).join('');
         }
 
-        function saveCurrentBlueprintToProfile() {
+        let blueprintSaveInProgress = false;
+        let blueprintSaveAttempt = 0;
+        function setBlueprintSaveStatus(message) {
+            const status = document.getElementById('bp-save-status');
+            if (status) status.textContent = message;
+        }
+        async function saveCurrentBlueprintToProfile() {
+            if (blueprintSaveInProgress) return;
             const ownerKey = getBlueprintOwnerKey();
             const nameInp = document.getElementById('blueprint-project-name');
             const metrics = getBlueprintMetrics();
@@ -4702,10 +4709,35 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             renderSavedBlueprintsList();
             renderReadyWorks('led');
             updateAdminSidebarCounts();
-            if (window.cloudSync && window.cloudSync.saveOwnerBlueprints) {
-                window.cloudSync.saveOwnerBlueprints(ownerKey, window.BLUEPRINTS_MAP[ownerKey]);
+            blueprintSaveInProgress = true;
+            const attempt = ++blueprintSaveAttempt;
+            const buttons = document.querySelectorAll('[onclick="saveCurrentBlueprintToProfile()"]');
+            buttons.forEach(button => { button.disabled = true; });
+            setBlueprintSaveStatus('Сохранение в БД…');
+            const localNote = savedLocally ? 'Локальная копия сохранена.' : 'Локальная копия не сохранена.';
+            const report = result => {
+                if (attempt !== blueprintSaveAttempt || ownerKey !== getBlueprintOwnerKey()) return;
+                const message = result === true ? `Чертёж «${projectName}» сохранён в БД` : `Не удалось сохранить в БД. ${localNote} Повторите сохранение при наличии интернета.`;
+                setBlueprintSaveStatus(message);
+                showToast(message);
+            };
+            let timeout;
+            try {
+                const request = Promise.resolve().then(() => {
+                    if (!window.cloudSync?.saveOwnerBlueprints) throw new Error('БД недоступна');
+                    return window.cloudSync.saveOwnerBlueprints(ownerKey, JSON.parse(JSON.stringify(window.BLUEPRINTS_MAP[ownerKey])));
+                }).catch(error => { console.warn('Blueprint save failed', error); return false; });
+                const result = await Promise.race([request, new Promise(resolve => { timeout = setTimeout(() => resolve(null), 15000); })]);
+                if (result === null) {
+                    setBlueprintSaveStatus(`Подтверждение БД пока не получено. ${localNote} Проверьте интернет.`);
+                    showToast(`Подтверждение БД пока не получено. ${localNote}`);
+                    request.then(report);
+                } else report(result);
+            } finally {
+                clearTimeout(timeout);
+                blueprintSaveInProgress = false;
+                buttons.forEach(button => { button.disabled = false; });
             }
-            showToast(savedLocally ? `Чертёж «${projectName}» сохранён на устройстве` : 'Не удалось сохранить на устройстве: проверьте свободное место');
         }
 
         function loadSavedBlueprintFromProfile(bpId) {

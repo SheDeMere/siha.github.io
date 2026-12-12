@@ -58,7 +58,11 @@ let resolveCloudAccessKeys;
             saveMasterPrices: async () => {},
             loadMasterPrices: async () => {},
             deleteMasterPrices: async () => {},
-            saveOwnerBlueprints: async () => {},
+            saveOwnerBlueprints: async (ownerId, list) => {
+                await cloudAccessKeysReady;
+                if (!window.cloudSync.enabled) throw new Error('Нет соединения с облачной БД');
+                return window.cloudSync.saveOwnerBlueprints(ownerId, list);
+            },
             loadMasterBlueprints: async () => {}
         };
 
@@ -183,7 +187,7 @@ let resolveCloudAccessKeys;
                 };
 
                 window.cloudSync.saveOwnerBlueprints = async (ownerId, blueprintsList) => {
-                    if (!auth.currentUser || !ownerId) return;
+                    if (!auth.currentUser || !ownerId) return false;
                     const normalizedOwner = String(ownerId).trim().toUpperCase();
                     try {
                         await setDoc(getBlueprintDocRef(normalizedOwner), {
@@ -191,11 +195,13 @@ let resolveCloudAccessKeys;
                             blueprintsJson: JSON.stringify(blueprintsList || []),
                             updatedAt: Date.now()
                         }, { merge: true });
+                        return true;
                     } catch (err) {
                         console.error('Ошибка сохранения чертежей в облачную БД:', err);
                         if (typeof showToast === 'function') {
                             showToast('Ошибка записи чертежей в облачную БД');
                         }
+                        return false;
                     }
                 };
 
