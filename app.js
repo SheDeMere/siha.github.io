@@ -482,7 +482,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
 
         // Портфолио выполненных работ. Это не каталог товаров: только фото, раздел и подпись.
-        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v1';
+        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v2';
         const READY_WORK_CATEGORIES = { led: 'Светодиодные линии', lamps: 'Светильники', floating: 'Парящие' };
         // If the app is hosted on Vercel the API is same-origin. For GitHub
         // Pages set window.SIHA_MAIL_PROXY_BASE to the deployed Vercel URL.
