@@ -4104,7 +4104,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const length=document.getElementById('bp-led-length'), height=document.getElementById('bp-led-height'), offset=document.getElementById('bp-led-offset');
             room.lightLengthCm=Math.max(0,Number(length?.value)||0);
             room.lightHeightCm=Math.max(0,Number(height?.value)||0);
-            room.lightOffsetCm=Math.max(0,Number(offset?.value)||0);
+            if(offset)room.lightOffsetCm=Math.max(0,Number(offset.value)||0);
             drawBlueprintCanvas();
         }
         function updateBlueprintLedPreset(pattern) {
@@ -4331,10 +4331,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 </label>
                 <label class="room3d-field">Ширина, см <span class="room3d-range"><input id="room3d-width-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить ширину рисунка"><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Длина, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить длину рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
-                <label class="room3d-field">Отступ, см <input id="room3d-offset" class="room3d-number" type="number" min="0" max="500"></label>
-                <label class="room3d-field">Сцена
-                    <select id="room3d-scene-mode" class="room3d-control"><option value="day">День</option><option value="night">Ночь</option></select>
-                </label>
                 <label class="room3d-field">Потолок
                     <select id="room3d-finish" class="room3d-control">
                         <option value="matte">Матовый</option><option value="satin">Сатиновый</option><option value="glossy">Глянцевый</option>
@@ -4356,11 +4352,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
             setSettingsOpen(!window.matchMedia('(max-width: 680px), (max-height: 490px)').matches);
             settingsButton.onclick = () => setSettingsOpen(panel.hidden);
-            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height'),offsetInput=panel.querySelector('#room3d-offset');
+            const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height');
             const widthSlider=panel.querySelector('#room3d-width-slider'),heightSlider=panel.querySelector('#room3d-height-slider');
-            const sceneModeSelect=panel.querySelector('#room3d-scene-mode'),finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
+            const finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
-            lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';offsetInput.value=blueprintLedOffsetCm(room);
+            lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';
             const syncLedSliders=()=>{
                 const handles=blueprintLedResizeHandles(room),width=handles.find(h=>h.axis==='width'),height=handles.find(h=>h.axis==='height');
                 const xs=room.vertices.map(p=>p.x),ys=room.vertices.map(p=>p.y),ppm=blueprintState.pxPerMeter;
@@ -4372,9 +4368,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
             syncLedSliders();
             let refreshLed=null, refreshLighting=null;
-            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightHeightCm=Math.max(0,Number(heightInput.value)||0);room.lightOffsetCm=Math.max(0,Number(offsetInput.value)||0);syncLedSliders();renderBlueprintRoomControls();drawBlueprintCanvas();if(refreshLed)refreshLed();if(refreshLighting)refreshLighting();};
+            const updateLed=()=>{room.lightPattern=patternSelect.value;room.lightTone=toneSelect.value;room.lightLengthCm=Math.max(0,Number(lengthInput.value)||0);room.lightHeightCm=Math.max(0,Number(heightInput.value)||0);syncLedSliders();renderBlueprintRoomControls();drawBlueprintCanvas();if(refreshLed)refreshLed();if(refreshLighting)refreshLighting();};
             patternSelect.addEventListener('change',updateLed);toneSelect.addEventListener('change',updateLed);
-            lengthInput.addEventListener('input',updateLed);heightInput.addEventListener('input',updateLed);offsetInput.addEventListener('input',updateLed);
+            lengthInput.addEventListener('input',updateLed);heightInput.addEventListener('input',updateLed);
             widthSlider.addEventListener('input',()=>{lengthInput.value=widthSlider.value;updateLed();});
             heightSlider.addEventListener('input',()=>{heightInput.value=heightSlider.value;updateLed();});
 
@@ -4506,7 +4502,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 };
                 refreshLed();
-                let ssaoPipeline=null,sceneMode='day',brightness=1;
+                let ssaoPipeline=null,sceneMode='night',brightness=1;
                 const applyBrightness = () => {
                     const ledColor = B.Color3.FromHexString(roomLedColor(room));
                     const day = sceneMode === 'day';
@@ -4590,7 +4586,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
                 });
-                sceneModeSelect.addEventListener('change',()=>setSceneMode(sceneModeSelect.value));
                 finishSelect.value=['matte','satin','glossy'].includes(room.ceilingFinish)?room.ceilingFinish:'matte';
                 finishSelect.addEventListener('change',()=>setFinish(finishSelect.value));
                 brightnessInput.addEventListener('input',()=>setBrightness(brightnessInput.value));
@@ -4598,7 +4593,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
-                setBrightness(brightnessInput.value);setSceneMode(sceneModeSelect.value);setFinish(finishSelect.value);setQuality('low');
+                setBrightness(brightnessInput.value);setSceneMode('night');setFinish(finishSelect.value);setQuality('low');
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();
                 disposeRender=window.createRoom3DPowerScheduler({engine,scene,overlay});
