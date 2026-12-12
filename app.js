@@ -482,7 +482,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
 
         // Портфолио выполненных работ. Это не каталог товаров: только фото, раздел и подпись.
-        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v3';
+        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v4';
         const READY_WORK_CATEGORIES = { led: 'Светодиодные линии', lamps: 'Светильники', floating: 'Парящие' };
         // If the app is hosted on Vercel the API is same-origin. For GitHub
         // Pages set window.SIHA_MAIL_PROXY_BASE to the deployed Vercel URL.
@@ -570,8 +570,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const items = READY_WORKS_LIST.filter(item => item.category === category);
             if (!items.length) { grid.innerHTML = `<div class="siha-ready-empty"><div class="text-2xl mb-2">✦</div><strong>Пока нет примеров в этом разделе</strong><p class="mt-1">Администратор может добавить фотографии в разделе «Выполненные работы».</p></div>`; return; }
             const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-            READY_PHOTO_ITEMS = items.map(item => mailProxyUrl(item.img));
-            grid.innerHTML = items.map((item, index) => { const url = READY_PHOTO_ITEMS[index]; return `<article class="siha-ready-card"><button type="button" class="cursor-zoom-in" onclick="openReadyPhoto(${index})" aria-label="Открыть фото"><img src="${escAttr(url)}" alt="Выполненная работа" loading="lazy"></button></article>`; }).join('');
+            READY_PHOTO_ITEMS = items.map(item => mailProxyUrl(item.fullImg || item.img));
+            grid.innerHTML = items.map((item, index) => { const url = mailProxyUrl(item.img); return `<article class="siha-ready-card"><button type="button" class="cursor-zoom-in" onclick="openReadyPhoto(${index})" aria-label="Открыть фото"><img src="${escAttr(url)}" alt="Выполненная работа" loading="lazy"></button></article>`; }).join('');
         }
 
         function saveLightLinesCatalogToCache() {

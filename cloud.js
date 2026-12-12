@@ -312,7 +312,7 @@ let resolveCloudAccessKeys;
                                 if (!item || !item.img) return;
                                 const image = String(item.img);
                                 if (worksByImage.has(image) || image.startsWith('data:image/')) {
-                                    worksByImage.set(image, item);
+                                    worksByImage.set(image, { ...item, ...worksByImage.get(image) });
                                 }
                             });
                             const mergedWorks = Array.from(worksByImage.values());
