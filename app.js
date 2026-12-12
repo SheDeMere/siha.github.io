@@ -539,6 +539,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         let READY_PHOTO_ITEMS = [];
         let READY_PHOTO_INDEX = 0;
+        document.addEventListener('keydown', event => {
+            const viewer = document.getElementById('ready-photo-lightbox');
+            if (!viewer || viewer.classList.contains('hidden')) return;
+            if (event.key === 'Escape') { event.preventDefault(); closeReadyPhoto(); }
+            if (event.key === 'ArrowLeft') { event.preventDefault(); moveReadyPhoto(-1); }
+            if (event.key === 'ArrowRight') { event.preventDefault(); moveReadyPhoto(1); }
+        });
         function openReadyPhoto(index) {
             const modal = document.getElementById('ready-photo-lightbox');
             const image = document.getElementById('ready-photo-lightbox-img');
