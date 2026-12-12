@@ -482,7 +482,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
 
         // Портфолио выполненных работ. Это не каталог товаров: только фото, раздел и подпись.
-        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v2';
+        const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v3';
         const READY_WORK_CATEGORIES = { led: 'Светодиодные линии', lamps: 'Светильники', floating: 'Парящие' };
         // If the app is hosted on Vercel the API is same-origin. For GitHub
         // Pages set window.SIHA_MAIL_PROXY_BASE to the deployed Vercel URL.
@@ -506,19 +506,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         function loadReadyWorksFromCache() {
             const defaults = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) ? window.SIHA_DEFAULT_READY_WORKS : [];
-            if (!defaults.length) {
-                for (let index = 1; index <= 146; index++) {
-                    const number = String(index).padStart(3, '0');
-                    defaults.push({ id: `offline-${number}`, category: 'led', img: `gallery/work-${number}.jpeg` });
-                }
-            }
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS);
                 const parsed = raw ? JSON.parse(raw) : null;
                 if (Array.isArray(parsed)) {
                     const merged = [...defaults];
                     const known = new Set(merged.map(item => item && item.img));
-                    parsed.forEach(item => { if (item && item.img && !known.has(item.img)) { merged.push(item); known.add(item.img); } });
+                    parsed.forEach(item => { if (item && typeof item.img === 'string' && item.img.startsWith('data:image/') && !known.has(item.img)) { merged.push(item); known.add(item.img); } });
                     return merged;
                 }
             } catch (e) {}

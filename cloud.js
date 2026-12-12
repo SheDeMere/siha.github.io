@@ -303,7 +303,7 @@ let resolveCloudAccessKeys;
                         if (Array.isArray(data.readyWorksCatalog)) {
                             const offlineWorks = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) && window.SIHA_DEFAULT_READY_WORKS.length
                                 ? window.SIHA_DEFAULT_READY_WORKS
-                                : Array.from({ length: 146 }, (_, index) => { const number = String(index + 1).padStart(3, '0'); return { id: `offline-${number}`, category: 'led', img: `gallery/work-${number}.jpeg` }; });
+                                : [];
                             const worksByImage = new Map(offlineWorks.filter(item => item && item.img).map(item => [item.img, item]));
                             // Keep the bundled portfolio authoritative. Older cloud records can
                             // contain expired Mail.ru links, which otherwise replace valid images
@@ -311,7 +311,7 @@ let resolveCloudAccessKeys;
                             data.readyWorksCatalog.forEach(item => {
                                 if (!item || !item.img) return;
                                 const image = String(item.img);
-                                if (image.startsWith('gallery/') || image.startsWith('data:image/') || image.includes('commons.wikimedia.org')) {
+                                if (worksByImage.has(image) || image.startsWith('data:image/')) {
                                     worksByImage.set(image, item);
                                 }
                             });

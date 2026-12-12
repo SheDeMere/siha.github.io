@@ -1254,19 +1254,16 @@
       // Mail.ru public links are resolved through the free Vercel proxy.
       window.SIHA_MAIL_PROXY_BASE = 'https://siha-repo-giosxr21k-shedemeres-projects.vercel.app';
     </script>
-    <script src="gallery/ready-works.js?v=20261212-2"></script>
+    <script src="gallery/ready-works.js?v=20261212-3"></script>
     <script>
       if (!Array.isArray(window.SIHA_DEFAULT_READY_WORKS) || !window.SIHA_DEFAULT_READY_WORKS.length) {
-        window.SIHA_DEFAULT_READY_WORKS = Array.from({ length: 146 }, (_, i) => {
-          const number = String(i + 1).padStart(3, '0');
-          return { id: `offline-${number}`, category: 'led', img: `gallery/work-${number}.jpeg` };
-        });
+        window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261212-1"></script>
+    <script src="app.js?v=20261212-3"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
-    <script src="cloud.js?v=20261212-2"></script>
+    <script src="cloud.js?v=20261212-3"></script>
 </body>
 </html>
 
