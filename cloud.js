@@ -305,7 +305,16 @@ let resolveCloudAccessKeys;
                                 ? window.SIHA_DEFAULT_READY_WORKS
                                 : Array.from({ length: 146 }, (_, index) => { const number = String(index + 1).padStart(3, '0'); return { id: `offline-${number}`, category: 'led', img: `gallery/work-${number}.jpeg` }; });
                             const worksByImage = new Map(offlineWorks.filter(item => item && item.img).map(item => [item.img, item]));
-                            data.readyWorksCatalog.forEach(item => { if (item && item.img) worksByImage.set(item.img, item); });
+                            // Keep the bundled portfolio authoritative. Older cloud records can
+                            // contain expired Mail.ru links, which otherwise replace valid images
+                            // with broken cards after the page loads.
+                            data.readyWorksCatalog.forEach(item => {
+                                if (!item || !item.img) return;
+                                const image = String(item.img);
+                                if (image.startsWith('gallery/') || image.startsWith('data:image/') || image.includes('commons.wikimedia.org')) {
+                                    worksByImage.set(image, item);
+                                }
+                            });
                             const mergedWorks = Array.from(worksByImage.values());
                             BASE_SHARED_WORKS = mergedWorks;
                             READY_WORKS_LIST = JSON.parse(JSON.stringify(mergedWorks));
