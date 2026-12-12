@@ -29,7 +29,6 @@ window.SIHA_DEFAULT_READY_WORKS = [
   { id: 'user-029', category: 'led', img: 'gallery/work-029.jpeg' },
   { id: 'user-030', category: 'led', img: 'gallery/work-030.jpeg' },
   { id: 'user-031', category: 'led', img: 'gallery/work-031.jpeg' },
-  { id: 'user-032', category: 'led', img: 'gallery/work-032.jpeg' },
   { id: 'user-033', category: 'led', img: 'gallery/work-033.jpeg' },
   { id: 'user-034', category: 'led', img: 'gallery/work-034.jpeg' },
   { id: 'user-035', category: 'led', img: 'gallery/work-035.jpeg' },
