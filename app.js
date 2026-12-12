@@ -1312,6 +1312,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const code = String(window.activeMasterSession?.code || '').trim().toUpperCase();
             const record = window.MASTER_DEVICE_SESSIONS?.[code];
             if (!record?.blocked) return false;
+            try { localStorage.setItem('siha_device_reentry_' + code, '1'); } catch (e) {}
             window.isSessionUnlocked = false;
             window.isMasterEditorMode = false;
             closeBlueprintPage();
@@ -1333,7 +1334,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             } catch (e) { showToast('Не удалось разблокировать аккаунт: ' + e.message); }
         }
         let deviceLoginAttempt = 0;
-        async function applyUserAccessProfile(keyObj) {
+        async function applyUserAccessProfile(keyObj, manualDeviceLogin = false) {
             if (!keyObj) return;
             const attempt = ++deviceLoginAttempt;
             if (!window.isAdminLoggedIn) {
@@ -1342,12 +1343,18 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 window.isMasterEditorMode = false;
                 lockSiteUI();
                 try {
+                    const code = String(keyObj.code).trim().toUpperCase();
+                    if (!manualDeviceLogin && localStorage.getItem('siha_device_reentry_' + code)) {
+                        const error = document.getElementById('access-code-error');
+                        if (error) { error.textContent = window.MASTER_DEVICE_SESSIONS?.[code]?.blocked ? 'Аккаунт заблокирован. Обратитесь к администратору.' : 'После разблокировки войдите вручную на выбранном устройстве.'; error.classList.remove('hidden'); }
+                        return;
+                    }
                     if (!window.cloudSync?.claimMasterDevice) throw new Error('Для проверки устройства нужен интернет');
                     const record = await window.cloudSync.claimMasterDevice(keyObj.code, getMasterDeviceId());
                     if (attempt !== deviceLoginAttempt || window.isAdminLoggedIn || window.activeMasterSession?.code !== keyObj.code) return;
-                    const code = String(keyObj.code).trim().toUpperCase();
                     window.MASTER_DEVICE_SESSIONS = { ...window.MASTER_DEVICE_SESSIONS, [code]: record };
                     if (enforceMasterDeviceBlock()) return;
+                    localStorage.removeItem('siha_device_reentry_' + code);
                 } catch (e) {
                     if (attempt !== deviceLoginAttempt) return;
                     const error = document.getElementById('access-code-error');
@@ -1451,7 +1458,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 window.isSessionUnlocked = true;
                 window.isAdminLoggedIn = false;
                 unlockSiteUI();
-                await applyUserAccessProfile(found);
+                await applyUserAccessProfile(found, true);
                 updateLogoutButtonVisibility();
                 if (!window.isSessionUnlocked) return;
                 showToast(`Добро пожаловать, ${found.owner}! Загружены ваши личные цены.`);
@@ -1731,7 +1738,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 saveAuthCodeToCache(foundMaster.code);
                 if (errEl) errEl.classList.add('hidden');
                 unlockSiteUI();
-                await applyUserAccessProfile(foundMaster);
+                await applyUserAccessProfile(foundMaster, true);
                 if (!window.isSessionUnlocked) return;
                 updateLogoutButtonVisibility();
 

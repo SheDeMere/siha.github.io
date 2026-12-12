@@ -415,7 +415,7 @@ let resolveCloudAccessKeys;
                                 if (cachedUser) {
                                     window.isSessionUnlocked = true;
                                     unlockSiteUI();
-                                    applyUserAccessProfile(cachedUser, true);
+                                    applyUserAccessProfile(cachedUser, false);
                                 }
                             }
 
