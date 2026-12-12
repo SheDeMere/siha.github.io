@@ -1252,7 +1252,7 @@
 
 <!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
     <script src="room3d-controls.js?v=3"></script>
-    <script src="room3d-interior.js?v=4"></script>
+    <script src="room3d-interior.js?v=5"></script>
     <script>
       // Mail.ru public links are resolved through the free Vercel proxy.
       window.SIHA_MAIL_PROXY_BASE = 'https://siha-repo-giosxr21k-shedemeres-projects.vercel.app';
@@ -1263,10 +1263,15 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261212-11"></script>
+    <script src="app.js?v=20261212-12"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
-    <script src="cloud.js?v=20261212-10"></script>
+    <script src="cloud.js?v=20261212-12"></script>
+    <script>
+      if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline cache:', error)));
+      }
+    </script>
 </body>
 </html>
 

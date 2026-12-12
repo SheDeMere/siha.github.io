@@ -71,7 +71,9 @@ let resolveCloudAccessKeys;
             loadMasterBlueprints: async () => {}
         };
 
+        let cloudInitializationInProgress = false;
         async function initCloudDatabase() {
+            if (window.cloudSync.enabled || cloudInitializationInProgress) return;
             const manualFirebaseConfig = {
                 apiKey: "AIzaSyC100VGtVa10Wk1Jx_-WjwLbYIdajUCfpk",
                 authDomain: "siha-df9af.firebaseapp.com",
@@ -92,6 +94,7 @@ let resolveCloudAccessKeys;
                 return;
             }
 
+            cloudInitializationInProgress = true;
             try {
                 const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, runTransaction }] = await Promise.all([
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
@@ -440,7 +443,11 @@ let resolveCloudAccessKeys;
             } catch (e) {
                 settleCloudAccessKeys(false);
                 console.warn('Облачная БД недоступна в офлайн-режиме предпросмотра:', e);
+            } finally {
+                cloudInitializationInProgress = false;
             }
         }
 
         setTimeout(initCloudDatabase, 300);
+        window.addEventListener('online', initCloudDatabase);
+        window.addEventListener('focus', () => { if (navigator.onLine) initCloudDatabase(); });

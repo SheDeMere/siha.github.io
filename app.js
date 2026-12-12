@@ -1312,6 +1312,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const code = String(window.activeMasterSession?.code || '').trim().toUpperCase();
             const record = window.MASTER_DEVICE_SESSIONS?.[code];
             if (!record?.blocked) return false;
+            try { localStorage.removeItem('siha_device_verified_' + code); } catch (e) {}
             try { localStorage.setItem('siha_device_reentry_' + code, '1'); } catch (e) {}
             window.isSessionUnlocked = false;
             window.isMasterEditorMode = false;
@@ -1350,15 +1351,23 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         return;
                     }
                     if (!window.cloudSync?.claimMasterDevice) throw new Error('Для проверки устройства нужен интернет');
-                    const record = await window.cloudSync.claimMasterDevice(keyObj.code, getMasterDeviceId());
+                    const deviceId = getMasterDeviceId();
+                    let record;
+                    if (navigator.onLine === false) {
+                        record = JSON.parse(localStorage.getItem('siha_device_verified_' + code) || 'null');
+                        if (!record || record.deviceId !== deviceId || record.blocked) throw new Error('Для первого входа нужен интернет');
+                    } else {
+                        record = await window.cloudSync.claimMasterDevice(keyObj.code, deviceId);
+                    }
                     if (attempt !== deviceLoginAttempt || window.isAdminLoggedIn || window.activeMasterSession?.code !== keyObj.code) return;
                     window.MASTER_DEVICE_SESSIONS = { ...window.MASTER_DEVICE_SESSIONS, [code]: record };
                     if (enforceMasterDeviceBlock()) return;
+                    localStorage.setItem('siha_device_verified_' + code, JSON.stringify(record));
                     localStorage.removeItem('siha_device_reentry_' + code);
                 } catch (e) {
                     if (attempt !== deviceLoginAttempt) return;
                     const error = document.getElementById('access-code-error');
-                    if (error) { error.textContent = 'Не удалось проверить устройство. Проверьте интернет и повторите вход.'; error.classList.remove('hidden'); }
+                        if (error) { error.textContent = 'Для первого входа и подтверждения устройства нужен интернет. Затем чертёжник и 3D доступны офлайн.'; error.classList.remove('hidden'); }
                     return;
                 }
             }

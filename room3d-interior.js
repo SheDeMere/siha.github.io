@@ -5,7 +5,7 @@
         const triangles = triangulate(points.flatMap(point => [point.x, point.z]));
         if (!triangles.length) throw new Error('Не удалось построить поверхности. Проверьте контур комнаты.');
 
-        const kit = await B.SceneLoader.LoadAssetContainerAsync('models/', 'white-room.glb?v=1', scene, undefined, '.glb');
+        const kit = await B.SceneLoader.LoadAssetContainerAsync('models/', 'white-room.glb', scene, undefined, '.glb');
         if (isClosed()) {
             kit.dispose();
             return null;
