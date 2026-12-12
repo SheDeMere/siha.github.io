@@ -5113,12 +5113,26 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return {area:Math.round(area*10000)/10000,perimeter:Math.round(perimeter*1000)/1000,corners,extraCorners};
         }
 
+        function blueprintDimensionsAreVisible() { return !blueprintState.hideDimensions; }
+        function updateBlueprintDimensionsButton() {
+            const button=document.getElementById('bp-dimensions-toggle');
+            if(button){button.textContent=blueprintDimensionsAreVisible()?'Размеры: вкл':'Размеры: выкл';button.setAttribute('aria-pressed',String(blueprintDimensionsAreVisible()));}
+        }
+        function toggleBlueprintDimensions() {
+            blueprintState.hideDimensions=!blueprintState.hideDimensions;
+            blueprintState.wallLabelBounds=[];blueprintState.diagonalLabelBounds=[];
+            try{localStorage.setItem('siha_bp_hide_dimensions',JSON.stringify(blueprintState.hideDimensions));}catch(e){}
+            updateBlueprintDimensionsButton();drawBlueprintCanvas();
+        }
+        try{blueprintState.hideDimensions=JSON.parse(localStorage.getItem('siha_bp_hide_dimensions')||'false')===true;}catch(e){}
+        updateBlueprintDimensionsButton();
         function drawBlueprintCanvas() {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas) return;
             const dpr = Math.min(2, window.devicePixelRatio || 1);
             const rect = canvas.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) return;
+            const showDimensions=blueprintDimensionsAreVisible();
             clearTimeout(blueprintDraftTimer);
             blueprintDraftTimer = setTimeout(persistBlueprintDraft, 400);
 
@@ -5221,10 +5235,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.beginPath();ctx.arc(p1.x,p1.y,widthPx,Math.atan2(uy,ux),Math.atan2(ny,nx),ux*ny-uy*nx<0);ctx.stroke();
                     }
                     ctx.setLineDash([]);
+                    if(showDimensions){
                     const text=(item.type==='window'?'Окно ':'Дверь ')+widthCm+' см';
                     ctx.font='bold 10px sans-serif';const lx=center.x+nx*18,ly=center.y+ny*18,tw=ctx.measureText(text).width+10;
                     ctx.fillStyle='#182a35';ctx.fillRect(lx-tw/2,ly-8,tw,16);
                     ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,lx,ly);
+                    }
                     ctx.restore();
                 });
 
@@ -5253,6 +5269,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.stroke();
                         ctx.restore();
 
+                        if(!showDimensions)return;
                         const dMidX = (pFrom.x + pTo.x) / 2;
                         const dMidY = (pFrom.y + pTo.y) / 2;
                         const dLabel = `D ${lFrom}-${lTo}: ${dLenCm} см`;
@@ -5272,6 +5289,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 });
                 const ledSegmentsForPlan = roomLedSegments(room);
                 const drawLedCadDimension=(a,b,label,side)=>{
+                    if(!showDimensions)return;
                     const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<2)return;
                     const nx=-dy/len*(18+side*0),ny=dx/len*(18+side*0);
                     const p1={x:a.x+nx,y:a.y+ny},p2={x:b.x+nx,y:b.y+ny};
@@ -5284,6 +5302,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.fillStyle='#121c28';ctx.fillRect(mx-tw/2,my-8,tw,16);ctx.fillStyle='#ffd6ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);ctx.restore();
                 };
                 const drawLedWallDimension=({from,to,distanceCm,wallLetter})=>{
+                    if(!showDimensions)return;
                     const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
                     const nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
                     const shift=14,p1={x:from.x+nx*shift,y:from.y+ny*shift},p2={x:to.x+nx*shift,y:to.y+ny*shift};
@@ -5330,7 +5349,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 blueprintState.diagonals = validDiagonals;
 
-                for (let i = 0; i < pts.length; i++) {
+                if(showDimensions)for (let i = 0; i < pts.length; i++) {
                     const j = (i + 1) % pts.length;
                     const lenM = Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) / blueprintState.pxPerMeter;
                     const lenCm = Math.round(lenM * 1000) / 10;
@@ -5437,6 +5456,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.stroke();
                     }
                     if (isSelectedRoom) {
+                        if(showDimensions){
                         ctx.font = '600 12px sans-serif';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'bottom';
@@ -5465,6 +5485,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.textBaseline = 'middle';
                         ctx.fillStyle = '#f2cf72';
                         ctx.fillText('Отступ ' + Math.round(gap / blueprintState.pxPerMeter * 100) + ' см', gapX * (inner + outer) / 2 + 8, gapY * (inner + outer) / 2);
+                        }
                         for (const [x, color] of [[outer, '#69cce9'], [-inner, '#f2cf72']]) {
                             ctx.beginPath();
                             ctx.arc(x, 0, 7, 0, Math.PI * 2);
@@ -5572,6 +5593,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function editWallLengthManually(wallIdx) {
+            if(!blueprintDimensionsAreVisible())return;
             const pts = blueprintState.vertices;
             if (wallIdx < 0 || wallIdx >= pts.length) return;
             const nextIdx = (wallIdx + 1) % pts.length;
@@ -5691,6 +5713,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return true;
         }
         function editBlueprintDiagonal(diagonal) {
+            if(!blueprintDimensionsAreVisible())return;
             const room=activeBlueprintRoom(),a=room.vertices[diagonal.fromIdx],b=room.vertices[diagonal.toIdx];
             if(!a||!b)return;
             const length=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/blueprintState.pxPerMeter*1000)/10;

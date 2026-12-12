@@ -73,7 +73,7 @@
             <p id="bp-save-status" role="status" aria-live="polite" style="color:#8899aa;font-size:13px;margin-bottom:10px"></p>
             <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
             <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="fitBlueprintRooms()" class="cad-secondary">Вписать всё</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button></div>
-            <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
+            <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" id="bp-dimensions-toggle" onclick="toggleBlueprintDimensions()" aria-pressed="true" title="Показать или скрыть размеры и их редактирование">Размеры: вкл</button><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
             <div class="cad-layout">
                 <aside class="cad-toolbar" aria-label="Инструменты чертежника"><span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
                         <button type="button" id="bp-tool-move" onclick="setBlueprintTool('move')" class="cad-tool is-active" aria-pressed="true" title="Выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 17 2-7 7-2L4 3Z"/></svg><span>Выбор</span></button>
@@ -91,7 +91,6 @@
                 <section class="cad-drawing" aria-label="Рабочее поле чертежа">
                     <div class="cad-drawing-bar"><div><span class="cad-drawing-dot"></span><strong>Модель</strong><span> / План помещения</span></div><span class="cad-drawing-scale">СЕТКА 10 СМ · ШАГ 1 СМ</span></div>
                     <div id="bp-2d-view" class="cad-canvas-wrap"><canvas id="blueprint-canvas" class="w-full h-full block cursor-crosshair" aria-label="План помещения. Выберите инструмент и работайте с чертежом."></canvas>
-                        <div class="cad-canvas-hint">Окно и дверь: нажмите на стену · тяните для перемещения · нажмите для изменения ширины</div>
                         <div class="cad-zoom"><button type="button" onclick="changeBlueprintZoom(-20)" aria-label="Уменьшить масштаб">−</button><button type="button" onclick="resetBlueprintZoom()" title="Сбросить масштаб" id="bp-zoom-label">100%</button><button type="button" onclick="changeBlueprintZoom(20)" aria-label="Увеличить масштаб">+</button></div>
                     </div>
                     <div class="cad-statusbar"><span><i></i> ЧЕРТЁЖ ГОТОВ</span><span>LED: сетка 10 см</span><span>Единицы: см</span></div>
@@ -1264,7 +1263,7 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261213-21"></script>
+    <script src="app.js?v=20261213-22"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261213-19"></script>
