@@ -1094,6 +1094,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function clearSavedAuthCache() {
             try {
+                const deviceId = localStorage.getItem('siha_device_id_v1');
                 const keysToRemove = [
                     STORAGE_KEY_AUTH_CODE,
                     STORAGE_KEY_ALLOWED_KEYS,
@@ -1109,6 +1110,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 ];
                 keysToRemove.forEach(k => localStorage.removeItem(k));
                 localStorage.clear();
+                if (deviceId) localStorage.setItem('siha_device_id_v1', deviceId);
             } catch (e) {}
             try {
                 sessionStorage.clear();
@@ -1184,6 +1186,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function updateSubscriptionGate() {
+            if (typeof enforceMasterDeviceBlock === 'function' && enforceMasterDeviceBlock()) return false;
             if (subscriptionTimer) clearTimeout(subscriptionTimer);
             subscriptionTimer = null;
             const overlay = document.getElementById('subscription-expired-overlay');
@@ -1239,6 +1242,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return 'missing';
                 }
                 window.activeMasterSession={...window.activeMasterSession,...updated,role:'master'};
+                if (enforceMasterDeviceBlock()) return 'blocked';
                 if (!isSubscriptionExpired(window.activeMasterSession) && !window.isSessionUnlocked) {
                     saveAuthCodeToCache(updated.code);
                     window.subscriptionExpiredCode = null;
@@ -1298,8 +1302,59 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
         }
 
-        function applyUserAccessProfile(keyObj) {
+        function getMasterDeviceId() {
+            let id = localStorage.getItem('siha_device_id_v1');
+            if (!id) { id = crypto.randomUUID(); localStorage.setItem('siha_device_id_v1', id); }
+            return id;
+        }
+        function enforceMasterDeviceBlock() {
+            if (window.isAdminLoggedIn) return false;
+            const code = String(window.activeMasterSession?.code || '').trim().toUpperCase();
+            const record = window.MASTER_DEVICE_SESSIONS?.[code];
+            if (!record?.blocked) return false;
+            window.isSessionUnlocked = false;
+            window.isMasterEditorMode = false;
+            closeBlueprintPage();
+            closeAdminModal();
+            closeReadyPhoto();
+            lockSiteUI();
+            const error = document.getElementById('access-code-error');
+            if (error) { error.textContent = 'Аккаунт заблокирован: попытка входа с другого устройства. Обратитесь к администратору. Данные сохранены.'; error.classList.remove('hidden'); }
+            return true;
+        }
+        async function unblockMasterDevice(index) {
+            if (!window.isAdminLoggedIn || window.isMasterEditorMode) return;
+            const code = window.ALLOWED_ACCESS_KEYS[index]?.code;
+            if (!code) return;
+            try {
+                if (!window.cloudSync?.unblockMasterDevice) throw new Error('Нет подключения к БД');
+                await window.cloudSync.unblockMasterDevice(code);
+                showToast('Аккаунт разблокирован. Следующий вход привяжет устройство заново.');
+            } catch (e) { showToast('Не удалось разблокировать аккаунт: ' + e.message); }
+        }
+        let deviceLoginAttempt = 0;
+        async function applyUserAccessProfile(keyObj) {
             if (!keyObj) return;
+            const attempt = ++deviceLoginAttempt;
+            if (!window.isAdminLoggedIn) {
+                window.activeMasterSession = { ...keyObj, role: 'master' };
+                window.isSessionUnlocked = false;
+                window.isMasterEditorMode = false;
+                lockSiteUI();
+                try {
+                    if (!window.cloudSync?.claimMasterDevice) throw new Error('Для проверки устройства нужен интернет');
+                    const record = await window.cloudSync.claimMasterDevice(keyObj.code, getMasterDeviceId());
+                    if (attempt !== deviceLoginAttempt || window.isAdminLoggedIn || window.activeMasterSession?.code !== keyObj.code) return;
+                    const code = String(keyObj.code).trim().toUpperCase();
+                    window.MASTER_DEVICE_SESSIONS = { ...window.MASTER_DEVICE_SESSIONS, [code]: record };
+                    if (enforceMasterDeviceBlock()) return;
+                } catch (e) {
+                    if (attempt !== deviceLoginAttempt) return;
+                    const error = document.getElementById('access-code-error');
+                    if (error) { error.textContent = 'Не удалось проверить устройство. Проверьте интернет и повторите вход.'; error.classList.remove('hidden'); }
+                    return;
+                }
+            }
             window.isMasterEditorMode = true;
             window.activeMasterSession = { ...keyObj, role: 'master' };
             if (!updateSubscriptionGate()) return;
@@ -1396,7 +1451,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 window.isSessionUnlocked = true;
                 window.isAdminLoggedIn = false;
                 unlockSiteUI();
-                applyUserAccessProfile(found);
+                await applyUserAccessProfile(found);
                 updateLogoutButtonVisibility();
                 if (!window.isSessionUnlocked) return;
                 showToast(`Добро пожаловать, ${found.owner}! Загружены ваши личные цены.`);
@@ -1406,6 +1461,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function lockSiteSession() {
+            deviceLoginAttempt++;
             clearSavedAuthCache();
             window.activeMasterSession = null;
             window.isSessionUnlocked = false;
@@ -1522,7 +1578,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (!container) return;
 
             const filter = document.getElementById('admin-key-filter')?.value || 'all';
-            const entries = window.ALLOWED_ACCESS_KEYS.map((item, index) => ({ item, index })).filter(({item}) => filter === 'all' || (filter === 'blocked' ? isSubscriptionExpired(item) : !isSubscriptionExpired(item)));
+            const deviceBlocked = item => Boolean(window.MASTER_DEVICE_SESSIONS?.[String(item.code).trim().toUpperCase()]?.blocked);
+            const entries = window.ALLOWED_ACCESS_KEYS.map((item, index) => ({ item, index })).filter(({item}) => filter === 'all' || (filter === 'blocked' ? isSubscriptionExpired(item) || deviceBlocked(item) : !isSubscriptionExpired(item) && !deviceBlocked(item)));
             if (!entries.length) { container.innerHTML = '<div class="siha-keys-empty">В этой категории пока нет мастеров.</div>'; return; }
             container.innerHTML = entries.map(({item, index}) => {
                 const expires = item.subscriptionExpiresAt == null ? null : Number(item.subscriptionExpiresAt);
@@ -1530,7 +1587,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return `
                     <div class="admin-item-card siha-key-card flex flex-wrap items-center justify-between gap-4">
                         <div class="min-w-0 flex-1 space-y-1">
-                            <span class="siha-key-name text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.owner} <span class="siha-key-badge ${isSubscriptionExpired(item) ? 'is-blocked' : 'is-active'}">${isSubscriptionExpired(item) ? 'Заблокирован' : 'Активен'}</span></span>
+                            ${deviceBlocked(item) ? `<div class="text-rose-600 text-xs font-bold">Заблокирован: попытка входа с другого устройства. ${new Date(window.MASTER_DEVICE_SESSIONS[String(item.code).trim().toUpperCase()].blockedAt).toLocaleString('ru-RU')}</div><button type="button" onclick="unblockMasterDevice(${index})" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Разблокировать</button>` : ''}
+                            <span class="siha-key-name text-xs sm:text-sm font-bold text-stone-900 block truncate">${item.owner} <span class="siha-key-badge ${isSubscriptionExpired(item) || deviceBlocked(item) ? 'is-blocked' : 'is-active'}">${isSubscriptionExpired(item) || deviceBlocked(item) ? 'Заблокирован' : 'Активен'}</span></span>
                             <span class="text-xs font-mono font-bold text-emerald-800 block">PIN: ${item.code}</span>
                             <span class="text-xs font-bold ${isSubscriptionExpired(item) ? 'text-rose-600' : 'text-stone-600'} block">${status}</span>
                             <div class="flex flex-wrap items-center gap-2 pt-2">
@@ -1673,7 +1731,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 saveAuthCodeToCache(foundMaster.code);
                 if (errEl) errEl.classList.add('hidden');
                 unlockSiteUI();
-                applyUserAccessProfile(foundMaster, true);
+                await applyUserAccessProfile(foundMaster);
+                if (!window.isSessionUnlocked) return;
                 updateLogoutButtonVisibility();
 
                 document.getElementById('admin-auth-view').classList.add('hidden');

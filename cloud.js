@@ -54,6 +54,11 @@ let resolveCloudAccessKeys;
         }
         window.cloudSync = {
             enabled: false,
+            claimMasterDevice: async (code, deviceId) => {
+                await cloudAccessKeysReady;
+                if (!window.cloudSync.enabled) throw new Error('Для проверки устройства нужен интернет');
+                return window.cloudSync.claimMasterDevice(code, deviceId);
+            },
             saveAll: async () => {},
             saveMasterPrices: async () => {},
             loadMasterPrices: async () => {},
@@ -88,7 +93,7 @@ let resolveCloudAccessKeys;
             }
 
             try {
-                const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot }] = await Promise.all([
+                const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, runTransaction }] = await Promise.all([
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
@@ -108,6 +113,36 @@ let resolveCloudAccessKeys;
                 if (!user) { settleCloudAccessKeys(false); return; }
 
                 const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'main');
+                window.cloudSync.claimMasterDevice = async (code, deviceId) => {
+                    if (!auth.currentUser) throw new Error('Нет подключения к БД');
+                    const key = String(code).trim().toUpperCase();
+                    return runTransaction(db, async transaction => {
+                        const snap = await transaction.get(configDocRef);
+                        const data = snap.data() || {};
+                        if (!(data.allowedKeys || []).some(item => String(item.code).trim().toUpperCase() === key)) throw new Error('Аккаунт не найден');
+                        const sessions = { ...(data.deviceSessions || {}) };
+                        const previous = sessions[key];
+                        if (previous?.blocked) return previous;
+                        if (previous?.deviceId === deviceId) return previous;
+                        const next = previous?.deviceId
+                            ? { ...previous, blocked: true, blockedAt: Date.now(), attemptedDeviceId: deviceId, reason: 'Попытка входа с другого устройства' }
+                            : { deviceId, blocked: false, boundAt: Date.now() };
+                        sessions[key] = next;
+                        transaction.update(configDocRef, { deviceSessions: sessions });
+                        return next;
+                    });
+                };
+                window.cloudSync.unblockMasterDevice = async code => {
+                    if (!auth.currentUser || !window.isAdminLoggedIn || window.isMasterEditorMode) throw new Error('Требуется вход администратора');
+                    const key = String(code).trim().toUpperCase();
+                    await runTransaction(db, async transaction => {
+                        const snap = await transaction.get(configDocRef);
+                        const sessions = { ...(snap.data()?.deviceSessions || {}) };
+                        sessions[key] = { blocked: false, deviceId: '', unblockedAt: Date.now() };
+                        transaction.update(configDocRef, { deviceSessions: sessions });
+                    });
+                    return true;
+                };
                 const getMasterDocRef = (masterCode) => doc(db, 'artifacts', appId, 'public', 'data', 'master_prices', String(masterCode).trim().toUpperCase());
                 const getBlueprintDocRef = (ownerId) => doc(db, 'artifacts', appId, 'public', 'data', 'master_blueprints', String(ownerId).trim().toUpperCase());
 
@@ -265,6 +300,8 @@ let resolveCloudAccessKeys;
                 onSnapshot(configDocRef, (snapshot) => {
                     if (snapshot.exists()) {
                         const data = snapshot.data();
+                        window.MASTER_DEVICE_SESSIONS = data.deviceSessions || {};
+                        if (typeof enforceMasterDeviceBlock === 'function') enforceMasterDeviceBlock();
                         if (data.adminPin && typeof data.adminPin === 'string') {
                             try {
                                 localStorage.setItem(STORAGE_KEY_ADMIN_PIN, data.adminPin);
