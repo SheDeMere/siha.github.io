@@ -5378,6 +5378,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 } else if (item.type === 'led_strip') {
                     ctx.rotate(Number(item.angle)||0);const half=(Number(item.lengthM)||1)*blueprintState.pxPerMeter/2;ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-half,0);ctx.lineTo(half,0);ctx.stroke();
                     if(isSelectedRoom&&blueprintState.tool==='move')for(const x of [-half,half]){ctx.beginPath();ctx.arc(x,0,8,0,Math.PI*2);ctx.fillStyle='#fbbf24';ctx.fill();ctx.strokeStyle='#172532';ctx.lineWidth=2;ctx.stroke();}
+                    if(isSelectedRoom&&blueprintState.tool==='move'){
+                        ctx.strokeStyle='#59c7ee';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,34);ctx.stroke();
+                        ctx.beginPath();ctx.arc(0,34,10,0,Math.PI*2);ctx.fillStyle='#59c7ee';ctx.fill();ctx.fillStyle='#172532';ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↻',0,34);
+                    }
                 } else if (item.type === 'ceiling_ring') {
                     const outer = item.outerRadiusM * blueprintState.pxPerMeter;
                     const inner = item.innerRadiusM * blueprintState.pxPerMeter;
@@ -5615,12 +5619,25 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function blueprintStripWallDimensions(room,item) {
             const [a,b]=blueprintStripEnds(item);
             const project=(p,c,d)=>{const dx=d.x-c.x,dy=d.y-c.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-c.x)*dx+(p.y-c.y)*dy)/l)):0;return{x:c.x+t*dx,y:c.y+t*dy};};
-            return room.vertices.map((c,i)=>{
+            const dimensions=room.vertices.map((c,i)=>{
                 const d=room.vertices[(i+1)%room.vertices.length];
                 const candidates=[{from:a,to:project(a,c,d)},{from:b,to:project(b,c,d)},{from:project(c,a,b),to:c},{from:project(d,a,b),to:d}];
                 const nearest=candidates.sort((u,v)=>Math.hypot(u.from.x-u.to.x,u.from.y-u.to.y)-Math.hypot(v.from.x-v.to.x,v.from.y-v.to.y))[0];
-                return {...nearest,wallLetter:getWallLetterLabel(i),distanceCm:Math.round(Math.hypot(nearest.from.x-nearest.to.x,nearest.from.y-nearest.to.y)/blueprintState.pxPerMeter*1000)/10};
+                const alignment=Math.abs((b.x-a.x)*(d.x-c.x)+(b.y-a.y)*(d.y-c.y))/(Math.hypot(b.x-a.x,b.y-a.y)*Math.hypot(d.x-c.x,d.y-c.y)||1);
+                return {...nearest,alignment,wallLetter:getWallLetterLabel(i),distanceCm:Math.round(Math.hypot(nearest.from.x-nearest.to.x,nearest.from.y-nearest.to.y)/blueprintState.pxPerMeter*1000)/10};
             });
+            const bestAlignment=Math.max(...dimensions.map(d=>d.alignment));
+            return dimensions.filter(d=>d.alignment>=bestAlignment-.15).sort((a,b)=>a.distanceCm-b.distanceCm).slice(0,1);
+        }
+        function blueprintStripRotationHandle(item) {
+            const angle=Number(item.angle)||0;
+            return {x:item.x-Math.sin(angle)*34,y:item.y+Math.cos(angle)*34};
+        }
+        function rotateBlueprintStrip(room,item,angle) {
+            if(!Number.isFinite(angle))return false;
+            const half=item.lengthM*blueprintState.pxPerMeter/2,dx=Math.cos(angle)*half,dy=Math.sin(angle)*half;
+            if(!setBlueprintStripEnds(room,{}, {x:item.x-dx,y:item.y-dy},{x:item.x+dx,y:item.y+dy}))return false;
+            item.angle=angle;return true;
         }
         function blueprintTrackHandles(room) {
             const scale = blueprintState.pxPerMeter / 80;
@@ -5688,7 +5705,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 return Math.hypot(item.x-pos.x,item.y-pos.y)<=16;
             }
-            let pan = null, ringResize = null, ledResize = null, openingDrag = null, trackRotation = null, stripDrag = null, ledCreation = null;
+            let pan = null, ringResize = null, ledResize = null, openingDrag = null, trackRotation = null, stripDrag = null, ledCreation = null, stripRotation = null;
             // На Android один тап по canvas может вызвать touchstart и
             // затем синтетический mousedown. Не обрабатываем его второй раз.
             let lastTouchAt = 0;
@@ -5701,12 +5718,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return;
                 }
                 const pos = getCoords(e);
+                if(blueprintState.tool==='move'){
+                    for(const room of blueprintState.rooms){
+                        for(const item of room.items.filter(it=>it.type==='led_strip')){
+                            const handle=blueprintStripRotationHandle(item);
+                            if(Math.hypot(pos.x-handle.x,pos.y-handle.y)<=16){selectBlueprintRoom(room.id,false);stripRotation={room,item};canvas.style.cursor='crosshair';if(e.cancelable)e.preventDefault();return;}
+                        }
+                    }
+                }
                 if (blueprintState.tool === 'move') {
                     for(const room of blueprintState.rooms){
                         for(const item of room.items.filter(it=>it.type==='led_strip')){
                             const ends=blueprintStripEnds(item);
                             const hits=ends.map((p,index)=>({p,index,d:Math.hypot(p.x-pos.x,p.y-pos.y)})).sort((a,b)=>a.d-b.d);
-                            if(hits[0].d<=22){selectBlueprintRoom(room.id,false);stripDrag={room,item,anchor:ends[1-hits[0].index],axis:Math.abs(ends[1].x-ends[0].x)>=Math.abs(ends[1].y-ends[0].y)?'x':'y'};canvas.style.cursor=stripDrag.axis==='x'?'ew-resize':'ns-resize';if(e.cancelable)e.preventDefault();return;}
+                            if(hits[0].d<=22){const anchor=ends[1-hits[0].index],end=ends[hits[0].index];selectBlueprintRoom(room.id,false);stripDrag={room,item,anchor,angle:Math.atan2(end.y-anchor.y,end.x-anchor.x)};canvas.style.cursor='crosshair';if(e.cancelable)e.preventDefault();return;}
                         }
                     }
                 }
@@ -5870,13 +5895,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onMove = (e) => {
+                if(stripRotation){if(e.cancelable)e.preventDefault();const p=getCoords(e),item=stripRotation.item;if(Math.hypot(p.x-item.x,p.y-item.y)>3)rotateBlueprintStrip(stripRotation.room,item,Math.atan2(p.y-item.y,p.x-item.x)-Math.PI/2);drawBlueprintCanvas();return;}
                 if(ledCreation){
                     const pos=getCoords(e);if(!ledCreation.moved&&Math.hypot(pos.x-ledCreation.startPos.x,pos.y-ledCreation.startPos.y)<8)return;
                     if(e.cancelable)e.preventDefault();ledCreation.moved=true;
                     if(!ledCreation.axis)ledCreation.axis=Math.abs(pos.x-blueprintState.ledStart.x)>=Math.abs(pos.y-blueprintState.ledStart.y)?'x':'y';
                     blueprintState.ledPreview=snapBlueprintLedPoint(pos,blueprintState.ledStart,ledCreation.axis);drawBlueprintCanvas();return;
                 }
-                if(stripDrag){if(e.cancelable)e.preventDefault();const p=snapBlueprintLedPoint(getCoords(e),stripDrag.anchor,stripDrag.axis);setBlueprintStripEnds(stripDrag.room,stripDrag.item,stripDrag.anchor,p);drawBlueprintCanvas();return;}
+                if(stripDrag){if(e.cancelable)e.preventDefault();const raw=getCoords(e),a=stripDrag.anchor,c=Math.cos(stripDrag.angle),s=Math.sin(stripDrag.angle),step=blueprintState.pxPerMeter/100,length=Math.round(((raw.x-a.x)*c+(raw.y-a.y)*s)/step)*step;setBlueprintStripEnds(stripDrag.room,stripDrag.item,a,{x:a.x+c*length,y:a.y+s*length});drawBlueprintCanvas();return;}
                 if (trackRotation) {
                     if(e.cancelable)e.preventDefault();
                     const pos=getCoords(e),item=trackRotation.item;
@@ -5944,7 +5970,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             const onUp = () => {
                 if(ledCreation?.moved&&blueprintState.ledPreview){const item={};if(setBlueprintStripEnds(ledCreation.room,item,blueprintState.ledStart,blueprintState.ledPreview)){ledCreation.room.items.push(item);setBlueprintTool('move');}else showToast('Выберите точку Б внутри комнаты');}
-                ledCreation=null;stripDrag=null;blueprintState.ledPreview=null;drawBlueprintCanvas();
+                ledCreation=null;stripDrag=null;stripRotation=null;blueprintState.ledPreview=null;drawBlueprintCanvas();
                 const editOpening=openingDrag&&!openingDrag.moved?openingDrag:null;
                 pan=null; ringResize=null; ledResize=null; openingDrag=null; trackRotation=null; canvas.style.cursor='';
                 blueprintState.draggingVertexIdx = -1;
