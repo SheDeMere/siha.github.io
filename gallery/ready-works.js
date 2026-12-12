@@ -10,8 +10,6 @@ window.SIHA_DEFAULT_READY_WORKS = [
   { id: 'user-008', category: 'led', img: 'gallery/work-008.jpeg' },
   { id: 'user-009', category: 'led', img: 'gallery/work-009.jpeg' },
   { id: 'user-010', category: 'led', img: 'gallery/work-010.jpeg' },
-  { id: 'user-011', category: 'led', img: 'gallery/work-011.jpeg' },
-  { id: 'user-012', category: 'led', img: 'gallery/work-012.jpeg' },
   { id: 'user-013', category: 'led', img: 'gallery/work-013.jpeg' },
   { id: 'user-014', category: 'led', img: 'gallery/work-014.jpeg' },
   { id: 'user-015', category: 'led', img: 'gallery/work-015.jpeg' },
@@ -102,9 +100,5 @@ window.SIHA_DEFAULT_READY_WORKS = [
   { id: 'user-100', category: 'floating', img: 'gallery/work-100.jpeg' },
   { id: 'user-101', category: 'floating', img: 'gallery/work-101.jpeg' },
   { id: 'user-102', category: 'floating', img: 'gallery/work-102.jpeg' },
-  { id: 'user-103', category: 'floating', img: 'gallery/work-103.jpeg' },
-  // Wikimedia Commons examples (license/source links retained for attribution).
-  { id: 'commons-light-lines', category: 'led', img: 'https://commons.wikimedia.org/wiki/Special:FilePath/%D0%9D%D0%B0%D1%82%D1%8F%D0%B6%D0%BD%D0%BE%D0%B9%20%D0%BF%D0%BE%D1%82%D0%BE%D0%BB%D0%BE%D0%BA%20%D1%81%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BB%D0%B8%D0%BD%D0%B8%D0%B8.jpg?width=1600' },
-  { id: 'commons-stretch-room', category: 'floating', img: 'https://commons.wikimedia.org/wiki/Special:FilePath/White%20Stretched%20Ceiling%20in%20a%20Living%20Room.jpg?width=1600' },
-  { id: 'commons-stretch-attic', category: 'floating', img: 'https://commons.wikimedia.org/wiki/Special:FilePath/Stretch%20ceiling%20in%20the%20attic.jpg?width=1600' }
+  { id: 'user-103', category: 'floating', img: 'gallery/work-103.jpeg' }
 ];
