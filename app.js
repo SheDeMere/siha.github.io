@@ -4543,8 +4543,44 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function saveBlueprintsMapToCache() {
             try {
                 localStorage.setItem(STORAGE_KEY_BLUEPRINTS_MAP, JSON.stringify(window.BLUEPRINTS_MAP || {}));
-            } catch (e) {}
+                return true;
+            } catch (e) { return false; }
         }
+
+        let blueprintDraftOwner = null;
+        let blueprintDraftTimer;
+        function persistBlueprintDraft() {
+            if (blueprintDraftOwner !== getCurrentBlueprintOwnerId()) return;
+            try {
+                localStorage.setItem('siha_blueprint_draft_' + blueprintDraftOwner, JSON.stringify({
+                    rooms: blueprintState.rooms, activeRoomId: blueprintState.activeRoomId,
+                    pxPerMeter: blueprintState.pxPerMeter, activeBlueprintId: blueprintState.activeBlueprintId,
+                    roomHeightCm: blueprintState.roomHeightCm, ceilingFinish: blueprintState.ceilingFinish,
+                    name: document.getElementById('blueprint-project-name')?.value || ''
+                }));
+            } catch (e) { console.warn('Blueprint draft could not be saved', e); }
+        }
+        function restoreBlueprintDraft() {
+            const owner = getCurrentBlueprintOwnerId();
+            if (blueprintDraftOwner === owner) return;
+            blueprintDraftOwner = owner;
+            try {
+                const draft = JSON.parse(localStorage.getItem('siha_blueprint_draft_' + owner) || 'null');
+                if (!draft || !Array.isArray(draft.rooms) || !draft.rooms.length || !draft.rooms.every(r => Array.isArray(r.vertices) && r.vertices.length >= 3 && r.vertices.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)))) return;
+                blueprintState.rooms = draft.rooms;
+                blueprintState.activeRoomId = draft.rooms.some(r => r.id === draft.activeRoomId) ? draft.activeRoomId : draft.rooms[0].id;
+                blueprintState.pxPerMeter = Number(draft.pxPerMeter) > 0 ? Number(draft.pxPerMeter) : 80;
+                blueprintState.zoom = blueprintState.pxPerMeter / 80;
+                blueprintState.activeBlueprintId = draft.activeBlueprintId || null;
+                blueprintState.roomHeightCm = Number(draft.roomHeightCm) || 270;
+                blueprintState.ceilingFinish = draft.ceilingFinish || 'matte';
+                const input = document.getElementById('blueprint-project-name');
+                if (input) input.value = draft.name || '';
+                blueprintInitialViewCentered = false;
+            } catch (e) { console.warn('Blueprint draft could not be restored', e); }
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) persistBlueprintDraft(); });
+        window.addEventListener('pagehide', persistBlueprintDraft);
 
         function getCurrentBlueprintOwnerId() {
             if (window.activeMasterSession && window.activeMasterSession.role === 'master' && window.activeMasterSession.code) {
@@ -4661,14 +4697,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 blueprintState.activeBlueprintId = record.id;
             }
 
-            saveBlueprintsMapToCache();
+            const savedLocally = saveBlueprintsMapToCache();
+            persistBlueprintDraft();
             renderSavedBlueprintsList();
             renderReadyWorks('led');
             updateAdminSidebarCounts();
             if (window.cloudSync && window.cloudSync.saveOwnerBlueprints) {
                 window.cloudSync.saveOwnerBlueprints(ownerKey, window.BLUEPRINTS_MAP[ownerKey]);
             }
-            showToast(`Чертёж «${projectName}» сохранён в ваш профиль`);
+            showToast(savedLocally ? `Чертёж «${projectName}» сохранён на устройстве` : 'Не удалось сохранить на устройстве: проверьте свободное место');
         }
 
         function loadSavedBlueprintFromProfile(bpId) {
@@ -4815,6 +4852,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function openBlueprintPage() {
             const page = document.getElementById('blueprint-page-view');
             if (!page) return;
+            window.BLUEPRINTS_MAP = { ...loadBlueprintsMapFromCache(), ...window.BLUEPRINTS_MAP };
+            restoreBlueprintDraft();
             page.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
             applyBlueprintDesign();
@@ -4829,6 +4868,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function closeBlueprintPage() {
+            persistBlueprintDraft();
             const page = document.getElementById('blueprint-page-view');
             if (!page) return;
             page.classList.add('hidden');
@@ -4917,6 +4957,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function drawBlueprintCanvas() {
+            clearTimeout(blueprintDraftTimer);
+            blueprintDraftTimer = setTimeout(persistBlueprintDraft, 400);
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas) return;
             const dpr = window.devicePixelRatio || 1;

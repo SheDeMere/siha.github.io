@@ -67,7 +67,7 @@
     <div id="blueprint-page-view" class="cad-page fixed inset-0 z-40 overflow-y-auto hidden">
         <header class="cad-header">
             <div class="cad-header-left"><button type="button" onclick="closeBlueprintPage()" class="cad-back" aria-label="Вернуться в калькулятор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="cad-brand"><strong>SIHA</strong><small>Чертёж помещения</small></div></div>
-            <div class="cad-header-actions"><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
+            <div class="cad-header-actions"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить чертёж</button><button type="button" onclick="document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})" class="cad-secondary">Мои чертежи</button><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
         </header>
         <main class="cad-main">
             <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
@@ -1265,7 +1265,7 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261212-6"></script>
+    <script src="app.js?v=20261212-7"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261212-6"></script>
