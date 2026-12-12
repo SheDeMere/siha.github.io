@@ -781,6 +781,7 @@
         html { scroll-padding-top: 105px; }
         body.bg-stone-50 { background:#edf3f1; color:var(--siha-ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
         button, a, input, select { -webkit-tap-highlight-color:transparent; }
+        button, button * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
         button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #61b9ae; outline-offset:3px; }
         .siha-nav { background:rgba(245,250,248,.79); border-bottom:1px solid rgba(255,255,255,.76); box-shadow:0 6px 24px rgba(27,59,57,.04); backdrop-filter:blur(24px) saturate(150%); -webkit-backdrop-filter:blur(24px) saturate(150%); }
         .siha-nav-inner { max-width:1280px; min-height:76px; padding:12px 28px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:22px; }
@@ -1398,9 +1399,6 @@ body.bg-stone-50 {
 #blueprint-page-view .cad-layout { height:auto !important; min-height:560px; }
 
 /* Architectural openings and the optional paper drafting design. */
-#blueprint-page-view .cad-tool-opening { border-color:#49646c; background:#23343c; }
-#blueprint-page-view .cad-tool-opening svg { color:#f5bd84; }
-#blueprint-page-view .cad-tool-opening.is-active { background:#56402c; border-color:#d5a365; color:#fff5e8; }
 .cad-dimension-actions [data-save] { background:#3199c0; border-color:#58b9d8; color:#fff; }
 #blueprint-page-view.cad-paper { background:#eaf0f5; color:#243443; }
 #blueprint-page-view.cad-paper .cad-header { background:#fff; border-color:#c8d6e0; }
@@ -1410,7 +1408,6 @@ body.bg-stone-50 {
 #blueprint-page-view.cad-paper .cad-room-bar, #blueprint-page-view.cad-paper .cad-ribbon, #blueprint-page-view.cad-paper .cad-layout, #blueprint-page-view.cad-paper .cad-toolbar, #blueprint-page-view.cad-paper .cad-properties, #blueprint-page-view.cad-paper .cad-saved { background:#fff; border-color:#c8d6e0; }
 #blueprint-page-view.cad-paper .cad-ribbon button, #blueprint-page-view.cad-paper .cad-tool { background:#f1f6f9; color:#344f62; }
 #blueprint-page-view.cad-paper .cad-tool.is-active { background:#d9eef6; border-color:#80bfd3; color:#155875; }
-#blueprint-page-view.cad-paper .cad-tool-opening { background:#fff4e8; border-color:#e6c197; }
 #blueprint-page-view.cad-paper .cad-room-bar input, #blueprint-page-view.cad-paper .cad-room-bar select { background:#f7fafc !important; border-color:#bdced9 !important; color:#254154 !important; }
 #blueprint-page-view.cad-paper .cad-drawing-bar, #blueprint-page-view.cad-paper .cad-statusbar { background:#eaf2f7; border-color:#cbd9e2; color:#567084; }
 #blueprint-page-view.cad-paper .cad-drawing-bar strong, #blueprint-page-view.cad-paper .cad-properties-title, #blueprint-page-view.cad-paper .cad-saved-head h2 { color:#244053; }
