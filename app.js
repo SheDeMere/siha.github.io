@@ -5586,7 +5586,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return [{x:item.x-dx,y:item.y-dy},{x:item.x+dx,y:item.y+dy}];
         }
         function snapBlueprintLedPoint(point, anchor=null, axis=null) {
-            const step=blueprintState.pxPerMeter/100;
+            // Same 10 cm nodes as the visible drafting grid at every zoom level.
+            const step=blueprintState.pxPerMeter/10;
             const p={x:Math.round(point.x/step)*step,y:Math.round(point.y/step)*step};
             if(anchor){
                 axis=axis||(Math.abs(p.x-anchor.x)>=Math.abs(p.y-anchor.y)?'x':'y');
@@ -5937,7 +5938,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 } else if (blueprintState.draggingItemIdx !== -1) {
                     const item=blueprintState.items[blueprintState.draggingItemIdx];
                     if(item.type==='led_strip'){
-                        const [a,b]=blueprintStripEnds(item),step=blueprintState.pxPerMeter/100;
+                        const [a,b]=blueprintStripEnds(item),step=blueprintState.pxPerMeter/10;
                         const dx=Math.round((pos.x-item.x)/step)*step,dy=Math.round((pos.y-item.y)/step)*step;
                         setBlueprintStripEnds(activeBlueprintRoom(),item,{x:a.x+dx,y:a.y+dy},{x:b.x+dx,y:b.y+dy});
                     }else{item.x=snap(pos.x);item.y=snap(pos.y);}
