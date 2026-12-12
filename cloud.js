@@ -300,7 +300,8 @@ let resolveCloudAccessKeys;
                     }
                 };
 
-                onSnapshot(configDocRef, (snapshot) => {
+                onSnapshot(configDocRef, { includeMetadataChanges: true }, (snapshot) => {
+                    window.cloudSync.liveConnected = !snapshot.metadata.fromCache;
                     if (snapshot.exists()) {
                         const data = snapshot.data();
                         window.MASTER_DEVICE_SESSIONS = data.deviceSessions || {};
@@ -429,6 +430,7 @@ let resolveCloudAccessKeys;
                     // Пустая база остаётся пустой до явного сохранения администратором.
                     if (!snapshot.metadata.fromCache) settleCloudAccessKeys(true);
                 }, (error) => {
+                    window.cloudSync.liveConnected = false;
                     settleCloudAccessKeys(false);
                     console.error('Ошибка чтения из Firestore:', error);
                 });

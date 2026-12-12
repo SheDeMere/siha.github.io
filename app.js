@@ -1220,14 +1220,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         window.addEventListener('focus', () => { updateSubscriptionGate(); refreshActiveSubscription(); });
         // Повторная проверка не зависит только от одного отложенного таймера браузера.
         setInterval(() => {
-            if (window.activeMasterSession && !window.isAdminLoggedIn && isSubscriptionExpired(window.activeMasterSession)) updateSubscriptionGate();
-        }, 1000);
-        setInterval(() => { if ((window.activeMasterSession || window.subscriptionExpiredCode) && !window.isAdminLoggedIn) refreshActiveSubscription(); }, 10000);
+            if (!document.hidden && window.isSessionUnlocked && window.activeMasterSession && !window.isAdminLoggedIn && isSubscriptionExpired(window.activeMasterSession)) updateSubscriptionGate();
+        }, 30000);
+        setInterval(() => { if (!document.hidden && !window.cloudSync?.liveConnected && (window.activeMasterSession || window.subscriptionExpiredCode) && !window.isAdminLoggedIn) refreshActiveSubscription(); }, 30000);
 
         let subscriptionRefreshInProgress = false;
         async function refreshActiveSubscription() {
             const code=String(window.activeMasterSession?.code || window.subscriptionExpiredCode || '').toUpperCase();
-            if (!code || window.isAdminLoggedIn || subscriptionRefreshInProgress || typeof refreshPublicAccessKeys !== 'function') return 'unavailable';
+            if (document.hidden || navigator.onLine === false || !code || window.isAdminLoggedIn || subscriptionRefreshInProgress || typeof refreshPublicAccessKeys !== 'function') return 'unavailable';
             subscriptionRefreshInProgress=true;
             try {
                 const ok=await refreshPublicAccessKeys();
@@ -4376,7 +4376,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             heightSlider.addEventListener('input',()=>{heightInput.value=heightSlider.value;updateLed();});
 
             document.body.appendChild(overlay);
-            let closed=false,engine=null,disposeControls=null,setQuality=null,setSceneMode=null,setFinish=null,setBrightness=null,saveSnapshot=null;const close=()=>{closed=true;if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
+            let closed=false,engine=null,disposeControls=null,disposeRender=null,setQuality=null,setSceneMode=null,setFinish=null,setBrightness=null,saveSnapshot=null;const close=()=>{closed=true;if(disposeRender)disposeRender();if(disposeControls)disposeControls();if(engine){engine.dispose();if(room3dEngine===engine)room3dEngine=null;}overlay.remove();};
             overlay.querySelector('[data-close]').onclick=close;
             try {
                 // Библиотеки лежат внутри приложения: 3D работает без интернета.
@@ -4395,7 +4395,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});room3dEngine=engine;
                 // Небольшие экраны получают облегчённый рендер, а презентационный
                 // режим использует больше сэмплов и сохраняет буфер для PNG-снимка.
-                if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(.78);
+                if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(1.45);
                 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.77,.78,.79,1);
                 const ppm=blueprintState.pxPerMeter, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
                 if(pts.length<3)throw new Error('Для 3D необходимо не менее трёх углов.');
@@ -4564,7 +4564,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     if (ssaoPipeline) ssaoPipeline.totalStrength = mode === 'photo' ? .34 : .18;
                 };
-                saveSnapshot=()=>{try{engine.resize();const url=engine.getRenderingCanvas().toDataURL('image/png');const a=document.createElement('a');a.href=url;a.download='siha-3d-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';a.click();showToast('PNG-визуализация сохранена');}catch(e){showToast('Не удалось сохранить изображение');}};
+                saveSnapshot=()=>{try{engine.resize();engine.beginFrame();scene.render();engine.endFrame();const url=engine.getRenderingCanvas().toDataURL('image/png');const a=document.createElement('a');a.href=url;a.download='siha-3d-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';a.click();showToast('PNG-визуализация сохранена');}catch(e){showToast('Не удалось сохранить изображение');}};
                 room.items.forEach((item,index)=>{const x=item.x/ppm,z=item.y/ppm;
                     const cylinder=(name,diameter,h,y,mat)=>{const mesh=B.MeshBuilder.CreateCylinder(name,{diameter,height:h,tessellation:32},scene);mesh.position=new B.Vector3(x,y,z);mesh.material=mat;return mesh;};
                     if(item.type==='gx53'){cylinder('gx53',.18,.025,height-.015,whiteFixture);cylinder('gx53Light',.135,.012,height-.035,lit);}
@@ -4595,11 +4595,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
-                setBrightness(brightnessInput.value);setSceneMode(sceneModeSelect.value);setFinish(finishSelect.value);setQuality('photo');
+                setBrightness(brightnessInput.value);setSceneMode(sceneModeSelect.value);setFinish(finishSelect.value);setQuality('low');
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
-                overlay.querySelector('[data-status]').remove();engine.runRenderLoop(()=>scene.render());
-                const resize=()=>{if(!closed)engine.resize();else window.removeEventListener('resize',resize);};window.addEventListener('resize',resize);
-            } catch(error) {if(disposeControls){disposeControls();disposeControls=null;}if(engine){if(room3dEngine===engine)room3dEngine=null;engine.dispose();engine=null;}if(!closed)overlay.querySelector('[data-status]').textContent=error.message||'Не удалось открыть 3D.';}
+                overlay.querySelector('[data-status]').remove();
+                disposeRender=window.createRoom3DPowerScheduler({engine,scene,overlay});
+            } catch(error) {if(disposeRender){disposeRender();disposeRender=null;}if(disposeControls){disposeControls();disposeControls=null;}if(engine){if(room3dEngine===engine)room3dEngine=null;engine.dispose();engine=null;}if(!closed)overlay.querySelector('[data-status]').textContent=error.message||'Не удалось открыть 3D.';}
         }
 
         function loadBlueprintsMapFromCache() {
@@ -5066,13 +5066,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function drawBlueprintCanvas() {
-            clearTimeout(blueprintDraftTimer);
-            blueprintDraftTimer = setTimeout(persistBlueprintDraft, 400);
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas) return;
-            const dpr = window.devicePixelRatio || 1;
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
             const rect = canvas.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) return;
+            clearTimeout(blueprintDraftTimer);
+            blueprintDraftTimer = setTimeout(persistBlueprintDraft, 400);
 
             if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
                 canvas.width = Math.round(rect.width * dpr);
@@ -5947,6 +5947,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onUp = () => {
+                const hadGesture=ledCreation||stripDrag||trackRotation||pan||ringResize||ledResize||openingDrag||blueprintState.draggingVertexIdx!==-1||blueprintState.draggingItemIdx!==-1||blueprintState.draggingPolygon;
+                if(!hadGesture)return;
                 if(ledCreation?.moved&&blueprintState.ledPreview){const item={};if(setBlueprintStripEnds(ledCreation.room,item,blueprintState.ledStart,blueprintState.ledPreview)){ledCreation.room.items.push(item);setBlueprintTool('move');}else showToast('Выберите точку Б внутри комнаты');}
                 ledCreation=null;stripDrag=null;blueprintState.ledPreview=null;drawBlueprintCanvas();
                 const editOpening=openingDrag&&!openingDrag.moved?openingDrag:null;

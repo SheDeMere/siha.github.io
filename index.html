@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261212-5">
+    <link rel="stylesheet" href="styles.css?v=20261213-18">
     <link rel="stylesheet" href="room3d-controls.css?v=2">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -1251,6 +1251,7 @@
     </div>
 
 <!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
+    <script src="room3d-power.js?v=1"></script>
     <script src="room3d-controls.js?v=3"></script>
     <script src="room3d-interior.js?v=5"></script>
     <script>
@@ -1263,10 +1264,10 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261213-17"></script>
+    <script src="app.js?v=20261213-18"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
-    <script src="cloud.js?v=20261212-12"></script>
+    <script src="cloud.js?v=20261213-18"></script>
     <script>
       if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
         let previousWorker = navigator.serviceWorker.controller;

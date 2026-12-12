@@ -1,6 +1,6 @@
-const CACHE = 'siha-offline-1.0.17';
+const CACHE = 'siha-offline-1.0.18';
 const CORE = ['./', 'index.html', 'app.js', 'cloud.js', 'styles.css',
-    'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js',
+    'room3d-power.js', 'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js',
     'gallery/ready-works.js', 'vendor/babylon.js', 'vendor/earcut.min.js',
     'vendor/babylonjs.loaders.min.js', 'models/white-room.glb', 'models/daylight.hdr'];
 self.addEventListener('install', event => {
