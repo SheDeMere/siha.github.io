@@ -224,6 +224,20 @@ let resolveCloudAccessKeys;
                     }
                 };
 
+                window.cloudSync.syncOwnerBlueprintChanges = async (ownerId, changes) => {
+                    if(!auth.currentUser||!ownerId)throw new Error('Нет подключения к БД');
+                    const owner=String(ownerId).trim().toUpperCase(),ref=getBlueprintDocRef(owner);
+                    return runTransaction(db,async transaction=>{
+                        const snap=await transaction.get(ref),data=snap.data()||{};
+                        const remote=data.blueprintsJson?JSON.parse(data.blueprintsJson):[];
+                        const deleted=new Set(changes.deleted||[]);
+                        const records=new Map(remote.filter(record=>!deleted.has(record.id)).map(record=>[record.id,record]));
+                        for(const record of Object.values(changes.records||{}))records.set(record.id,record);
+                        const merged=[...records.values()];
+                        transaction.set(ref,{ownerId:owner,blueprintsJson:JSON.stringify(merged),updatedAt:Date.now()},{merge:true});
+                        return merged;
+                    });
+                };
                 window.cloudSync.saveOwnerBlueprints = async (ownerId, blueprintsList) => {
                     if (!auth.currentUser || !ownerId) return false;
                     const normalizedOwner = String(ownerId).trim().toUpperCase();
@@ -256,7 +270,7 @@ let resolveCloudAccessKeys;
                             if (data.blueprintsJson) {
                                 const parsed = JSON.parse(data.blueprintsJson);
                                 if (Array.isArray(parsed)) {
-                                    window.BLUEPRINTS_MAP[normalizedOwner] = parsed;
+                                    window.BLUEPRINTS_MAP[normalizedOwner] = typeof mergePendingBlueprints==='function' ? mergePendingBlueprints(normalizedOwner,parsed) : parsed;
                                     saveBlueprintsMapToCache();
                                     if (getCurrentBlueprintOwnerId() === normalizedOwner) {
                                         renderSavedBlueprintsList();
@@ -264,6 +278,7 @@ let resolveCloudAccessKeys;
                                 }
                             }
                         }
+                        if(typeof syncPendingBlueprints==='function')await syncPendingBlueprints(normalizedOwner);
                     } catch (err) {
                         console.error('Ошибка загрузки чертежей из облачной БД:', err);
                     }

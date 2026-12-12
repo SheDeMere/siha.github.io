@@ -1092,9 +1092,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             } catch (e) {}
         }
 
-        function clearSavedAuthCache() {
+        function clearSavedAuthCache(preserveBlueprints = true) {
             try {
                 const deviceId = localStorage.getItem('siha_device_id_v1');
+                const drawings = {};
+                if(preserveBlueprints)for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key===STORAGE_KEY_BLUEPRINTS_MAP||key==='siha_blueprint_outbox_v1'||key.startsWith('siha_blueprint_draft_'))drawings[key]=localStorage.getItem(key);}
                 const keysToRemove = [
                     STORAGE_KEY_AUTH_CODE,
                     STORAGE_KEY_ALLOWED_KEYS,
@@ -1111,6 +1113,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 keysToRemove.forEach(k => localStorage.removeItem(k));
                 localStorage.clear();
                 if (deviceId) localStorage.setItem('siha_device_id_v1', deviceId);
+                Object.entries(drawings).forEach(([key,value])=>localStorage.setItem(key,value));
             } catch (e) {}
             try {
                 sessionStorage.clear();
@@ -1118,7 +1121,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function resetLocalAuthCache() {
-            clearSavedAuthCache();
+            clearSavedAuthCache(false);
             window.MASTER_PRICES_MAP = {};
             window.BLUEPRINTS_MAP = {};
             const inputEl = document.getElementById('access-code-input');
@@ -4603,15 +4606,58 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function loadBlueprintsMapFromCache() {
+            let result={};
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_BLUEPRINTS_MAP);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed === 'object') return parsed;
+                    if (parsed && typeof parsed === 'object') result=parsed;
                 }
             } catch (e) {}
-            return {};
+            for(const owner of Object.keys(readBlueprintOutbox()))result[owner]=mergePendingBlueprints(owner,result[owner]||[]);
+            return result;
         }
+
+        function readBlueprintOutbox() {
+            try { return JSON.parse(localStorage.getItem('siha_blueprint_outbox_v1')||'{}')||{}; } catch(e) { return {}; }
+        }
+        function queueBlueprintChange(owner,record,deletedId=null) {
+            const outbox=readBlueprintOutbox(),old=outbox[owner]||{records:{},deleted:[],revision:0};
+            const job={records:{...old.records},deleted:[...old.deleted],revision:old.revision+1};
+            if(deletedId){delete job.records[deletedId];if(!job.deleted.includes(deletedId))job.deleted.push(deletedId);}
+            else{job.records[record.id]=JSON.parse(JSON.stringify(record));job.deleted=job.deleted.filter(id=>id!==record.id);}
+            outbox[owner]=job;localStorage.setItem('siha_blueprint_outbox_v1',JSON.stringify(outbox));
+        }
+        function mergePendingBlueprints(owner,remote) {
+            const pending=readBlueprintOutbox()[owner],deleted=new Set(pending?.deleted||[]);
+            const records=new Map((remote||[]).filter(bp=>!deleted.has(bp.id)).map(bp=>[bp.id,bp]));
+            for(const bp of Object.values(pending?.records||{}))records.set(bp.id,bp);
+            return [...records.values()];
+        }
+        const blueprintSyncRequests=new Map();
+        async function syncPendingBlueprints(owner=getCurrentBlueprintOwnerId()) {
+            if(blueprintSyncRequests.has(owner))return blueprintSyncRequests.get(owner);
+            if(navigator.onLine===false||!window.cloudSync?.enabled||!window.cloudSync.syncOwnerBlueprintChanges||owner!==getCurrentBlueprintOwnerId()||!window.isSessionUnlocked||owner==='GUEST_LOCAL')return false;
+            const job=readBlueprintOutbox()[owner];if(!job)return true;
+            const task=(async()=>{
+                try{
+                    const records=await window.cloudSync.syncOwnerBlueprintChanges(owner,job);
+                    const latest=readBlueprintOutbox();
+                    if(latest[owner]?.revision===job.revision){delete latest[owner];localStorage.setItem('siha_blueprint_outbox_v1',JSON.stringify(latest));}
+                    window.BLUEPRINTS_MAP[owner]=mergePendingBlueprints(owner,records);
+                    saveBlueprintsMapToCache();
+                    if(owner===getCurrentBlueprintOwnerId()){
+                        renderSavedBlueprintsList();
+                        if(!readBlueprintOutbox()[owner])setBlueprintSaveStatus('Локальные изменения чертежей сохранены в БД');
+                    }
+                    return !readBlueprintOutbox()[owner];
+                }catch(e){console.warn('Blueprint queued for later sync',e);return false;}
+                finally{blueprintSyncRequests.delete(owner);}
+            })();
+            blueprintSyncRequests.set(owner,task);return task;
+        }
+        window.addEventListener('online',()=>syncPendingBlueprints());
+        window.addEventListener('focus',()=>syncPendingBlueprints());
 
         window.BLUEPRINTS_MAP = loadBlueprintsMapFromCache();
 
@@ -4703,6 +4749,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return;
             }
 
+            const pendingRecords=readBlueprintOutbox()[ownerKey]?.records||{};
             container.innerHTML = list.map(bp => {
                 const isActive = blueprintState.activeBlueprintId === bp.id;
                 const escName = String(bp.name || bp.title || 'Без названия').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -4715,6 +4762,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             </div>
                             <span class="text-[11px] text-stone-500 block mt-0.5">
                                 S = <b>${Number(bp.area || 0).toFixed(1)} м²</b> • P = <b>${Number(bp.perimeter || 0).toFixed(1)} м.п.</b> • Комнат: ${bp.rooms?.length || 1} • Углов: ${bp.corners || 4} • ${bp.updatedAt || ''}
+                                ${pendingRecords[bp.id] ? '<br>Сохранён на устройстве · ожидает отправки в БД' : ''}
                             </span>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -4780,10 +4828,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
 
             const savedLocally = saveBlueprintsMapToCache();
+            let queued=false;
+            try{queueBlueprintChange(ownerKey,record);queued=true;}catch(e){console.warn('Could not queue blueprint',e);}
             persistBlueprintDraft();
             renderSavedBlueprintsList();
             renderReadyWorks('led');
             updateAdminSidebarCounts();
+            if(navigator.onLine===false||!window.cloudSync?.enabled){
+                const message=savedLocally||queued ? `Чертёж «${projectName}» сохранён на устройстве.${queued?' Будет отправлен в БД при подключении.':''}` : 'Не удалось сохранить чертёж. Проверьте свободное место на устройстве.';
+                setBlueprintSaveStatus(message);showToast(message);return;
+            }
             blueprintSaveInProgress = true;
             const attempt = ++blueprintSaveAttempt;
             const buttons = document.querySelectorAll('[onclick="saveCurrentBlueprintToProfile()"]');
@@ -4792,15 +4846,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const localNote = savedLocally ? 'Локальная копия сохранена.' : 'Локальная копия не сохранена.';
             const report = result => {
                 if (attempt !== blueprintSaveAttempt || ownerKey !== getBlueprintOwnerKey()) return;
-                const message = result === true ? `Чертёж «${projectName}» сохранён в БД` : `Не удалось сохранить в БД. ${localNote} Повторите сохранение при наличии интернета.`;
+                const message = result === true ? `Чертёж «${projectName}» сохранён в БД` : `Запись в БД пока не подтверждена. ${localNote} Изменения ожидают отправки при подключении.`;
                 setBlueprintSaveStatus(message);
                 showToast(message);
             };
             let timeout;
             try {
                 const request = Promise.resolve().then(() => {
-                    if (!window.cloudSync?.saveOwnerBlueprints) throw new Error('БД недоступна');
-                    return window.cloudSync.saveOwnerBlueprints(ownerKey, JSON.parse(JSON.stringify(window.BLUEPRINTS_MAP[ownerKey])));
+                    if(!queued)return false;
+                    return syncPendingBlueprints(ownerKey);
                 }).catch(error => { console.warn('Blueprint save failed', error); return false; });
                 const result = await Promise.race([request, new Promise(resolve => { timeout = setTimeout(() => resolve(null), 15000); })]);
                 if (result === null) {
@@ -4861,10 +4915,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 blueprintState.activeBlueprintId = null;
             }
             saveBlueprintsMapToCache();
+            try{queueBlueprintChange(ownerKey,null,bpId);}catch(e){console.warn('Could not queue deletion',e);}
             renderSavedBlueprintsList();
-            if (window.cloudSync && window.cloudSync.saveOwnerBlueprints) {
-                window.cloudSync.saveOwnerBlueprints(ownerKey, window.BLUEPRINTS_MAP[ownerKey]);
-            }
+            syncPendingBlueprints(ownerKey);
             showToast('Чертёж удалён из профиля');
         }
 
