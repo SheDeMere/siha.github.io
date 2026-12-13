@@ -3719,6 +3719,22 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
         }
 
+        function clearEstimate() {
+            ['area','perimeter','ledPowerCount','shadowDiffuserCount','powerGrilleCount','rubberInsertLength','shadowProfileLength','floatingContourLength','recessedTrackLength','magneticTrackLength','curtainLength','lightLinesLengthCm','corners','pipes','ledLength','baseTotalPrice','discountAmount','totalPrice'].forEach(key=>calcState[key]=0);
+            calcState.lampVariants={};calcState.selectedExtraServices={};calcState.breakdown=[];
+            ['chandelier','optCornice','optMask','optVent','optFire'].forEach(key=>calcState[key]=false);
+            isPerimeterManuallyEdited=false;
+            for(const name of ['area','perimeter','rubber-insert','shadow-profile','floating-contour','recessed-track','magnetic-track','curtain','light-lines']){
+                for(const prefix of ['slider-','input-']){const el=document.getElementById(prefix+name);if(el)el.value=0;}
+                const label=document.getElementById(name+'-val-label');if(label)label.textContent='0';
+            }
+            for(const id of ['corners-count','pipes-count','led-power-count','shadow-diffuser-count','power-grille-count','led-len-display']){const el=document.getElementById(id);if(el)el.textContent='0';}
+            const chandelier=document.getElementById('has-chandelier');if(chandelier)chandelier.checked=false;
+            renderExtraServicesGrid();syncCategoryCountersUI();
+            if(window.activeLampCategory)renderLampVariantsGrid(window.activeLampCategory);
+            updateLampModalSummary();calculateTotal();showToast('Смета очищена');
+        }
+
         function calculateTotal() {
             updateSihaRangePaint();
             updateActiveCardStyles();
