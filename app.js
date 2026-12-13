@@ -433,7 +433,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function saveExtraServicesToCache() {
             try {
-                localStorage.setItem(STORAGE_KEY_EXTRA_SERVICES, JSON.stringify(EXTRA_SERVICES_LIST));
+                localStorage.setItem(STORAGE_KEY_EXTRA_SERVICES, JSON.stringify(BASE_SHARED_EXTRAS));
             } catch (e) {}
         }
 
@@ -704,6 +704,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.saveMasterPrices) window.cloudSync.saveMasterPrices(masterId, custom);
             }
             if (custom) {
+                if(Array.isArray(custom.extraServicesCatalog)){
+                    custom.extraServicesCatalog.forEach(service=>{
+                        if(service && service.id && !EXTRA_SERVICES_LIST.some(s=>s.id===service.id))EXTRA_SERVICES_LIST.push({...service});
+                    });
+                }
                 if (custom.fabrics && typeof custom.fabrics === 'object') {
                     FABRICS_LIST.forEach(f => {
                         if (Object.prototype.hasOwnProperty.call(custom.fabrics, f.id) && typeof custom.fabrics[f.id] === 'number') {
@@ -3082,9 +3087,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             persistCurrentPriceChangeToDb((bucket, isMaster) => {
                 if (isMaster) {
-                    if (!BASE_SHARED_EXTRAS.some(s => s.id === newId)) {
-                        BASE_SHARED_EXTRAS.push({ ...newSvc });
-                    }
+                    if(!Array.isArray(bucket.extraServicesCatalog))bucket.extraServicesCatalog=[];
+                    bucket.extraServicesCatalog.push({...newSvc});
+                    if(!bucket.extras)bucket.extras={};
                     bucket.extras[newId] = price;
                 } else {
                     EXTRA_SERVICES_LIST.push(newSvc);

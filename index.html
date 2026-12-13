@@ -383,6 +383,10 @@
 
                 </div>
 
+                <section class="bg-white rounded-3xl p-6 border border-stone-200" aria-labelledby="extra-services-title">
+                    <h3 id="extra-services-title" class="font-bold text-base text-stone-900 mb-4">Дополнительные услуги</h3>
+                    <div id="extra-services-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </section>
                 <!-- 2. ГОТОВЫЕ ВАРИАНТЫ -->
                 <div id="catalog" class="scroll-mt-28 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
                     <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
@@ -879,7 +883,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
                                 <div>
                                     <h4 class="text-sm font-extrabold text-stone-900">Добавить новую услугу</h4>
-                                    <p class="text-xs text-stone-500 mt-0.5">Услуга сразу появится в шаге 4 калькулятора и в расчёте сметы</p>
+                                    <p class="text-xs text-stone-500 mt-0.5">Услуга появится в разделе «Дополнительные услуги» калькулятора. Выберите её для добавления в смету.</p>
                                 </div>
                                 <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Доп. работы</span>
                             </div>
@@ -1262,10 +1266,10 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261213-27"></script>
+    <script src="app.js?v=20261213-31"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
-    <script src="cloud.js?v=20261213-24"></script>
+    <script src="cloud.js?v=20261213-31"></script>
     <script>
       if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
         let previousWorker = navigator.serviceWorker.controller;
