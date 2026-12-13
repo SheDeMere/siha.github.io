@@ -850,6 +850,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             ledType: 'single',
             ledTemp: 'neutral',
             selectedExtraServices: {},
+            serviceQuantities: {},
             optCornice: false,
             optMask: false,
             optVent: false,
@@ -2987,25 +2988,31 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
         }
 
+        function serviceControlType(service){return service.controlType || (service.unit==='per_m'?'slider':'counter');}
+        function setServiceQuantity(id,value){
+            const service=getExtraServiceById(id);if(!service||service.isBuiltin)return;
+            let quantity=Math.max(0,Math.min(50000,Number(value)||0));
+            quantity=serviceControlType(service)==='counter'?Math.round(quantity):Math.round(quantity*100)/100;
+            if(!calcState.serviceQuantities)calcState.serviceQuantities={};
+            calcState.serviceQuantities[id]=quantity;
+            for(const prefix of ['service-range-','service-input-']){const el=document.getElementById(prefix+id);if(el){if(prefix==='service-range-')el.max=Math.max(120,quantity);el.value=quantity;}}
+            const label=document.getElementById('service-value-'+id);if(label)label.textContent=quantity;
+            calculateTotal();
+        }
+        function changeServiceQuantity(id,delta){setServiceQuantity(id,(Number(calcState.serviceQuantities?.[id])||0)+delta);}
         function renderExtraServicesGrid() {
-            const container = document.getElementById('extra-services-grid');
-            if (!container) return;
-
-            const step4Services = EXTRA_SERVICES_LIST.filter(s => s.inStep4);
-            container.innerHTML = step4Services.map(svc => {
-                const isChecked = Boolean(calcState.selectedExtraServices[svc.id]);
-                const unitSuffix = svc.unit === 'per_m' ? ' ₽/м.п.' : ' ₽';
-                const descPart = svc.desc ? ` (${svc.desc})` : '';
-                return `
-                    <label class="flex items-center gap-3 p-3 rounded-xl border border-stone-200 hover:bg-stone-50 cursor-pointer">
-                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleExtraServiceSelection('${svc.id}', this.checked)" class="w-4 h-4 rounded">
-                        <div>
-                            <span class="font-bold text-stone-800 block">${svc.name}</span>
-                            <span class="text-stone-500 text-[11px]">+${Number(svc.price).toLocaleString('ru-RU')}${unitSuffix}${descPart}</span>
-                        </div>
-                    </label>
-                `;
-            }).join('');
+            const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+            const services=EXTRA_SERVICES_LIST.filter(s=>s.inStep4&&!s.isBuiltin);
+            for(const type of ['slider','counter']){
+                const container=document.getElementById('custom-service-'+(type==='slider'?'sliders':'counters'));
+                if(!container)continue;
+                container.innerHTML=services.filter(s=>serviceControlType(s)===type).map(s=>{
+                    const id=escape(s.id),name=escape(s.name),quantity=Number(calcState.serviceQuantities?.[s.id])||0;
+                    const unit=s.unit==='per_m'?'м':'шт.',price=Number(s.price).toLocaleString('ru-RU');
+                    if(type==='slider')return `<div class="space-y-2 md:col-span-2"><div class="flex justify-between items-center text-xs"><label for="service-input-${id}" class="font-bold text-stone-700">${name} <span class="text-stone-400">(${price} ₽/${unit})</span></label><span><span id="service-value-${id}">${quantity}</span> ${unit}</span></div><div class="flex items-center gap-4"><input id="service-range-${id}" aria-label="${name}" type="range" min="0" max="${Math.max(120,quantity)}" step="0.5" value="${quantity}" oninput="setServiceQuantity('${id}',this.value)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer"><input id="service-input-${id}" aria-label="${name}" type="number" min="0" max="50000" step="0.5" value="${quantity}" oninput="setServiceQuantity('${id}',this.value)"><span class="text-xs text-stone-500">${unit}</span></div></div>`;
+                    return `<div class="flex items-center justify-between p-3.5 bg-stone-50 rounded-2xl border border-stone-200/80"><div><span class="text-xs font-bold text-stone-800 block">${name}</span><span class="text-xs text-stone-500">${price} ₽/${unit}</span></div><div class="flex items-center gap-2"><button type="button" aria-label="Уменьшить: ${name}" onclick="changeServiceQuantity('${id}',-1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">−</button><span id="service-value-${id}" class="w-6 text-center font-bold text-sm">${quantity}</span><button type="button" aria-label="Увеличить: ${name}" onclick="changeServiceQuantity('${id}',1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 font-bold">+</button></div></div>`;
+                }).join('');
+            }
         }
 
         function toggleExtraServiceSelection(serviceId, checked) {
@@ -3081,6 +3088,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 desc,
                 price,
                 unit,
+                controlType: document.getElementById('new-service-control')?.value==='counter'?'counter':'slider',
                 inStep4: true,
                 isBuiltin: false
             };
@@ -3726,7 +3734,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function clearEstimate() {
             ['area','perimeter','ledPowerCount','shadowDiffuserCount','powerGrilleCount','rubberInsertLength','shadowProfileLength','floatingContourLength','recessedTrackLength','magneticTrackLength','curtainLength','lightLinesLengthCm','corners','pipes','ledLength','baseTotalPrice','discountAmount','totalPrice'].forEach(key=>calcState[key]=0);
-            calcState.lampVariants={};calcState.selectedExtraServices={};calcState.breakdown=[];
+            calcState.lampVariants={};calcState.selectedExtraServices={};calcState.serviceQuantities={};calcState.breakdown=[];
             ['chandelier','optCornice','optMask','optVent','optFire'].forEach(key=>calcState[key]=false);
             isPerimeterManuallyEdited=false;
             for(const name of ['area','perimeter','rubber-insert','shadow-profile','floating-contour','recessed-track','magnetic-track','curtain','light-lines']){
@@ -3912,6 +3920,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
 
             EXTRA_SERVICES_LIST.filter(s => s.inStep4).forEach(svc => {
+                if(!svc.isBuiltin){
+                    const quantity=Number(calcState.serviceQuantities?.[svc.id])||0;
+                    if(quantity>0){const cost=Math.round(quantity*svc.price);total+=cost;breakdown.push({name:`${svc.name} (${quantity} ${svc.unit==='per_m'?'м':'шт.'})`,cost});}
+                    return;
+                }
                 if (!calcState.selectedExtraServices[svc.id]) return;
                 if (svc.unit === 'per_m') {
                     if (calcState.perimeter > 0) {

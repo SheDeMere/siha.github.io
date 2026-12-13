@@ -346,6 +346,7 @@
                             </div>
                         </div>
 
+                        <div id="custom-service-sliders" style="display:contents"></div>
                         <!-- Периметр (Скрытый функционал без ползунка) -->
                         <div class="hidden">
                             <span id="perimeter-val-label">0</span>
@@ -379,14 +380,11 @@
                                 <button type="button" onclick="changePipes(1)" class="w-8 h-8 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 font-bold text-stone-700 transition">+</button>
                             </div>
                         </div>
+                        <div id="custom-service-counters" style="display:contents"></div>
                     </div>
 
                 </div>
 
-                <section class="bg-white rounded-3xl p-6 border border-stone-200" aria-labelledby="extra-services-title">
-                    <h3 id="extra-services-title" class="font-bold text-base text-stone-900 mb-4">Дополнительные услуги</h3>
-                    <div id="extra-services-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-                </section>
                 <!-- 2. ГОТОВЫЕ ВАРИАНТЫ -->
                 <div id="catalog" class="scroll-mt-28 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm">
                     <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
@@ -883,7 +881,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
                                 <div>
                                     <h4 class="text-sm font-extrabold text-stone-900">Добавить новую услугу</h4>
-                                    <p class="text-xs text-stone-500 mt-0.5">Услуга появится в разделе «Дополнительные услуги» калькулятора. Выберите её для добавления в смету.</p>
+                                    <p class="text-xs text-stone-500 mt-0.5">Услуга сохранится в каталоге и появится под ползунками или счётчиками калькулятора.</p>
                                 </div>
                                 <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">Доп. работы</span>
                             </div>
@@ -892,6 +890,8 @@
                                 <div>
                                     <label class="admin-label">Название услуги</label>
                                     <input type="text" id="new-service-name" placeholder="Монтаж ниши под трек" class="admin-input">
+                                    <label class="admin-label" for="new-service-control">Управление в калькуляторе</label>
+                                    <select id="new-service-control" class="admin-input"><option value="slider">Ползунок</option><option value="counter">Счётчик</option></select>
                                 </div>
                                 <div>
                                     <label class="admin-label text-emerald-800">Цена (₽) и расчёт</label>
@@ -1266,7 +1266,7 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261213-31"></script>
+    <script src="app.js?v=20261214-32"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261213-31"></script>
