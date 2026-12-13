@@ -1623,6 +1623,13 @@ body.bg-stone-50 {
     #calculator .siha-parameters-grid > div:not(.hidden) > .flex.items-center.gap-4 { gap: 8px !important; }
     #calculator .siha-parameters-grid input[type=number] { width: 64px !important; }
 }
+#estimate .siha-clear-estimate {
+    background: var(--cad-blue, #1f7aff);
+    color: #fff;
+    border: 1px solid var(--cad-blue, #1f7aff);
+}
+#estimate .siha-clear-estimate:hover { background: var(--cad-blue-2, #1765db); }
+#estimate .siha-clear-estimate:focus-visible { outline: 2px solid #62c8ff; outline-offset: 3px; }
 /* Avoid continuous decorative GPU work on tablets and phones. */
 @media (pointer:coarse), (prefers-reduced-motion:reduce) {
     .hero-gradient, .animate-pulse, .animate-sphere-1, .animate-sphere-2,
