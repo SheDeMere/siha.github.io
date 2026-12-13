@@ -27,6 +27,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         const DEFAULT_PRICES = {
             fabrics: {
+                msd: { name: 'MSD', price: 0 },
+                bauf: { name: 'BAUF', price: 0 },
+                classic: { name: 'Классик', price: 0 },
                 matte: { name: 'Матовое MSD Premium', price: 650 },
                 satin: { name: 'Сатиновое перламутр', price: 700 },
                 glossy: { name: 'Глянцевое зеркальное', price: 750 },
@@ -67,6 +70,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let BASE_SHARED_PRICES = JSON.parse(JSON.stringify(DEFAULT_PRICES));
 
         const DEFAULT_FABRICS_LIST = [
+            {id:'msd',name:'MSD',shortName:'MSD',desc:'Полотно MSD',price:0,badge:'',img:'',placeholderTitle:'MSD',placeholderStyle:'bg-stone-100 text-stone-600'},
+            {id:'bauf',name:'BAUF',shortName:'BAUF',desc:'Полотно BAUF',price:0,badge:'',img:'',placeholderTitle:'BAUF',placeholderStyle:'bg-stone-100 text-stone-600'},
+            {id:'classic',name:'Классик',shortName:'Классик',desc:'Полотно Классик',price:0,badge:'',img:'',placeholderTitle:'Классик',placeholderStyle:'bg-stone-100 text-stone-600'},
             {
                 id: 'matte',
                 name: 'Матовое MSD Premium',
@@ -113,7 +119,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
         ];
 
+        // Keep the existing calculator selection first for new installations.
+        DEFAULT_FABRICS_LIST.push(...DEFAULT_FABRICS_LIST.splice(0,3));
         window.DEFAULT_FABRICS_LIST = DEFAULT_FABRICS_LIST;
+
+        // Upgrade older catalogs once; preserve edited entries and later deletions.
+        function upgradeFabricCatalog(items,version) {
+            const result=items.map(f=>({...f,badge:''}));
+            if(Number(version)<2 || !version){
+                for(const id of ['msd','bauf','classic']){
+                    if(!result.some(f=>f.id===id))result.push({...DEFAULT_FABRICS_LIST.find(f=>f.id===id)});
+                }
+            }
+            return result;
+        }
 
         function loadFabricsCatalogFromCache() {
             try {
@@ -121,7 +140,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        return parsed.map(f => ({ ...f, badge: '' }));
+                        const items=upgradeFabricCatalog(parsed,localStorage.getItem('siha_fabrics_catalog_version'));
+                        localStorage.setItem(STORAGE_KEY_FABRICS_CATALOG,JSON.stringify(items));
+                        localStorage.setItem('siha_fabrics_catalog_version','2');
+                        return items;
                     }
                 }
             } catch (e) {}
@@ -135,6 +157,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function saveFabricsCatalogToCache() {
             try {
                 localStorage.setItem(STORAGE_KEY_FABRICS_CATALOG, JSON.stringify(FABRICS_LIST));
+                localStorage.setItem('siha_fabrics_catalog_version','2');
             } catch (e) {}
         }
 
@@ -2049,7 +2072,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                                 <span class="text-xs font-extrabold text-stone-900 whitespace-nowrap">${Number(item.price).toLocaleString('ru-RU')} ₽/м²</span>
                             </div>
                             <div class="flex items-center gap-3">
-                                <button type="button" onclick="openAdminEditModal('fabric', '', '${item.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center transition" title="Изменить цену" aria-label="Изменить цену">
+                                <button type="button" onclick="openAdminEditModal('fabric', '', '${item.id}')" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center transition" title="Редактировать полотно" aria-label="Редактировать полотно">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                 </button>
                                 ${deleteBtn}

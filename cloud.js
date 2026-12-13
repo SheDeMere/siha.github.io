@@ -292,6 +292,7 @@ let resolveCloudAccessKeys;
                         await setDoc(configDocRef, {
                             prices: safeClone(BASE_SHARED_PRICES, window.DEFAULT_PRICES || {}),
                             fabricsCatalog: safeClone(BASE_SHARED_FABRICS, window.DEFAULT_FABRICS_LIST || []),
+                            fabricsCatalogVersion: 2,
                             lampCatalog: safeClone(BASE_SHARED_LAMPS, window.DEFAULT_LAMP_VARIANTS_CATALOG || {}),
                             extraServicesCatalog: safeClone(BASE_SHARED_EXTRAS, window.DEFAULT_EXTRA_SERVICES_LIST || []),
                             curtainsCatalog: safeClone(BASE_SHARED_CURTAINS, window.DEFAULT_CURTAINS_LIST || []),
@@ -333,7 +334,7 @@ let resolveCloudAccessKeys;
                             BASE_SHARED_EXTRAS = data.extraServicesCatalog;
                         }
                         if (Array.isArray(data.fabricsCatalog) && data.fabricsCatalog.length > 0) {
-                            BASE_SHARED_FABRICS = data.fabricsCatalog.map(item => ({ ...item, badge: '' }));
+                            BASE_SHARED_FABRICS = upgradeFabricCatalog(data.fabricsCatalog,data.fabricsCatalogVersion);
                         }
                         if (data.lampCatalog && data.lampCatalog.gx53 && data.lampCatalog.tube && data.lampCatalog.track) {
                             // Keep newly bundled catalog models available even when an older
