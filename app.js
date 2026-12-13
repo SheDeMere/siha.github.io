@@ -896,11 +896,23 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function renderFabricsGrid() {
             const container = document.getElementById('fabrics-grid-container');
-            if (!container) return;
 
             if (!FABRICS_LIST.some(f => f.id === calcState.fabricKey) && FABRICS_LIST[0]) {
                 calcState.fabricKey = FABRICS_LIST[0].id;
             }
+
+            const select=document.getElementById('fabric-select');
+            if(select){
+                select.replaceChildren();
+                FABRICS_LIST.forEach(item=>{
+                    const option=document.createElement('option');
+                    option.value=item.id;
+                    option.textContent=`${item.name} — ${Number(item.price).toLocaleString('ru-RU')} ₽/м²`;
+                    option.selected=item.id===calcState.fabricKey;
+                    select.appendChild(option);
+                });
+            }
+            if (!container) return;
 
             container.innerHTML = FABRICS_LIST.map(item => {
                 const isChecked = calcState.fabricKey === item.id;
@@ -3713,7 +3725,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             syncVariantBasePricesWithAdmin();
             syncCategoryCountersUI();
 
-            const fabricEl = document.querySelector('input[name="fabric_type"]:checked');
+            const fabricEl = document.getElementById('fabric-select') || document.querySelector('input[name="fabric_type"]:checked');
             calcState.fabricKey = fabricEl ? fabricEl.value : 'matte';
 
             calcState.profileKey = 'classic';

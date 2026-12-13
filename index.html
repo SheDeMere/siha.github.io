@@ -160,10 +160,6 @@
                         <span class="text-xs text-stone-400">Шаг 1 из 3</span>
                     </div>
 
-                    <section class="mb-6" aria-labelledby="fabric-choice-title">
-                        <h4 id="fabric-choice-title" class="font-bold text-base text-stone-900 mb-3">Полотно потолка</h4>
-                        <div id="fabrics-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-                    </section>
                     <div class="siha-parameters-grid grid grid-cols-1 md:grid-cols-1 gap-6">
                         <!-- Площадь -->
                         <div class="space-y-2 md:col-span-2">
@@ -171,6 +167,8 @@
                                 <label class="font-bold text-stone-700">Площадь потолка (S):</label>
                                 <span class="font-extrabold text-stone-900 text-sm"><span id="area-val-label">0</span> м²</span>
                             </div>
+                            <label for="fabric-select" class="block text-xs font-bold text-stone-700">Полотно</label>
+                            <select id="fabric-select" onchange="selectFabricCard(this.value)" class="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900 font-bold" aria-label="Выбрать полотно потолка"></select>
                             <div class="flex items-center gap-4">
                                 <input type="range" id="slider-area" min="0" max="100" value="0" step="1" oninput="syncAreaFromSlider(this.value)" onchange="syncAreaFromSlider(this.value)" class="w-full h-3 bg-stone-200 rounded-lg cursor-pointer">
                                 <div class="flex items-center gap-1.5 shrink-0">
@@ -1267,7 +1265,7 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261213-25"></script>
+    <script src="app.js?v=20261213-26"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261213-24"></script>
