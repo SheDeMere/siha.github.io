@@ -40,6 +40,8 @@
         camera.setTarget(new B.Vector3(lookAt.x, height * .93, lookAt.z));
         const initial = { position: camera.position.clone(), rotation: camera.rotation.clone(), fov: camera.fov };
         const pressed = new Set(); let drag = null;
+        let joystick=null,stickPointer=null,stickX=0,stickY=0;
+        function stopStick(){stickPointer=null;stickX=0;stickY=0;if(joystick)joystick.style.setProperty('--stick-offset','translate(0px,0px)');}
         function move(forward, right) {
             const yaw = camera.rotation.y, dx = Math.sin(yaw) * forward + Math.cos(yaw) * right, dz = Math.cos(yaw) * forward - Math.sin(yaw) * right;
             const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .04));
@@ -59,12 +61,30 @@
         function wheel(e) { e.preventDefault(); zoom(Math.sign(e.deltaY) * .08); }
         function keydown(e) { if (!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code) || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; pressed.add(e.code); e.preventDefault(); }
         function keyup(e) { pressed.delete(e.code); }
-        function blur() { pressed.clear(); drag = null; }
+        function blur() { pressed.clear(); drag = null; stopStick(); }
+        function visibilityChange(){if(document.hidden)blur();}
+        document.addEventListener('visibilitychange',visibilityChange);
         canvas.addEventListener('pointerdown', pointerDown); canvas.addEventListener('pointermove', pointerMove); canvas.addEventListener('pointerup', pointerUp); canvas.addEventListener('pointercancel', pointerUp); canvas.addEventListener('wheel', wheel, { passive: false });
         window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', blur);
         const controls = document.createElement('div'); controls.className = 'room3d-controls';
         controls.innerHTML = '<div class="room3d-control-buttons"><button type="button" data-action="forward" aria-label="Вперёд">↑</button><button type="button" data-action="left" aria-label="Влево">←</button><button type="button" data-action="back" aria-label="Назад">↓</button><button type="button" data-action="right" aria-label="Вправо">→</button><button type="button" data-action="zoom-in" aria-label="Приблизить">+</button><button type="button" data-action="zoom-out" aria-label="Отдалить">−</button><button type="button" data-action="reset">Сбросить вид</button></div>';
         overlay.appendChild(controls);
+        const android=window.Capacitor?.getPlatform?.()==='android'||/Android/i.test(navigator.userAgent);
+        if(android){
+            controls.classList.add('room3d-controls-joystick');
+            controls.innerHTML='<div class="room3d-joystick" role="group" aria-label="Джойстик движения камеры"><span class="room3d-stick-arrows" aria-hidden="true">↑<br>←　→<br>↓</span><span class="room3d-stick-knob" aria-hidden="true"></span></div>';
+            joystick=controls.querySelector('.room3d-joystick');
+            const updateStick=e=>{
+                const bounds=joystick.getBoundingClientRect(),radius=bounds.width*.3;
+                let x=(e.clientX-bounds.left-bounds.width/2)/radius,y=(e.clientY-bounds.top-bounds.height/2)/radius;
+                const length=Math.hypot(x,y);if(length>1){x/=length;y/=length;}
+                stickX=Math.abs(x)<.08?0:x;stickY=Math.abs(y)<.08?0:y;
+                joystick.style.setProperty('--stick-offset',`translate(${x*radius}px,${y*radius}px)`);
+            };
+            joystick.addEventListener('pointerdown',e=>{if(stickPointer!==null)return;stickPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);updateStick(e);e.preventDefault();});
+            joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer){updateStick(e);e.preventDefault();}});
+            for(const event of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(event,e=>{if(e.pointerId===stickPointer)stopStick();});
+        }
         controls.addEventListener('click', e => {
             const button = e.target.closest('button'); if (!button) return;
             const action = button.dataset.action;
@@ -75,8 +95,9 @@
             const forward = Number(pressed.has('KeyW') || pressed.has('ArrowUp')) - Number(pressed.has('KeyS') || pressed.has('ArrowDown'));
             const right = Number(pressed.has('KeyD') || pressed.has('ArrowRight')) - Number(pressed.has('KeyA') || pressed.has('ArrowLeft'));
             const length = Math.hypot(forward, right); if (length) move(forward / length * speed, right / length * speed);
+            if(stickPointer!==null)move(-stickY*speed,stickX*speed);
         });
-        return () => { scene.onBeforeRenderObservable.remove(observer); canvas.removeEventListener('pointerdown', pointerDown); canvas.removeEventListener('pointermove', pointerMove); canvas.removeEventListener('pointerup', pointerUp); canvas.removeEventListener('pointercancel', pointerUp); canvas.removeEventListener('wheel', wheel); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur); controls.remove(); };
+        return () => { scene.onBeforeRenderObservable.remove(observer); canvas.removeEventListener('pointerdown', pointerDown); canvas.removeEventListener('pointermove', pointerMove); canvas.removeEventListener('pointerup', pointerUp); canvas.removeEventListener('pointercancel', pointerUp); canvas.removeEventListener('wheel', wheel); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange',visibilityChange); controls.remove(); };
     };
 })();
 
