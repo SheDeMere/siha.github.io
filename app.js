@@ -4422,11 +4422,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 </label>
                 <label class="room3d-field">Ширина, см <span class="room3d-range"><input id="room3d-width-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить ширину рисунка"><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Длина, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить длину рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
-                <label class="room3d-field">Потолок
-                    <select id="room3d-finish" class="room3d-control">
-                        <option value="matte">Матовый</option><option value="satin">Сатиновый</option><option value="glossy">Глянцевый</option>
-                    </select>
-                </label>
                 <label class="room3d-field">Яркость <span class="room3d-range"><input id="room3d-brightness" type="range" min="0" max="1.6" step="0.05" value="1"><output id="room3d-brightness-value">100%</output></span></label>
                 <div class="room3d-options">
                     <label class="room3d-toggle"><input id="room3d-led-toggle" type="checkbox" checked> Линии</label>
@@ -4445,7 +4440,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             settingsButton.onclick = () => setSettingsOpen(panel.hidden);
             const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height');
             const widthSlider=panel.querySelector('#room3d-width-slider'),heightSlider=panel.querySelector('#room3d-height-slider');
-            const finishSelect=panel.querySelector('#room3d-finish'),brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
+            const brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
             lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';
             const syncLedSliders=()=>{
@@ -4634,7 +4629,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     scene.clearColor = sceneMode === 'night' ? nightSceneColor : baseSceneColor;
                     applyBrightness();
                 };
-                setFinish=value=>{const finish=['matte','satin','glossy'].includes(value)?value:'matte';room.ceilingFinish=finish;ceiling.roughness=finish==='glossy'?.16:finish==='satin'?.46:.93;ceiling.metallic=finish==='glossy'?.03:0;};
+                setFinish=()=>{room.ceilingFinish='matte';ceiling.albedoColor.set(1,1,1);ceiling.roughness=1;ceiling.metallic=0;ceiling.clearCoat.isEnabled=false;};
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
                     if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1.45,high:1,photo:.78}[mode]);
@@ -4677,14 +4672,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
                 });
-                finishSelect.value=['matte','satin','glossy'].includes(room.ceilingFinish)?room.ceilingFinish:'matte';
-                finishSelect.addEventListener('change',()=>setFinish(finishSelect.value));
                 brightnessInput.addEventListener('input',()=>setBrightness(brightnessInput.value));
                 panel.querySelector('#room3d-led-toggle').addEventListener('change',event=>{ledEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
-                setBrightness(brightnessInput.value);setSceneMode('night');setFinish(finishSelect.value);setQuality('low');
+                setBrightness(brightnessInput.value);setSceneMode('night');setFinish();setQuality('low');
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();
                 disposeRender=window.createRoom3DPowerScheduler({engine,scene,overlay});

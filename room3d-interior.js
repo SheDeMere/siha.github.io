@@ -24,6 +24,9 @@
         wall.roughness = .87;
         wall.backFaceCulling = false;
         ceiling.backFaceCulling = false;
+        ceiling.roughness = 1;
+        ceiling.metallic = 0;
+        ceiling.clearCoat.isEnabled = false;
         finish.roughness = .48;
         finish.clearCoat.intensity = .35;
         floor.roughness = .68;
