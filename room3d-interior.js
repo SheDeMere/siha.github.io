@@ -67,12 +67,17 @@
         const glazingSeal = material('window-glazing-seal', '#6c7880', .65);
         const recess = material('ceiling-shadow-gap', '#55524f', .92);
         const cove = material('cove-diffuser', '#fff1d9', .62);
+        cove.unlit=true;
+        cove.imageProcessingConfiguration=new B.ImageProcessingConfiguration();
+        cove.imageProcessingConfiguration.toneMappingEnabled=false;
+        cove.imageProcessingConfiguration.exposure=1;
         const washMaterial = new B.StandardMaterial('soft-cove-wall-wash', scene);
         washMaterial.backFaceCulling = false;
         washMaterial.disableLighting = true;
         washMaterial.alphaMode = B.Engine.ALPHA_ADD;
         washMaterial.alpha = 0;
         const coveMeshes = [];
+        const shadowGapMeshes = [];
 
         const edgeSign = Math.sign(points.reduce((area, point, i) => {
             const next = points[(i + 1) % points.length];
@@ -98,7 +103,7 @@
                 if(y-h/2<=.001)part('skirting', along, .04, w, .08, .016, .005, skirting);
             };
             const mid = length / 2;
-            part('shadow-gap', mid, height - .023, length, .047, .017, .006, recess);
+            shadowGapMeshes.push(part('shadow-gap', mid, height - .023, length, .047, .017, .006, recess));
             coveMeshes.push(part('cove-diffuser', mid, height - .024, length, .013, .016, .019, cove));
 
             const wash = new B.Mesh('cove-reflected-light', scene);
@@ -184,9 +189,10 @@
                 if (sky) sky.setEnabled(day);
             },
             setContour(active, brightness, color) {
+                for (const mesh of shadowGapMeshes) mesh.setEnabled(!active);
                 for (const mesh of coveMeshes) mesh.setEnabled(active && brightness > 0);
                 cove.albedoColor.copyFrom(color.scale(brightness));
-                cove.emissiveColor.copyFrom(color.scale(3 * brightness));
+                cove.emissiveColor.copyFrom(color.scale(brightness));
                 cove.emissiveIntensity = 1;
                 washMaterial.emissiveColor.copyFrom(color);
                 washMaterial.alpha = Math.min(brightness * .55, .9);

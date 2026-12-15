@@ -4553,6 +4553,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const lit = material('light-face', '#d6d1c8', .39);
                 const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:32});glow.intensity=.28;
                 let ledMeshes = [], ledLights = [], ledMaterialCurrent = null;
+                const ledImageProcessing=new B.ImageProcessingConfiguration();
+                ledImageProcessing.toneMappingEnabled=false;
+                ledImageProcessing.exposure=1;
                 const fixtureLights = [], manualLedMaterials = [], manualLedMeshes = [], manualLedLights = [];
                 let ledEnabled = true, fixtureEnabled = true, contourEnabled = false;
                 refreshLed=()=>{
@@ -4573,6 +4576,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         return {x:mx*halfWidth/den,z:my*halfWidth/den};
                     }
                     ledMaterial.unlit = true;
+                    ledMaterial.imageProcessingConfiguration=ledImageProcessing;
                     ledMaterial.backFaceCulling = false;
                     ledSegments.forEach(([a,b],index)=>{
                         const x1=a.x/ppm,z1=a.y/ppm,x2=b.x/ppm,z2=b.y/ppm,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
@@ -4604,7 +4608,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
                         surface.albedoColor.copyFrom(ledColor.scale(ledPower));
-                        surface.emissiveColor.copyFrom(ledColor.scale(3 * ledPower));
+                        surface.emissiveColor.copyFrom(ledColor.scale(ledPower));
                         surface.emissiveIntensity = 1;
                     }
                     for (const source of fixtureLights) {
@@ -4658,6 +4662,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if (item.type === 'led_strip') {
                         const strip = material('individualLed'+index, roomLedColor(room), .45);
                         strip.unlit = true;
+                        strip.imageProcessingConfiguration=ledImageProcessing;
                         const mesh = box('individualLed'+index, Math.max(.01,Number(item.lengthM)||1), .012, .035,
                             x, height-.016, z, -(Number(item.angle)||0), strip);
                         glow.addIncludedOnlyMesh(mesh);
