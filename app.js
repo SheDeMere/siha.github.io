@@ -4608,8 +4608,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
-                        surface.albedoColor.copyFrom(ledColor.scale(.12 * ledPower));
-                        surface.emissiveColor.copyFrom(ledColor.scale(.68 * ledPower));
+                        surface.albedoColor.copyFrom(ledColor.scale(ledPower));
+                        surface.emissiveColor.copyFrom(ledColor.scale(3 * ledPower));
                         surface.emissiveIntensity = 1;
                     }
                     for (const source of fixtureLights) {
@@ -4638,7 +4638,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
                     if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1.45,high:1,photo:.78}[mode]);
-                    glow.intensity=mode==='low'?.12:mode==='photo'?.48:.3;
+                    glow.intensity=mode==='low'?.45:mode==='photo'?.65:.55;
                     if (mode === 'low' && ssaoPipeline) {
                         ssaoPipeline.dispose();
                         ssaoPipeline = null;
