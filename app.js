@@ -4299,6 +4299,22 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             return {x:item.x,y:item.y,left:item.x-rx,right:item.x+rx,top:item.y-ry,bottom:item.y+ry};
         }
+        function snapBlueprintObjectToGuides(room,item,position){
+            const a=blueprintItemAlignmentBounds({...item,...position}),result={...position};
+            for(const [axis,keys] of [['x',['x','left','right']],['y',['y','top','bottom']]]){
+                let best=null;
+                for(const other of room.items){
+                    if(other===item)continue;
+                    const b=blueprintItemAlignmentBounds(other);
+                    for(const key of keys){
+                        const delta=b[key]-a[key];
+                        if(Math.abs(delta)<=8&&(!best||Math.abs(delta)<Math.abs(best.delta)))best={delta};
+                    }
+                }
+                if(best)result[axis]+=best.delta;
+            }
+            return result;
+        }
         function blueprintAlignmentGuides(room,index){
             const item=room.items[index];if(!item)return [];
             const a=blueprintItemAlignmentBounds(item),guides=[];
@@ -4339,7 +4355,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 for(let j=index+1;j<rings.length;j++){
                     const other=rings[j],dx=other.x-x,dy=other.y-y,len=Math.hypot(dx,dy);if(len<1e-6)continue;
                     const otherRadius=other.outerRadiusM*ppm;
-                    result.push({from:{x:x+dx/len*r,y:y+dy/len*r},to:{x:other.x-dx/len*otherRadius,y:other.y-dy/len*otherRadius},distanceCm:Math.round((len-r-otherRadius)/ppm*1000)/10,wallLetter:'Между кругами'});
+                    result.push({from:{x:x+dx/len*r,y:y+dy/len*r},to:{x:other.x-dx/len*otherRadius,y:other.y-dy/len*otherRadius},distanceCm:Math.round((len-r-otherRadius)/ppm*1000)/10,wallLetter:''});
                 }
             });
             return result;
@@ -6179,9 +6195,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const item=blueprintState.items[blueprintState.draggingItemIdx];
                     if(item.type==='led_strip'){
                         const [a,b]=blueprintStripEnds(item),step=blueprintState.pxPerMeter/10;
-                        const dx=Math.round((pos.x-item.x)/step)*step,dy=Math.round((pos.y-item.y)/step)*step;
+                        const target=snapBlueprintObjectToGuides(activeBlueprintRoom(),item,{x:item.x+Math.round((pos.x-item.x)/step)*step,y:item.y+Math.round((pos.y-item.y)/step)*step});
+                        const dx=target.x-item.x,dy=target.y-item.y;
                         setBlueprintStripEnds(activeBlueprintRoom(),item,{x:a.x+dx,y:a.y+dy},{x:b.x+dx,y:b.y+dy});
-                    }else{item.x=snap(pos.x);item.y=snap(pos.y);}
+                    }else{const target=snapBlueprintObjectToGuides(activeBlueprintRoom(),item,{x:snap(pos.x),y:snap(pos.y)});item.x=target.x;item.y=target.y;}
                 }
                 drawBlueprintCanvas();
             };
