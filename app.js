@@ -4603,7 +4603,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});room3dEngine=engine;
                 // Небольшие экраны получают облегчённый рендер, а презентационный
                 // режим использует больше сэмплов и сохраняет буфер для PNG-снимка.
-                if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(1.45);
+                if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(1);
                 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.77,.78,.79,1);
                 const ppm=blueprintState.pxPerMeter, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
                 if(pts.length<3)throw new Error('Для 3D необходимо не менее трёх углов.');
@@ -4674,7 +4674,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const whiteFixture = material('fixture-white', '#ecebe9', .43);
                 const blackFixture = material('fixture-black', '#252627', .44);
                 const lit = material('light-face', '#d6d1c8', .39);
-                const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:32});glow.intensity=.28;
+                const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:6,mainTextureRatio:.5});glow.intensity=.08;
                 let ledMeshes = [], ledLights = [], ledMaterialCurrent = null;
                 const ledImageProcessing=new B.ImageProcessingConfiguration();
                 ledImageProcessing.toneMappingEnabled=false;
@@ -4759,8 +4759,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 setFinish=()=>{room.ceilingFinish='matte';ceiling.albedoColor.set(1,1,1);ceiling.roughness=1;ceiling.metallic=0;ceiling.clearCoat.isEnabled=false;};
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
-                    if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1.45,high:1,photo:.78}[mode]);
-                    glow.intensity=mode==='low'?.45:mode==='photo'?.65:.55;
+                    if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1,high:1,photo:.78}[mode]);
+                    glow.intensity=mode==='low'?.08:mode==='photo'?.16:.12;
                     if (mode === 'low' && ssaoPipeline) {
                         ssaoPipeline.dispose();
                         ssaoPipeline = null;
