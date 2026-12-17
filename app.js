@@ -4280,6 +4280,35 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return Number.isFinite(nearest)?[{side,from,to:{x:from.x+dx*nearest,y:from.y+dy*nearest},distanceCm:Math.round(nearest/blueprintState.pxPerMeter*1000)/10}]:[];
             });
         }
+        function blueprintRingDimensions(room){
+            const rings=(room.items||[]).filter(item=>item.type==='ceiling_ring');
+            const ppm=blueprintState.pxPerMeter,result=[];
+            rings.forEach((ring,index)=>{
+                const r=ring.outerRadiusM*ppm,x=ring.x,y=ring.y;
+                const axes=[[{x:x-r,y},{x:x+r,y}],[{x,y:y-r},{x,y:y+r}]];
+                blueprintLedWallDimensions(room,axes).forEach(dimension=>{
+                    const {from,to}=dimension,dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
+                    const ux=len?dx/len:0,uy=len?dy/len:0;
+                    const blocked=rings.some(other=>{
+                        if(other===ring)return false;
+                        const vx=other.x-from.x,vy=other.y-from.y,t=vx*ux+vy*uy,side=Math.abs(vx*uy-vy*ux),radius=other.outerRadiusM*ppm;
+                        if(side>radius)return false;
+                        const reach=Math.sqrt(Math.max(0,radius*radius-side*side));
+                        return t+reach>0&&t-reach<len;
+                    });
+                    if(!blocked){
+                        const wall=room.vertices.findIndex((a,i)=>{const b=room.vertices[(i+1)%room.vertices.length];return distToSegment(to.x,to.y,a.x,a.y,b.x,b.y)<1e-4;});
+                        result.push({...dimension,wallLetter:wall>=0?getWallLetterLabel(wall):'До стены'});
+                    }
+                });
+                for(let j=index+1;j<rings.length;j++){
+                    const other=rings[j],dx=other.x-x,dy=other.y-y,len=Math.hypot(dx,dy);if(len<1e-6)continue;
+                    const otherRadius=other.outerRadiusM*ppm;
+                    result.push({from:{x:x+dx/len*r,y:y+dy/len*r},to:{x:other.x-dx/len*otherRadius,y:other.y-dy/len*otherRadius},distanceCm:Math.round((len-r-otherRadius)/ppm*1000)/10,wallLetter:'Между кругами'});
+                }
+            });
+            return result;
+        }
         function roomLedRenderSegments(room){
             const segments=[...roomLedSegments(room),...(room.items||[]).filter(item=>item.type==='led_strip').map(blueprintStripEnds)];
             const result=[];
@@ -5421,6 +5450,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     drawLedCadDimension(a,b,`${Math.round(item.lengthM*1000)/10} см`,1);
                     if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(drawLedWallDimension);
                 });
+                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room).forEach(drawLedWallDimension);
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
                     for (const handle of blueprintLedResizeHandles(room, ledSegmentsForPlan)) {
