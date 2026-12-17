@@ -4280,6 +4280,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return Number.isFinite(nearest)?[{side,from,to:{x:from.x+dx*nearest,y:from.y+dy*nearest},distanceCm:Math.round(nearest/blueprintState.pxPerMeter*1000)/10}]:[];
             });
         }
+        function roomLedRenderSegments(room){
+            const segments=[...roomLedSegments(room),...(room.items||[]).filter(item=>item.type==='led_strip').map(blueprintStripEnds)];
+            const result=[];
+            const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<1e-5;
+            for(const [a,b] of segments){
+                if(near(a,b))continue;
+                if(!result.some(([p,q])=>(near(a,p)&&near(b,q))||(near(a,q)&&near(b,p))))result.push([a,b]);
+            }
+            return result;
+        }
         function roomLedColor(room){return {warm:'#ff9e45',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
@@ -4560,7 +4570,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 let ledEnabled = true, fixtureEnabled = true, contourEnabled = false;
                 refreshLed=()=>{
                 ledMeshes.forEach(mesh=>{glow.removeIncludedOnlyMesh(mesh);mesh.dispose();});ledLights.forEach(light=>light.dispose());if(ledMaterialCurrent)ledMaterialCurrent.dispose();ledMeshes=[];ledLights=[];ledMaterialCurrent=null;
-                const ledSegments=roomLedSegments(room);
+                // Build presets and individually drawn strips together so their shared
+                // endpoints use the same mitred edge instead of overlapping boxes.
+                const ledSegments=roomLedRenderSegments(room);
                 if(ledSegments.length){
                     const ledMaterial=material('ledStrip',roomLedColor(room),.45);ledMaterialCurrent=ledMaterial;
                     // Срезы под углом дают общий ровный стык без торчащих концов.
@@ -4572,7 +4584,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         if(neighbors.length!==1)return {x:nx*halfWidth,z:ny*halfWidth};
                         const ux=neighbors[0].x-point.x,uy=neighbors[0].y-point.y,ul=Math.hypot(ux,uy);if(ul<1e-8)return {x:nx*halfWidth,z:ny*halfWidth};
                         const mx=nx+uy/ul,my=ny-ux/ul,den=mx*nx+my*ny;
-                        if(Math.abs(den)<.2)return {x:nx*halfWidth,z:ny*halfWidth};
+                        if(Math.abs(den)<1e-8)return {x:nx*halfWidth,z:ny*halfWidth};
                         return {x:mx*halfWidth/den,z:my*halfWidth/den};
                     }
                     ledMaterial.unlit = true;
@@ -4659,20 +4671,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(item.type==='gx53'){cylinder('gx53',.18,.025,height-.015,whiteFixture);cylinder('gx53Light',.135,.012,height-.035,lit);}
                     else if(item.type==='tube'){cylinder('tube',.09,.18,height-.09,blackFixture);cylinder('tubeLight',.065,.01,height-.185,lit);}
                     else if(item.type==='track'){const angle=Number(item.angle)||0;box('track',.8,.045,.045,x,height-.03,z,-angle,blackFixture);[-.23,0,.23].forEach(offset=>{const sx=x+offset*Math.cos(angle),sz=z+offset*Math.sin(angle);const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(sx,height-.115,sz);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(sx,height-.185,sz);lens.material=lit;});}
-                    else if (item.type === 'led_strip') {
-                        const strip = material('individualLed'+index, roomLedColor(room), .45);
-                        strip.unlit = true;
-                        strip.imageProcessingConfiguration=ledImageProcessing;
-                        const mesh = box('individualLed'+index, Math.max(.01,Number(item.lengthM)||1), .012, .035,
-                            x, height-.016, z, -(Number(item.angle)||0), strip);
-                        glow.addIncludedOnlyMesh(mesh);
-                        const source = new B.SpotLight('individualLedLight'+index,
-                            new B.Vector3(x,height-.04,z), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
-                        source.range = 5;
-                        manualLedLights.push(source);
-                        manualLedMaterials.push(strip);
-                        manualLedMeshes.push(mesh);
-                    }
                     else if(item.type==='chandelier'){cylinder('chandelierMount',.09,.035,height-.02,whiteFixture);cylinder('chandelierCord',.012,.35,height-.2,blackFixture);cylinder('chandelier',.36,.1,height-.4,lit);}
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
