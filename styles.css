@@ -1630,6 +1630,26 @@ body.bg-stone-50 {
 }
 #estimate .siha-clear-estimate:hover { background: var(--cad-blue-2, #1765db); }
 #estimate .siha-clear-estimate:focus-visible { outline: 2px solid #62c8ff; outline-offset: 3px; }
+/* Keep saving and the project library reachable at every viewport size. */
+#blueprint-page-view .cad-header { position:sticky; top:0; flex-wrap:wrap; }
+#blueprint-page-view .cad-header-actions { flex-wrap:wrap; }
+#blueprint-page-view .cad-saved { display:block !important; scroll-margin-top:150px; }
+#blueprint-page-view .cad-saved-head { flex-wrap:wrap; }
+#blueprint-page-view .cad-save-controls { min-width:0; max-width:100%; flex-wrap:wrap; }
+#blueprint-page-view .cad-save-controls input { min-width:0; width:160px; flex:1 1 140px; }
+#blueprint-page-view #bp-save-button,
+#blueprint-page-view #bp-library-button { display:inline-flex !important; align-items:center; justify-content:center; flex-shrink:0; }
+@media(max-width:900px) {
+    #blueprint-page-view .cad-header { gap:8px; padding:8px; }
+    #blueprint-page-view .cad-header-actions { width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+    #blueprint-page-view .cad-header-actions > button { display:none !important; }
+    #blueprint-page-view .cad-header-actions > #bp-save-button,
+    #blueprint-page-view .cad-header-actions > #bp-library-button,
+    #blueprint-page-view .cad-header-actions > button:last-child { display:inline-flex !important; justify-content:center; align-items:center; min-width:0; min-height:40px; height:auto; padding:7px; white-space:normal; font-size:11px; }
+    #blueprint-page-view .cad-saved { padding:12px; }
+    #blueprint-page-view .cad-saved-head > div { min-width:0; max-width:100%; }
+    #blueprint-page-view .cad-saved-head h2 { overflow-wrap:anywhere; }
+}
 /* Avoid continuous decorative GPU work on tablets and phones. */
 @media (pointer:coarse), (prefers-reduced-motion:reduce) {
     .hero-gradient, .animate-pulse, .animate-sphere-1, .animate-sphere-2,

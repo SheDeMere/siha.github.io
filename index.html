@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261213-30">
+    <link rel="stylesheet" href="styles.css?v=20261217-38">
     <link rel="stylesheet" href="room3d-controls.css?v=3">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -67,7 +67,7 @@
     <div id="blueprint-page-view" class="cad-page fixed inset-0 z-40 overflow-y-auto hidden">
         <header class="cad-header">
             <div class="cad-header-left"><button type="button" onclick="closeBlueprintPage()" class="cad-back" aria-label="Вернуться в калькулятор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="cad-brand"><strong>SIHA</strong><small>Чертёж помещения</small></div></div>
-            <div class="cad-header-actions"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить чертёж</button><button type="button" onclick="document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})" class="cad-secondary">Мои чертежи</button><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
+            <div class="cad-header-actions"><button type="button" id="bp-save-button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить чертёж</button><button type="button" id="bp-library-button" onclick="document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})" class="cad-secondary">Мои чертежи</button><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
         </header>
         <main class="cad-main">
             <p id="bp-save-status" role="status" aria-live="polite" style="color:#8899aa;font-size:13px;margin-bottom:10px"></p>
