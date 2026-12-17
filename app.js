@@ -4290,6 +4290,31 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return Number.isFinite(nearest)?[{side,from,to:{x:from.x+dx*nearest,y:from.y+dy*nearest},distanceCm:Math.round(nearest/blueprintState.pxPerMeter*1000)/10}]:[];
             });
         }
+        function blueprintItemAlignmentBounds(item){
+            let rx=0,ry=0;const ppm=blueprintState.pxPerMeter;
+            if(item.type==='ceiling_ring')rx=ry=item.outerRadiusM*ppm;
+            else if(item.type==='led_strip'||item.type==='track'){
+                const half=(item.type==='track'?.4:(Number(item.lengthM)||1)/2)*ppm,angle=Number(item.angle)||0;
+                rx=Math.abs(Math.cos(angle)*half);ry=Math.abs(Math.sin(angle)*half);
+            }
+            return {x:item.x,y:item.y,left:item.x-rx,right:item.x+rx,top:item.y-ry,bottom:item.y+ry};
+        }
+        function blueprintAlignmentGuides(room,index){
+            const item=room.items[index];if(!item)return [];
+            const a=blueprintItemAlignmentBounds(item),guides=[];
+            room.items.forEach(other=>{
+                if(other===item)return;
+                const b=blueprintItemAlignmentBounds(other);
+                for(const [axis,keys] of [['x',['x','left','right']],['y',['y','top','bottom']]]){
+                    const match=keys.map(key=>({key,diff:Math.abs(a[key]-b[key])})).sort((p,q)=>p.diff-q.diff)[0];
+                    if(match.diff>.75)continue;
+                    const coordinate=b[match.key];
+                    if(axis==='x')guides.push({from:{x:coordinate,y:Math.min(a.top,b.top)-20},to:{x:coordinate,y:Math.max(a.bottom,b.bottom)+20}});
+                    else guides.push({from:{x:Math.min(a.left,b.left)-20,y:coordinate},to:{x:Math.max(a.right,b.right)+20,y:coordinate}});
+                }
+            });
+            return guides;
+        }
         function blueprintRingDimensions(room){
             const rings=(room.items||[]).filter(item=>item.type==='ceiling_ring');
             const ppm=blueprintState.pxPerMeter,result=[];
@@ -5654,6 +5679,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             });
             blueprintState.activeRoomId=selectedRoomId;
+            if(blueprintState.tool==='move'&&blueprintState.draggingItemIdx>=0){
+                ctx.save();ctx.strokeStyle='#ff50db';ctx.lineWidth=1.5;ctx.setLineDash([6,3]);
+                blueprintAlignmentGuides(activeBlueprintRoom(),blueprintState.draggingItemIdx).forEach(({from,to})=>{
+                    ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+                });ctx.restore();
+            }
             if (blueprintState.tool === 'led_strip' && blueprintState.ledStart) {
                 const a=blueprintState.ledStart;
                 ctx.save();ctx.beginPath();ctx.arc(a.x,a.y,7,0,Math.PI*2);ctx.fillStyle='#fbbf24';ctx.fill();ctx.strokeStyle='#172532';ctx.lineWidth=2;ctx.stroke();
@@ -6159,12 +6190,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const hadGesture=presetDrag||ledCreation||stripDrag||trackRotation||pan||ringResize||ledResize||openingDrag||blueprintState.draggingVertexIdx!==-1||blueprintState.draggingItemIdx!==-1||blueprintState.draggingPolygon;
                 if(!hadGesture)return;
                 if(ledCreation?.moved&&blueprintState.ledPreview){const item={};if(setBlueprintStripEnds(ledCreation.room,item,blueprintState.ledStart,blueprintState.ledPreview)){ledCreation.room.items.push(item);setBlueprintTool('move');}else showToast('Выберите точку Б внутри комнаты');}
-                ledCreation=null;stripDrag=null;presetDrag=null;blueprintState.ledPreview=null;drawBlueprintCanvas();
+                ledCreation=null;stripDrag=null;presetDrag=null;blueprintState.ledPreview=null;
                 const editOpening=openingDrag&&!openingDrag.moved?openingDrag:null;
                 pan=null; ringResize=null; ledResize=null; openingDrag=null; trackRotation=null; canvas.style.cursor='';
                 blueprintState.draggingVertexIdx = -1;
                 blueprintState.draggingItemIdx = -1;
                 blueprintState.draggingPolygon = null;
+                drawBlueprintCanvas();
                 if(editOpening)editBlueprintOpening(editOpening.room,editOpening.item);
             };
 
