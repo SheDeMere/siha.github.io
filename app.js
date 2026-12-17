@@ -4675,19 +4675,23 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const blackFixture = material('fixture-black', '#252627', .44);
                 const lit = material('light-face', '#d6d1c8', .39);
                 const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:6,mainTextureRatio:.5});glow.intensity=.08;
-                let ledMeshes = [], ledLights = [], ledMaterialCurrent = null;
+                let ledMeshes = [], ledLights = [], ledMaterialCurrent = null, ledProfileCurrent = null;
                 const ledImageProcessing=new B.ImageProcessingConfiguration();
                 ledImageProcessing.toneMappingEnabled=false;
                 ledImageProcessing.exposure=1;
                 const fixtureLights = [], manualLedMaterials = [], manualLedMeshes = [], manualLedLights = [];
                 let ledEnabled = true, fixtureEnabled = true, contourEnabled = false;
                 refreshLed=()=>{
-                ledMeshes.forEach(mesh=>{glow.removeIncludedOnlyMesh(mesh);mesh.dispose();});ledLights.forEach(light=>light.dispose());if(ledMaterialCurrent)ledMaterialCurrent.dispose();ledMeshes=[];ledLights=[];ledMaterialCurrent=null;
+                ledMeshes.forEach(mesh=>{glow.removeIncludedOnlyMesh(mesh);mesh.dispose();});ledLights.forEach(light=>light.dispose());if(ledMaterialCurrent)ledMaterialCurrent.dispose();if(ledProfileCurrent)ledProfileCurrent.dispose();ledMeshes=[];ledLights=[];ledMaterialCurrent=null;ledProfileCurrent=null;
                 // Build presets and individually drawn strips together so their shared
                 // endpoints use the same mitred edge instead of overlapping boxes.
                 const ledSegments=roomLedRenderSegments(room);
                 if(ledSegments.length){
                     const ledMaterial=material('ledStrip',roomLedColor(room),.45);ledMaterialCurrent=ledMaterial;
+                    const profileMaterial=material('led-recess-edge','#92999d',1);ledProfileCurrent=profileMaterial;
+                    profileMaterial.unlit=true;profileMaterial.backFaceCulling=false;
+                    const wallMeshes=scene.meshes.filter(mesh=>mesh.name==='white-plaster');
+                    let wallWashCount=0;
                     // Срезы под углом дают общий ровный стык без торчащих концов.
                     const halfWidth=.0175;
                     function ledJoin(point,other,segmentIndex){
@@ -4708,6 +4712,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=height-.001;
                         const [aPlus,aMinus]=blueprintLedEndCut(room,a,b,v1,ledSegments,index);
                         const [bPlus,bMinus]=blueprintLedEndCut(room,b,a,v2,ledSegments,index);
+                        // A 2 mm lip sits behind the diffuser, so white LED faces remain
+                        // legible against a white ceiling without a broad bloom effect.
+                        const edgeScale=.0195/.0175;
+                        const [pa,qa]=blueprintLedEndCut(room,a,b,{x:v1.x*edgeScale,z:v1.z*edgeScale},ledSegments,index);
+                        const [pb,qb]=blueprintLedEndCut(room,b,a,{x:v2.x*edgeScale,z:v2.z*edgeScale},ledSegments,index);
+                        const profile=new B.Mesh('led-recess'+index,scene),profileData=new B.VertexData(),py=height-.0005;
+                        profileData.positions=[pa.x,py,pa.z,qa.x,py,qa.z,qb.x,py,qb.z,pb.x,py,pb.z];
+                        profileData.indices=[0,2,1,1,2,3];profileData.normals=[];
+                        B.VertexData.ComputeNormals(profileData.positions,profileData.indices,profileData.normals);
+                        profileData.applyToMesh(profile);profile.material=profileMaterial;ledMeshes.push(profile);
                         const mesh=new B.Mesh('ledStrip'+index,scene),data=new B.VertexData();
                         data.positions=[aPlus.x,y,aPlus.z,aMinus.x,y,aMinus.z,bMinus.x,y,bMinus.z,bPlus.x,y,bPlus.z];
                         data.indices=[0,2,1,1,2,3];data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
@@ -4715,6 +4729,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             new B.Vector3((x1+x2)/2,height-.04,(z1+z2)/2), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
                         ledLight.range = 5;
                         ledLights.push(ledLight);
+                        for(const [end,other] of [[{x:(aPlus.x+aMinus.x)/2,z:(aPlus.z+aMinus.z)/2},{x:x2,z:z2}],[{x:(bPlus.x+bMinus.x)/2,z:(bPlus.z+bMinus.z)/2},{x:x1,z:z1}]]){
+                            if(wallWashCount>=4)break;
+                            const nearWall=room.vertices.some((p,i)=>{const q=room.vertices[(i+1)%room.vertices.length];return distToSegment(end.x,end.z,p.x/ppm,p.y/ppm,q.x/ppm,q.y/ppm)<.04;});
+                            if(!nearWall)continue;
+                            const direction=Math.hypot(other.x-end.x,other.z-end.z)||1;
+                            const wash=new B.PointLight('led-wall-wash'+index+'-'+wallWashCount,new B.Vector3(end.x+(other.x-end.x)/direction*.06,height-.09,end.z+(other.z-end.z)/direction*.06),scene);
+                            wash.range=1.1;wash.metadata={sihaWallWash:true};wash.includedOnlyMeshes=wallMeshes;
+                            wallMeshes.forEach(mesh=>{mesh.material.maxSimultaneousLights=6;});
+                            ledLights.push(wash);wallWashCount++;
+                        }
                     });
                 }
                 };
@@ -4731,7 +4755,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for (const source of [...ledLights, ...manualLedLights]) {
                         source.setEnabled(ledPower > 0);
                         source.diffuse.copyFrom(ledColor);
-                        source.intensity = 2.2 * ledPower;
+                        source.intensity = (source.metadata?.sihaWallWash ? .3 : 2.2) * ledPower;
                     }
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
@@ -4760,7 +4784,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
                     if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1,high:1,photo:.78}[mode]);
-                    glow.intensity=mode==='low'?.08:mode==='photo'?.16:.12;
+                    glow.intensity=mode==='low'?.13:mode==='photo'?.2:.16;
                     if (mode === 'low' && ssaoPipeline) {
                         ssaoPipeline.dispose();
                         ssaoPipeline = null;
