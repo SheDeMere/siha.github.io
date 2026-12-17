@@ -4403,6 +4403,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return 'neutral';
         }
         function roomLedColor(room){return {warm:'#ff9e45',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
+        function room3dLightColor(tone){return {warm:'#ffdfb4',neutral:'#fff4e7',cool:'#d8eaff'}[tone]||'#fff4e7';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
             blueprintState.activeRoomId=id;blueprintState.selectedDiagonalStartIdx=-1;blueprintState.ledStart=null;
@@ -4679,6 +4680,21 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const ledImageProcessing=new B.ImageProcessingConfiguration();
                 ledImageProcessing.toneMappingEnabled=false;
                 ledImageProcessing.exposure=1;
+                // A glow measured in centimetres keeps perspective and sharp LED edges.
+                // Unlike a full-screen blur, it cannot turn the ceiling into a light panel.
+                const haloPixels=new Uint8Array(128*4);
+                for(let i=0;i<128;i++){
+                    const u=(i/127-.5)/.22,alpha=Math.round(Math.exp(-u*u)*.12*255);
+                    haloPixels.set([255,255,255,alpha],i*4);
+                }
+                const haloTexture=new B.RawTexture(haloPixels,128,1,B.Engine.TEXTUREFORMAT_RGBA,scene,false,false,B.Texture.BILINEAR_SAMPLINGMODE);
+                haloTexture.hasAlpha=true;haloTexture.wrapU=B.Texture.CLAMP_ADDRESSMODE;haloTexture.wrapV=B.Texture.CLAMP_ADDRESSMODE;
+                const ledHaloMaterial=new B.StandardMaterial('led-local-halo',scene);
+                ledHaloMaterial.disableLighting=true;ledHaloMaterial.backFaceCulling=false;
+                ledHaloMaterial.diffuseColor.set(0,0,0);ledHaloMaterial.emissiveColor.set(1,1,1);
+                ledHaloMaterial.diffuseTexture=haloTexture;ledHaloMaterial.useAlphaFromDiffuseTexture=true;
+                ledHaloMaterial.transparencyMode=B.Material.MATERIAL_ALPHABLEND;
+                ledHaloMaterial.imageProcessingConfiguration=ledImageProcessing;
                 const fixtureLights = [], manualLedMaterials = [], manualLedMeshes = [], manualLedLights = [];
                 let ledEnabled = true, fixtureEnabled = true, contourEnabled = false;
                 refreshLed=()=>{
@@ -4688,7 +4704,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const ledSegments=roomLedRenderSegments(room);
                 if(ledSegments.length){
                     const ledMaterial=material('ledStrip',roomLedColor(room),.45);ledMaterialCurrent=ledMaterial;
-                    const profileMaterial=material('led-recess-edge','#92999d',1);ledProfileCurrent=profileMaterial;
+                    const profileMaterial=material('led-recess-edge','#b6bcc0',1);ledProfileCurrent=profileMaterial;
                     profileMaterial.unlit=true;profileMaterial.backFaceCulling=false;
                     const wallMeshes=scene.meshes.filter(mesh=>mesh.name==='white-plaster');
                     let wallWashCount=0;
@@ -4712,6 +4728,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=height-.001;
                         const [aPlus,aMinus]=blueprintLedEndCut(room,a,b,v1,ledSegments,index);
                         const [bPlus,bMinus]=blueprintLedEndCut(room,b,a,v2,ledSegments,index);
+                        const haloScale=.06/.0175;
+                        const [ha,hb]=blueprintLedEndCut(room,a,b,{x:v1.x*haloScale,z:v1.z*haloScale},ledSegments,index);
+                        const [hc,hd]=blueprintLedEndCut(room,b,a,{x:v2.x*haloScale,z:v2.z*haloScale},ledSegments,index);
+                        const halo=new B.Mesh('led-local-halo'+index,scene),haloData=new B.VertexData(),hy=height-.00025;
+                        haloData.positions=[ha.x,hy,ha.z,hb.x,hy,hb.z,hd.x,hy,hd.z,hc.x,hy,hc.z];
+                        haloData.indices=[0,2,1,1,2,3];haloData.uvs=[0,0,1,0,0,1,1,1];haloData.normals=[];
+                        B.VertexData.ComputeNormals(haloData.positions,haloData.indices,haloData.normals);
+                        haloData.applyToMesh(halo);halo.material=ledHaloMaterial;ledMeshes.push(halo);
                         // A 2 mm lip sits behind the diffuser, so white LED faces remain
                         // legible against a white ceiling without a broad bloom effect.
                         const edgeScale=.0195/.0175;
@@ -4735,7 +4759,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             if(!nearWall)continue;
                             const direction=Math.hypot(other.x-end.x,other.z-end.z)||1;
                             const wash=new B.PointLight('led-wall-wash'+index+'-'+wallWashCount,new B.Vector3(end.x+(other.x-end.x)/direction*.06,height-.09,end.z+(other.z-end.z)/direction*.06),scene);
-                            wash.range=1.1;wash.metadata={sihaWallWash:true};wash.includedOnlyMeshes=wallMeshes;
+                            wash.range=1.6;wash.metadata={sihaWallWash:true};wash.includedOnlyMeshes=wallMeshes;
                             wallMeshes.forEach(mesh=>{mesh.material.maxSimultaneousLights=6;});
                             ledLights.push(wash);wallWashCount++;
                         }
@@ -4746,16 +4770,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 let ssaoPipeline=null,sceneMode='night';
                 const brightness=1.6;
                 const applyBrightness = () => {
-                    const ledColor = B.Color3.FromHexString(roomLedColor(room));
+                    const ledColor = B.Color3.FromHexString(room3dLightColor(room.lightTone));
                     const day = sceneMode === 'day';
                     hemi.intensity = day ? .84 : .17;
                     interior.setDaylight(day);
-                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(roomLedColor({lightTone:contourToneInput.value})));
+                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(room3dLightColor(contourToneInput.value)));
+                    ledHaloMaterial.emissiveColor.copyFrom(ledColor);ledHaloMaterial.alpha=ledEnabled?1:0;
                     const ledPower = ledEnabled ? brightness : 0;
                     for (const source of [...ledLights, ...manualLedLights]) {
                         source.setEnabled(ledPower > 0);
                         source.diffuse.copyFrom(ledColor);
-                        source.intensity = (source.metadata?.sihaWallWash ? .3 : 2.2) * ledPower;
+                        source.intensity = (source.metadata?.sihaWallWash ? .16 : 2.2) * ledPower;
                     }
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
@@ -4784,7 +4809,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
                     if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1,high:1,photo:.78}[mode]);
-                    glow.intensity=mode==='low'?.13:mode==='photo'?.2:.16;
+                    glow.intensity=mode==='low'?.07:mode==='photo'?.12:.09;
                     if (mode === 'low' && ssaoPipeline) {
                         ssaoPipeline.dispose();
                         ssaoPipeline = null;
