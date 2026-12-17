@@ -506,7 +506,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         // Портфолио выполненных работ. Это не каталог товаров: только фото, раздел и подпись.
         const STORAGE_KEY_READY_WORKS = 'decarat_ready_works_v4';
-        const READY_WORK_CATEGORIES = { led: 'Светодиодные линии', lamps: 'Светильники', floating: 'Парящие' };
+        const READY_WORK_CATEGORIES = { led: 'Световые линии', lamps: 'Светильники', floating: 'Парящие', track: 'Трек', twolevel: 'Двухуровневый потолок' };
         // If the app is hosted on Vercel the API is same-origin. For GitHub
         // Pages set window.SIHA_MAIL_PROXY_BASE to the deployed Vercel URL.
         const SIHA_MAIL_PROXY_BASE = String(window.SIHA_MAIL_PROXY_BASE || '');
@@ -527,16 +527,26 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (!base || !isMailPublicUrl(value)) return value;
             return `${base.replace(/\/$/, '')}/api/mail-folder?mode=${encodeURIComponent(mode)}&url=${encodeURIComponent(value)}`;
         }
+        function mergeReadyWorksCatalog(defaults,records){
+            const byImage=new Map(defaults.filter(item=>item&&item.img).map(item=>[item.img,{...item}]));
+            records.forEach(item=>{
+                if(!item||typeof item.img!=='string')return;
+                const bundled=byImage.get(item.img);
+                if(bundled){
+                    byImage.set(item.img,{...item,...bundled,category:READY_WORK_CATEGORIES[item.category]?item.category:bundled.category});
+                }else if(item.img.startsWith('data:image/')){
+                    byImage.set(item.img,{...item,category:READY_WORK_CATEGORIES[item.category]?item.category:'led'});
+                }
+            });
+            return Array.from(byImage.values());
+        }
         function loadReadyWorksFromCache() {
             const defaults = Array.isArray(window.SIHA_DEFAULT_READY_WORKS) ? window.SIHA_DEFAULT_READY_WORKS : [];
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_READY_WORKS);
                 const parsed = raw ? JSON.parse(raw) : null;
                 if (Array.isArray(parsed)) {
-                    const merged = [...defaults];
-                    const known = new Set(merged.map(item => item && item.img));
-                    parsed.forEach(item => { if (item && typeof item.img === 'string' && item.img.startsWith('data:image/') && !known.has(item.img)) { merged.push(item); known.add(item.img); } });
-                    return merged;
+                    return mergeReadyWorksCatalog(defaults,parsed);
                 }
             } catch (e) {}
             return JSON.parse(JSON.stringify(defaults));
