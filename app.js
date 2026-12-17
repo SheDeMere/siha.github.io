@@ -4402,6 +4402,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             return 'neutral';
         }
+        function room3dLedColor(tone){return {warm:'#ffd39a',neutral:'#fff4e5',cool:'#d9eaff'}[tone]||'#fff4e5';}
         function roomLedColor(room){return {warm:'#ff9e45',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
@@ -4675,6 +4676,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const blackFixture = material('fixture-black', '#252627', .44);
                 const lit = material('light-face', '#d6d1c8', .39);
                 const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:32});glow.intensity=.28;
+                interior.contourLightMeshes.forEach(mesh=>glow.addIncludedOnlyMesh(mesh));
                 let ledMeshes = [], ledLights = [], ledMaterialCurrent = null;
                 const ledImageProcessing=new B.ImageProcessingConfiguration();
                 ledImageProcessing.toneMappingEnabled=false;
@@ -4722,11 +4724,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 let ssaoPipeline=null,sceneMode='night';
                 const brightness=1.6;
                 const applyBrightness = () => {
-                    const ledColor = B.Color3.FromHexString(roomLedColor(room));
+                    const ledColor = B.Color3.FromHexString(room3dLedColor(room.lightTone));
                     const day = sceneMode === 'day';
                     hemi.intensity = day ? .84 : .17;
                     interior.setDaylight(day);
-                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(roomLedColor({lightTone:contourToneInput.value})));
+                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(room3dLedColor(contourToneInput.value)));
                     const ledPower = ledEnabled ? brightness : 0;
                     for (const source of [...ledLights, ...manualLedLights]) {
                         source.setEnabled(ledPower > 0);
@@ -4735,8 +4737,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     for (const surface of [ledMaterialCurrent, ...manualLedMaterials]) {
                         if (!surface) continue;
-                        surface.albedoColor.copyFrom(ledColor.scale(ledPower));
-                        surface.emissiveColor.copyFrom(ledColor.scale(ledPower));
+                        surface.albedoColor.copyFrom(ledColor.scale(ledPower/1.6));
+                        surface.emissiveColor.copyFrom(ledColor.scale(ledPower/1.6));
                         surface.emissiveIntensity = 1;
                     }
                     for (const source of fixtureLights) {

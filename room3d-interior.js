@@ -104,11 +104,11 @@
             };
             const mid = length / 2;
             shadowGapMeshes.push(part('shadow-gap', mid, height - .023, length, .047, .017, .006, recess));
-            coveMeshes.push(part('cove-diffuser', mid, height - .024, length, .013, .016, .019, cove));
+            coveMeshes.push(part('cove-diffuser', mid, height - .0065, length, .013, .016, .008, cove));
 
             const wash = new B.Mesh('cove-reflected-light', scene);
             const washData = new B.VertexData();
-            const stops = [[.028, .75], [.07, .51], [.16, .23], [.34, .065], [.65, 0]];
+            const stops = [[.013, .75], [.07, .51], [.16, .23], [.34, .065], [.65, 0]];
             washData.positions = stops.flatMap(([depth]) => {
                 const left = at(0, height - depth, .002);
                 const right = at(length, height - depth, .002);
@@ -183,6 +183,7 @@
 
         return {
             ceiling,
+            contourLightMeshes: coveMeshes.filter(mesh=>mesh.material===cove),
             setDaylight(day) {
                 for (const light of windowLights) light.intensity = day ? 2.8 : 0;
                 scene.environmentIntensity = day ? .16 : .015;
@@ -191,8 +192,8 @@
             setContour(active, brightness, color) {
                 for (const mesh of shadowGapMeshes) mesh.setEnabled(!active);
                 for (const mesh of coveMeshes) mesh.setEnabled(active && brightness > 0);
-                cove.albedoColor.copyFrom(color.scale(brightness));
-                cove.emissiveColor.copyFrom(color.scale(brightness));
+                cove.albedoColor.copyFrom(color.scale(brightness/1.6));
+                cove.emissiveColor.copyFrom(color.scale(brightness/1.6));
                 cove.emissiveIntensity = 1;
                 washMaterial.emissiveColor.copyFrom(color);
                 washMaterial.alpha = Math.min(brightness * .55, .9);

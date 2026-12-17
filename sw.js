@@ -1,4 +1,4 @@
-const CACHE = 'siha-offline-1.0.50';
+const CACHE = 'siha-offline-1.0.51';
 const CORE = ['./', 'index.html', 'app.js', 'cloud.js', 'styles.css',
     'room3d-power.js', 'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js',
     'gallery/ready-works.js', 'vendor/babylon.js', 'vendor/earcut.min.js',
