@@ -14,7 +14,11 @@
         const pieces = new Map(kit.meshes.map(mesh => [mesh.name, mesh]));
         const floor = pieces.get('OakFloor').material;
         const wall = pieces.get('WhiteWalls').material;
-        const ceiling = wall.clone('SIHA ceiling');
+        const ceiling = material('SIHA white matte ceiling', '#ffffff', 1);
+        ceiling.unlit = true;
+        ceiling.imageProcessingConfiguration = new B.ImageProcessingConfiguration();
+        ceiling.imageProcessingConfiguration.toneMappingEnabled = false;
+        ceiling.imageProcessingConfiguration.exposure = 1;
         const finish = pieces.get('WindowFrame').material;
         kit.meshes.forEach(mesh => mesh.setEnabled(false));
         for (const surface of [wall, ceiling, finish]) {

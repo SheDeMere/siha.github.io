@@ -4533,7 +4533,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 </label>
                 <label class="room3d-field">Ширина, см <span class="room3d-range"><input id="room3d-width-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить ширину рисунка"><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Длина, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить длину рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
-                <label class="room3d-field">Яркость <span class="room3d-range"><input id="room3d-brightness" type="range" min="0" max="1.6" step="0.05" value="1"><output id="room3d-brightness-value">100%</output></span></label>
+                <label class="room3d-field">Цвет контура <input id="room3d-contour-color" type="color" value="#ffffff" aria-label="Цвет подсветки контура" style="width:54px;height:33px;padding:2px;border:1px solid #5e6e84;border-radius:6px;background:#121c27"></label>
                 <div class="room3d-options">
                     <label class="room3d-toggle"><input id="room3d-led-toggle" type="checkbox" checked> Линии</label>
                     <label class="room3d-toggle"><input id="room3d-fixture-toggle" type="checkbox" checked> Светильники</label>
@@ -4551,7 +4551,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             settingsButton.onclick = () => setSettingsOpen(panel.hidden);
             const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height');
             const widthSlider=panel.querySelector('#room3d-width-slider'),heightSlider=panel.querySelector('#room3d-height-slider');
-            const brightnessInput=panel.querySelector('#room3d-brightness'),brightnessValue=panel.querySelector('#room3d-brightness-value');
+            const contourColorInput=panel.querySelector('#room3d-contour-color');
+            contourColorInput.value=/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff';
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
             lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';
             const syncLedSliders=()=>{
@@ -4707,13 +4708,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 };
                 refreshLed();
-                let ssaoPipeline=null,sceneMode='night',brightness=1;
+                let ssaoPipeline=null,sceneMode='night';
+                const brightness=1.6;
                 const applyBrightness = () => {
                     const ledColor = B.Color3.FromHexString(roomLedColor(room));
                     const day = sceneMode === 'day';
                     hemi.intensity = day ? .84 : .17;
                     interior.setDaylight(day);
-                    interior.setContour(contourEnabled, brightness, ledColor);
+                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(contourColorInput.value));
                     const ledPower = ledEnabled ? brightness : 0;
                     for (const source of [...ledLights, ...manualLedLights]) {
                         source.setEnabled(ledPower > 0);
@@ -4738,11 +4740,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for (const mesh of [...ledMeshes, ...manualLedMeshes]) mesh.isVisible = ledEnabled;
                 };
                 refreshLighting = applyBrightness;
-                setBrightness = value => {
-                    brightness = Math.max(0, Math.min(1.6, Number(value) || 0));
-                    brightnessValue.textContent = Math.round(brightness * 100) + '%';
-                    applyBrightness();
-                };
                 setSceneMode = value => {
                     sceneMode = value === 'night' ? 'night' : 'day';
                     scene.clearColor = sceneMode === 'night' ? nightSceneColor : baseSceneColor;
@@ -4778,12 +4775,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
                 });
-                brightnessInput.addEventListener('input',()=>setBrightness(brightnessInput.value));
+                contourColorInput.addEventListener('input',()=>{room.contourColor=contourColorInput.value;applyBrightness();});
                 panel.querySelector('#room3d-led-toggle').addEventListener('change',event=>{ledEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
-                setBrightness(brightnessInput.value);setSceneMode('night');setFinish();setQuality('low');
+                setSceneMode('night');setFinish();setQuality('low');
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();
                 disposeRender=window.createRoom3DPowerScheduler({engine,scene,overlay});
@@ -5066,7 +5063,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.items = (found.items || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
             blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
             if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
-                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',contourColor:/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
                 blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
             } else {
                 blueprintState.rooms=[{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];
