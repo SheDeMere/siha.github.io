@@ -4360,6 +4360,27 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             });
             return result;
         }
+        function blueprintLedEndCut(room,point,other,offset,segments,index){
+            const ppm=blueprintState.pxPerMeter,p={x:point.x/ppm,z:point.y/ppm};
+            const ends=[{x:p.x+offset.x,z:p.z+offset.z},{x:p.x-offset.x,z:p.z-offset.z}];
+            const joined=segments.some(([a,b],i)=>i!==index&&(Math.hypot(a.x-point.x,a.y-point.y)<1e-5||Math.hypot(b.x-point.x,b.y-point.y)<1e-5));
+            if(joined)return ends;
+            const dx=(other.x-point.x)/ppm,dz=(other.y-point.y)/ppm;
+            let wall=null,best=.035;
+            room.vertices.forEach((v,i)=>{
+                const next=room.vertices[(i+1)%room.vertices.length],a={x:v.x/ppm,z:v.y/ppm},ex=(next.x-v.x)/ppm,ez=(next.y-v.y)/ppm;
+                const length2=ex*ex+ez*ez;if(length2<1e-10)return;
+                const den=dx*ez-dz*ex;if(Math.abs(den)<1e-8)return;
+                const t=Math.max(0,Math.min(1,((p.x-a.x)*ex+(p.z-a.z)*ez)/length2));
+                const distance=Math.hypot(p.x-a.x-t*ex,p.z-a.z-t*ez);
+                if(distance<=best){best=distance;wall={a,ex,ez,den};}
+            });
+            if(!wall)return ends;
+            return ends.map(end=>{
+                const t=((wall.a.x-end.x)*wall.ez-(wall.a.z-end.z)*wall.ex)/wall.den;
+                return {x:end.x+dx*t,z:end.z+dz*t};
+            });
+        }
         function roomLedRenderSegments(room){
             const segments=[...roomLedSegments(room),...(room.items||[]).filter(item=>item.type==='led_strip').map(blueprintStripEnds)];
             const result=[];
@@ -4672,9 +4693,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ledMaterial.backFaceCulling = false;
                     ledSegments.forEach(([a,b],index)=>{
                         const x1=a.x/ppm,z1=a.y/ppm,x2=b.x/ppm,z2=b.y/ppm,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
-                        const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=height-.016;
+                        const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=height-.001;
+                        const [aPlus,aMinus]=blueprintLedEndCut(room,a,b,v1,ledSegments,index);
+                        const [bPlus,bMinus]=blueprintLedEndCut(room,b,a,v2,ledSegments,index);
                         const mesh=new B.Mesh('ledStrip'+index,scene),data=new B.VertexData();
-                        data.positions=[x1+v1.x,y,z1+v1.z,x1-v1.x,y,z1-v1.z,x2-v2.x,y,z2-v2.z,x2+v2.x,y,z2+v2.z];
+                        data.positions=[aPlus.x,y,aPlus.z,aMinus.x,y,aMinus.z,bMinus.x,y,bMinus.z,bPlus.x,y,bPlus.z];
                         data.indices=[0,2,1,1,2,3];data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
                         const ledLight = new B.SpotLight('ledLight'+index,
                             new B.Vector3((x1+x2)/2,height-.04,(z1+z2)/2), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
