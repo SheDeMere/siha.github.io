@@ -4394,6 +4394,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             return result;
         }
+        function roomContourTone(room){
+            if(['warm','neutral','cool'].includes(room.contourTone))return room.contourTone;
+            if(/^#[0-9a-f]{6}$/i.test(room.contourColor||'')){
+                const red=parseInt(room.contourColor.slice(1,3),16),blue=parseInt(room.contourColor.slice(5,7),16);
+                if(red-blue>20)return 'warm';if(blue-red>20)return 'cool';
+            }
+            return 'neutral';
+        }
         function roomLedColor(room){return {warm:'#ff9e45',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
@@ -4536,7 +4544,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 </label>
                 <label class="room3d-field">Ширина, см <span class="room3d-range"><input id="room3d-width-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить ширину рисунка"><input id="room3d-length" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
                 <label class="room3d-field">Длина, см <span class="room3d-range"><input id="room3d-height-slider" type="range" min="10" max="2000" step="1" aria-label="Изменить длину рисунка"><input id="room3d-height" class="room3d-number" type="number" min="10" max="2000" placeholder="авто"></span></label>
-                <label class="room3d-field">Цвет контура <input id="room3d-contour-color" type="color" value="#ffffff" aria-label="Цвет подсветки контура" style="width:54px;height:33px;padding:2px;border:1px solid #5e6e84;border-radius:6px;background:#121c27"></label>
+                <label class="room3d-field">Температура контура <select id="room3d-contour-tone" class="room3d-control" aria-label="Температура подсветки контура"><option value="warm">2700 K · Тёплая</option><option value="neutral">4000 K · Нейтральная</option><option value="cool">6500 K · Холодная</option></select></label>
                 <div class="room3d-options">
                     <label class="room3d-toggle"><input id="room3d-led-toggle" type="checkbox" checked> Линии</label>
                     <label class="room3d-toggle"><input id="room3d-fixture-toggle" type="checkbox" checked> Светильники</label>
@@ -4554,8 +4562,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             settingsButton.onclick = () => setSettingsOpen(panel.hidden);
             const patternSelect=panel.querySelector('#room3d-pattern'),toneSelect=panel.querySelector('#room3d-tone'),lengthInput=panel.querySelector('#room3d-length'),heightInput=panel.querySelector('#room3d-height');
             const widthSlider=panel.querySelector('#room3d-width-slider'),heightSlider=panel.querySelector('#room3d-height-slider');
-            const contourColorInput=panel.querySelector('#room3d-contour-color');
-            contourColorInput.value=/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff';
+            const contourToneInput=panel.querySelector('#room3d-contour-tone');
+            contourToneInput.value=roomContourTone(room);
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
             lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';
             const syncLedSliders=()=>{
@@ -4718,7 +4726,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const day = sceneMode === 'day';
                     hemi.intensity = day ? .84 : .17;
                     interior.setDaylight(day);
-                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(contourColorInput.value));
+                    interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(roomLedColor({lightTone:contourToneInput.value})));
                     const ledPower = ledEnabled ? brightness : 0;
                     for (const source of [...ledLights, ...manualLedLights]) {
                         source.setEnabled(ledPower > 0);
@@ -4778,7 +4786,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,height-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
                 });
-                contourColorInput.addEventListener('input',()=>{room.contourColor=contourColorInput.value;applyBrightness();});
+                contourToneInput.addEventListener('change',()=>{room.contourTone=contourToneInput.value;applyBrightness();});
                 panel.querySelector('#room3d-led-toggle').addEventListener('change',event=>{ledEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
@@ -5066,7 +5074,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.items = (found.items || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
             blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
             if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
-                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',contourColor:/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',contourTone:roomContourTone(room),contourColor:/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
                 blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
             } else {
                 blueprintState.rooms=[{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];

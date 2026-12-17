@@ -15,10 +15,9 @@
         const floor = pieces.get('OakFloor').material;
         const wall = pieces.get('WhiteWalls').material;
         const ceiling = material('SIHA white matte ceiling', '#ffffff', 1);
-        ceiling.unlit = true;
-        ceiling.imageProcessingConfiguration = new B.ImageProcessingConfiguration();
-        ceiling.imageProcessingConfiguration.toneMappingEnabled = false;
-        ceiling.imageProcessingConfiguration.exposure = 1;
+        ceiling.unlit = false;
+        ceiling.emissiveColor.set(0,0,0);
+        ceiling.environmentIntensity = 0;
         const finish = pieces.get('WindowFrame').material;
         kit.meshes.forEach(mesh => mesh.setEnabled(false));
         for (const surface of [wall, ceiling, finish]) {
@@ -56,7 +55,11 @@
             return mesh;
         }
         const floorMesh = horizontalSurface('white-room-floor', 0, floor, true);
-        horizontalSurface('white-room-ceiling', height, ceiling, false);
+        const ceilingMesh=horizontalSurface('white-room-ceiling', height, ceiling, false);
+        const ceilingFill=new B.HemisphericLight('neutral-ceiling-fill',new B.Vector3(0,1,0),scene);
+        ceilingFill.diffuse.set(1,1,1);ceilingFill.groundColor.set(1,1,1);
+        ceilingFill.intensity=.7;
+        ceilingFill.includedOnlyMeshes=[ceilingMesh];
         floorMesh.receiveShadows = true;
 
         const skirting = material('painted-skirting', '#f0efec', .72);
