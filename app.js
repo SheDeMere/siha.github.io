@@ -4365,15 +4365,18 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const ends=[{x:p.x+offset.x,z:p.z+offset.z},{x:p.x-offset.x,z:p.z-offset.z}];
             const joined=segments.some(([a,b],i)=>i!==index&&(Math.hypot(a.x-point.x,a.y-point.y)<1e-5||Math.hypot(b.x-point.x,b.y-point.y)<1e-5));
             if(joined)return ends;
-            const dx=(other.x-point.x)/ppm,dz=(other.y-point.y)/ppm;
-            let wall=null,best=.035;
+            const length=Math.hypot(other.x-point.x,other.y-point.y);if(length<1e-8)return ends;
+            const dx=(point.x-other.x)/length,dz=(point.y-other.y)/length;
+            // Continue a free terminal towards the first wall in its own direction.
+            // Include the usual 30 cm edge inset; do not extend internal joins.
+            let wall=null,best=.35;
             room.vertices.forEach((v,i)=>{
                 const next=room.vertices[(i+1)%room.vertices.length],a={x:v.x/ppm,z:v.y/ppm},ex=(next.x-v.x)/ppm,ez=(next.y-v.y)/ppm;
                 const length2=ex*ex+ez*ez;if(length2<1e-10)return;
                 const den=dx*ez-dz*ex;if(Math.abs(den)<1e-8)return;
-                const t=Math.max(0,Math.min(1,((p.x-a.x)*ex+(p.z-a.z)*ez)/length2));
-                const distance=Math.hypot(p.x-a.x-t*ex,p.z-a.z-t*ez);
-                if(distance<=best){best=distance;wall={a,ex,ez,den};}
+                const rx=a.x-p.x,rz=a.z-p.z;
+                const distance=(rx*ez-rz*ex)/den,along=(rx*dz-rz*dx)/den;
+                if(distance>=-1e-6&&distance<=best&&along>=-1e-6&&along<=1+1e-6){best=Math.max(0,distance);wall={a,ex,ez,den};}
             });
             if(!wall)return ends;
             return ends.map(end=>{
