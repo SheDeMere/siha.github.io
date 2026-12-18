@@ -12,6 +12,8 @@ for (const file of files) await cp(resolve(root, file), resolve(target, file), {
 // The Android app starts with the working calculator, without website promotion.
 const htmlPath=resolve(target,'index.html');
 let html=await readFile(htmlPath,'utf8');
+// Native Android stays economical even with a mouse or keyboard attached.
+html=html.replace('class="scroll-smooth"','class="scroll-smooth siha-low-power"');
 const removeBlock=(pattern,label)=>{
     if(!pattern.test(html))throw new Error(`Missing Android layout block: ${label}`);
     html=html.replace(pattern,'');

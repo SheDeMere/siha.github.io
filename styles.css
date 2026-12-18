@@ -1660,3 +1660,18 @@ body.bg-stone-50 {
         backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
     }
 }
+
+/* Native Android must not depend on the current primary pointer type. */
+.siha-low-power .hero-gradient, .siha-low-power .animate-pulse,
+.siha-low-power .animate-sphere-1, .siha-low-power .animate-sphere-2,
+.siha-low-power #access-gate-overlay.siha-login-screen,
+.siha-low-power #access-gate-overlay.siha-login-screen::before,
+.siha-low-power #access-gate-overlay.siha-login-screen::after,
+.siha-low-power .siha-login-halo, .siha-low-power .siha-login-orbit,
+.siha-low-power .siha-plan-led { animation:none !important; }
+.siha-low-power .siha-nav, .siha-low-power .siha-example-card,
+.siha-low-power #access-gate-overlay, .siha-low-power #access-gate-overlay > div,
+.siha-low-power .siha-login-card, .siha-low-power #admin-modal,
+.siha-low-power .admin-shell, .siha-low-power #lamp-variants-modal.siha-lamp-overlay {
+    backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
