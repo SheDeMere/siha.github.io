@@ -5,7 +5,7 @@
   "description": "SIHA — калькулятор натяжных потолков и приложение мастера",
   "scripts": {
     "sync:web": "node scripts/sync-web.mjs",
-    "cap:sync": "npm run sync:web && npx cap sync android",
+    "cap:sync": "npm run sync:web && node scripts/sync-android-icon.mjs && npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:run": "npx cap run android"
   },
