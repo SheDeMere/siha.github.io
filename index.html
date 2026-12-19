@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-64">
+    <link rel="stylesheet" href="styles.css?v=20261219-65">
     <link rel="stylesheet" href="room3d-controls.css?v=3">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -74,11 +74,6 @@
             <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" id="bp-dimensions-toggle" onclick="toggleBlueprintDimensions()" aria-pressed="true" title="Показать или скрыть размеры и их редактирование">Размеры: вкл</button><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
             <div class="cad-layout">
                 <aside class="cad-toolbar" aria-label="Инструменты чертежника">
-                    <details class="cad-dimension-panel">
-                        <summary>Выбирать размеры</summary>
-                        <p>Нажмите на размер, чтобы скрыть или показать его.</p>
-                        <div id="bp-dimension-list" class="cad-dimension-list"></div>
-                    </details>
                     <span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
                         <button type="button" id="bp-tool-move" onclick="setBlueprintTool('move')" class="cad-tool is-active" aria-pressed="true" title="Выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 17 2-7 7-2L4 3Z"/></svg><span>Выбор</span></button>
                         <button type="button" id="bp-tool-add_corner" onclick="setBlueprintTool('add_corner')" class="cad-tool" aria-pressed="false" title="Добавить угол"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16M4 18V5m8-1v8m-4-4h8"/></svg><span>Добавить угол</span></button>
@@ -94,15 +89,6 @@
                 </aside>
                 <section class="cad-drawing" aria-label="Рабочее поле чертежа">
                     <div class="cad-drawing-bar"><div><span class="cad-drawing-dot"></span><strong>Модель</strong><span class="cad-drawing-caption"> / План помещения</span></div>
-                        <div class="cad-drawing-actions">
-                            <button type="button" id="bp-save-button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button>
-                            <details class="cad-actions-menu"><summary>Действия</summary><div class="cad-actions-popover">
-                                <button type="button" id="bp-library-button" onclick="this.closest('details').open=false;document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})">Мои чертежи</button>
-                                <button type="button" id="bp-design-toggle" onclick="this.closest('details').open=false;toggleBlueprintDesign()">Светлый вид</button>
-                                <button type="button" onclick="this.closest('details').open=false;sendBlueprintPhotoToWhatsApp()">Отправить чертёж</button>
-                                <button type="button" onclick="this.closest('details').open=false;applyBlueprintToCalculator(true)">Перенести в смету</button>
-                            </div></details>
-                        </div>
                     </div>
                     <div id="bp-2d-view" class="cad-canvas-wrap"><canvas id="blueprint-canvas" class="w-full h-full block cursor-crosshair" aria-label="План помещения. Выберите инструмент и работайте с чертежом."></canvas>
                         <div class="cad-zoom"><button type="button" onclick="changeBlueprintZoom(-20)" aria-label="Уменьшить масштаб">−</button><button type="button" onclick="resetBlueprintZoom()" title="Сбросить масштаб" id="bp-zoom-label">100%</button><button type="button" onclick="changeBlueprintZoom(20)" aria-label="Увеличить масштаб">+</button></div>
@@ -111,7 +97,9 @@
                 </section>
                 <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Элементы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property"><span>Световые линии</span><strong id="bp-stat-light-lines">0 см</strong></div><div class="cad-property"><span>Магнитный трек</span><strong id="bp-stat-tracks">0 м</strong></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Готовый рисунок<select id="bp-led-pattern" onchange="updateBlueprintLedPreset(this.value)"><option value="none">Без линий</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option><option value="broken_frame">Разорванная рамка</option><option value="corners">Встречные уголки</option><option value="nested_corners">Вложенные уголки</option><option value="staggered">Смещённые линии</option></select></label><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label></div><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
             </div>
-            <section class="cad-saved" aria-labelledby="bp-profile-owner-label"><div class="cad-saved-head"><div><span class="cad-kicker">БИБЛИОТЕКА ПРОЕКТОВ</span><h2 id="bp-profile-owner-label">Мои сохранённые чертежи</h2><p>Сохраняйте планы, чтобы вернуться к ним позже.</p></div><div class="cad-save-controls"><label class="cad-sr-only" for="blueprint-project-name">Название проекта</label><input type="text" id="blueprint-project-name" placeholder="Название объекта"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button></div></div><div id="saved-blueprints-list" class="cad-saved-list"></div></section>
+            <section class="cad-saved" aria-labelledby="bp-profile-owner-label"><div class="cad-saved-head"><div><span class="cad-kicker">БИБЛИОТЕКА ПРОЕКТОВ</span><h2 id="bp-profile-owner-label">Мои сохранённые чертежи</h2><p>Сохраняйте планы, чтобы вернуться к ним позже.</p></div><div class="cad-save-controls"><label class="cad-sr-only" for="blueprint-project-name">Название проекта</label><input type="text" id="blueprint-project-name" placeholder="Название объекта"><button type="button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button></div></div>
+                <div class="cad-library-actions"><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button></div>
+                <div id="saved-blueprints-list" class="cad-saved-list"></div></section>
         </main>
     </div>
 
@@ -1280,7 +1268,7 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261219-62"></script>
+    <script src="app.js?v=20261219-65"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261217-40"></script>
