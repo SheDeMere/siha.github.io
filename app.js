@@ -5112,13 +5112,29 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             showToast('Чертёж удалён из профиля');
         }
 
+        // Auto-fit can already exceed 250% on a small room. Leave room to zoom in further.
+        function blueprintZoomTarget(factor) {
+            const z=blueprintState.zoom;
+            const rect=document.getElementById('blueprint-canvas').getBoundingClientRect();
+            const pts=activeBlueprintRoom().vertices;
+            const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+            const fit=z*Math.min(rect.width/(Math.max(...xs)-Math.min(...xs)),rect.height/(Math.max(...ys)-Math.min(...ys)));
+            const limit=Number.isFinite(fit)?Math.max(16,fit*2):16;
+            return factor>1?Math.max(z,Math.min(limit,z*factor)):Math.min(z,Math.max(.05,z*factor));
+        }
+
         function changeBlueprintZoom(deltaPercent) {
-            const nextZoom = Math.min(2.5, Math.max(0.05, Math.round((blueprintState.zoom + deltaPercent / 100) * 100) / 100));
+            const nextZoom = blueprintZoomTarget(Math.pow(1.2,deltaPercent/20));
             if (nextZoom === blueprintState.zoom) return;
             const canvas = document.getElementById('blueprint-canvas');
             const rect = canvas ? canvas.getBoundingClientRect() : { width: 520, height: 480 };
-            const cx = rect.width / 2;
-            const cy = rect.height / 2;
+            const visibleCenter=(values,size)=>{
+                const lo=Math.max(0,Math.min(...values)),hi=Math.min(size,Math.max(...values));
+                return lo<=hi?(lo+hi)/2:size/2;
+            };
+            const pts=activeBlueprintRoom().vertices;
+            const cx=visibleCenter(pts.map(p=>p.x),rect.width);
+            const cy=visibleCenter(pts.map(p=>p.y),rect.height);
             const ratio = nextZoom / blueprintState.zoom;
 
             allBlueprintVertices().forEach(v => {
@@ -6415,7 +6431,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             canvas.addEventListener('wheel', (e) => {
                 e.preventDefault();
                 const pos=getCoords(e), oldZoom=blueprintState.zoom;
-                const newZoom=Math.max(0.05,Math.min(2.5,oldZoom*Math.exp(-e.deltaY*0.0015)));
+                const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+                const newZoom=blueprintZoomTarget(Math.exp(Math.max(-.7,Math.min(.7,-e.deltaY*units*.0015))));
+                if(newZoom===oldZoom)return;
                 const ratio=newZoom/oldZoom;
                 [...allBlueprintVertices(),...allBlueprintItems()].forEach(p=>{p.x=pos.x+(p.x-pos.x)*ratio;p.y=pos.y+(p.y-pos.y)*ratio;});
                 blueprintState.zoom=newZoom;blueprintState.pxPerMeter*=ratio;updateBlueprintZoomUI();drawBlueprintCanvas();
