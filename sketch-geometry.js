@@ -81,23 +81,110 @@ const SketchStrokes=(()=>{
     return [...keep].sort((a,b)=>a-b);
   }
   // Fit only smooth runs. A sharp turn between straight spans must survive.
+  // Uniform sampling prevents slow corners and bursts of pen events dominating PCA.
+  function filter(raw,eps){
+    const p=[raw[0]];
+    for(let i=1;i<raw.length;i++){
+      const a=p.at(-1),b=raw[i],c=raw[i+1];
+      if(c&&dist(a,c)<eps*2&&dist(a,b)>eps*4)continue;
+      if(dist(a,b)>eps*.18)p.push(b);
+    }
+    const length=[0];
+    for(let i=1;i<p.length;i++)length.push(length.at(-1)+dist(p[i-1],p[i]));
+    const count=Math.max(2,Math.min(1800,Math.ceil(length.at(-1)/(eps*1.35))));
+    let j=1;
+    const samples=Array.from({length:count+1},(_,i)=>{
+      const s=length.at(-1)*i/count;
+      while(j<p.length-1&&length[j]<s)j++;
+      return SketchGeometry.mix(p[j-1],p[j]||p[0],(s-length[j-1])/(length[j]-length[j-1]||1));
+    });
+    let noise=0;
+    const smooth=samples.map((v,i)=>{
+      const r=Math.min(i,count-i,3);
+      let x=0,y=0;
+      for(let k=i-r;k<=i+r;k++){x+=samples[k].x;y+=samples[k].y}
+      const q={x:x/(2*r+1),y:y/(2*r+1)};
+      noise+=Math.min(dist(q,v),eps*2);return q;
+    });
+    const xs=p.map(v=>v.x),ys=p.map(v=>v.y);
+    const size=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+    return {p:smooth,threshold:Math.max(eps*1.6,Math.min(size*.014,eps*4),Math.min(noise/count*3.2,eps*4.4))};
+  }
+  function tls(points){
+    let x=0,y=0,xx=0,xy=0,yy=0;
+    for(const v of points){x+=v.x;y+=v.y}
+    const m={x:x/points.length,y:y/points.length};
+    for(const v of points){const d=sub(v,m);xx+=d.x*d.x;xy+=d.x*d.y;yy+=d.y*d.y}
+    const angle=Math.atan2(2*xy,xx-yy)/2,u={x:Math.cos(angle),y:Math.sin(angle)};
+    const residual=points.map(v=>Math.abs(cross(u,sub(v,m))));
+    return {m,angle,rms:Math.sqrt(residual.reduce((s,d)=>s+d*d,0)/points.length),peak:Math.max(...residual)};
+  }
+  function align(g,lines,tol){
+    // Join fragments across stroke boundaries only at unbranched vertices.
+    const pinned=new Set(g.diags.flat());
+    for(let i=0;i<g.p.length;i++){
+      const pair=lines.filter(l=>l.a===i||l.b===i);
+      if(pair.length!==2||pinned.has(i)||pair.some(l=>l.t))continue;
+      const [a,b]=pair.map(l=>l.a===i?l.b:l.a),v=g.p[i],p=g.p[a],q=g.p[b];
+      if(a===b||dot(sub(p,v),sub(q,v))>=0)continue;
+      if(dist(v,project(v,p,q))>Math.max(tol*.6,dist(p,q)*.023)||Math.abs(wrap(dir(p,v)-dir(v,q)))>.23)continue;
+      lines.splice(lines.indexOf(pair[1]),1);
+      Object.assign(pair[0],{a,b,model:tls([p,v,q])});
+    }
+    const ids=[...new Set(lines.flatMap(l=>[l.a,l.b]))].sort((a,b)=>a-b);
+    g.p=ids.map(i=>g.p[i]);g.diags=g.diags.map(e=>e.map(i=>ids.indexOf(i)));
+    const stations=g.p.map(()=>[]);
+    for(const l of lines){
+      l.a=ids.indexOf(l.a);l.b=ids.indexOf(l.b);l.cuts=[[0,l.a],[1,l.b]];
+      if(l.t)continue;
+      const a=g.p[l.a],b=g.p[l.b],model=l.model||tls([a,b]);
+      const len=dist(a,b),angle=model.angle;
+      const limit=Math.min(9,4.7+100*model.rms/len+tol*2/len)*Math.PI/180;
+      const snap=[-90,-60,-45,-30,0,30,45,60,90].map(v=>v*Math.PI/180)
+        .sort((a,b)=>Math.abs(a-angle)-Math.abs(b-angle))[0];
+      // A clean deliberate slope receives a narrower snap window.
+      const window=l.precise?.00001:model.rms<tol*.035&&len>tol*8?Math.PI/72:limit;
+      l.theta=Math.abs(snap-angle)<=window?snap:angle;
+      l.m=model.m;
+      stations[l.a].push(l);stations[l.b].push(l);
+    }
+    const fixedArcs=new Set(lines.filter(l=>l.t).flatMap(l=>[l.a,l.b]));
+    const straight=lines.filter(l=>!l.t);
+    for(const [i,l] of straight.entries()){
+      for(const ref of straight.slice(0,i)){
+        const diff=.5*Math.atan2(Math.sin(2*(l.theta-ref.theta)),Math.cos(2*(l.theta-ref.theta)));
+        const turn=Math.round(diff/(Math.PI/2))*Math.PI/2;
+        if(!l.precise&&Math.abs(diff-turn)<.048){l.theta=ref.theta+turn;break}
+      }
+      l.u={x:Math.cos(l.theta),y:Math.sin(l.theta)};
+    }
+    stations.forEach((ls,i)=>{
+      if(!ls.length||fixedArcs.has(i))return;
+      const v=g.p[i],a=ls[0],b=ls[1];
+      if(ls.length>2)return;
+      const det=b?cross(a.u,b.u):0;
+      const t=Math.abs(det)>.12?cross(sub(b.m,a.m),b.u)/det:dot(sub(v,a.m),a.u);
+      const q={x:a.m.x+a.u.x*t,y:a.m.y+a.u.y*t};
+      if(dist(q,v)<Math.max(tol*2,dist(g.p[a.a],g.p[a.b])*.1))g.p[i]=q;
+    });
+  }
   function fit(p,eps){
     if(p.length<7)return 0;
     const a=p[0],b=p.at(-1),m=p[Math.floor(p.length/2)];
     const t=2*wrap(dir(m,b)-dir(a,m));
-    if(!Number.isFinite(t)||Math.abs(t)<.28||Math.abs(t)>3.6||dist(a,b)<eps*5)return 0;
+    if(!Number.isFinite(t)||Math.abs(t)<.82||Math.abs(t)>3.6||dist(a,b)<eps*5)return 0;
     const {r,c}=circle(a,b,t);
     if(!isFinite(r)||r*(1-Math.cos(t/2))<eps*1.6)return 0;
-    let last=dir(c,a),sum=0;
+    const line=tls(p);let variance=0,last=dir(c,a),sum=0;
     for(const v of p){
       const d=wrap(dir(c,v)-last);
       if(Math.abs(dist(v,c)-r)>Math.min(eps*1.4,r*.055)||Math.abs(d)>.56||d*t<0&&Math.abs(d)*r>eps*2)return 0;
-      sum+=d;last=dir(c,v);
+      variance+=(dist(v,c)-r)**2;sum+=d;last=dir(c,v);
     }
-    return Math.abs(sum-t)<.01?t:0;
+    return Math.abs(sum-t)<.01&&Math.sqrt(variance/p.length)<line.rms*.32?t:0;
   }
   function spans(s){
-    const p=s.p,eps=s.eps||2.4;
+    let p=s.p;const eps=s.eps||2.4;
     if(p.length<2)return [];
     if(['line','diag','wall'].includes(s.tool))return [[p[0],p.at(-1),0]];
     // A closed circular column needs at least three distinct graph nodes.
@@ -106,7 +193,11 @@ const SketchStrokes=(()=>{
       const arcs=parts.map(part=>[part[0],part.at(-1),fit(part,eps)]);
       if(arcs.every(e=>Math.abs(e[2])>.5))return arcs;
     }
-    const indices=new Set(simplify(p,eps)),out=[];
+    const dense=p.length>=12&&p.every((v,i)=>!i||dist(v,p[i-1])<eps*20);
+    const filtered=dense?filter(p,eps):{p,threshold:eps};
+    p=filtered.p;
+    const threshold=filtered.threshold;
+    const indices=new Set(simplify(p,threshold)),out=[];
     // Keep the exact tangent point when a sampled curve ends in a long straight stroke.
     for(let i=1;i<p.length;i++){
       const gap=dist(p[i],p[i-1]);
@@ -115,12 +206,25 @@ const SketchStrokes=(()=>{
     }
     const idx=[...indices].sort((a,b)=>a-b);
     for(let i=0;i<idx.length-1;){
-      let j=Math.min(i+24,idx.length-1),t=0;
-      for(;j>=i+2;j--){
-        t=fit(p.slice(idx[i],idx[j]+1),eps);
+      let j=Math.min(i+32,idx.length-1),t=0,model;
+      for(;j>i;j--){
+        const run=p.slice(idx[i],idx[j]+1),length=dist(run[0],run.at(-1));
+        model=tls(run);
+        if(j===i+1)break;
+        const band=Math.max(threshold,length*.028);
+        if(dense&&length>threshold*3&&model.peak<band*1.35&&model.rms<band*.68)break;
+        t=fit(run,eps);
         if(t)break;
       }
-      out.push([p[idx[i]],p[idx[j]],t]);i=j;
+      out.push([p[idx[i]],p[idx[j]],t,model]);i=j;
+    }
+    // A tiny connector between long runs is often a rounded pen turn.
+    if(dense)for(let i=out.length-2;i>0;i--){
+      const prev=out[i-1],run=out[i],next=out[i+1];
+      if(prev[2]||run[2]||next[2]||dist(run[0],run[1])>Math.max(threshold*1.6,eps*10))continue;
+      if(Math.min(dist(prev[0],prev[1]),dist(next[0],next[1]))<threshold*4)continue;
+      if(Math.abs(Math.sin(prev[3].angle-next[3].angle))<.55)continue;
+      next[0]=prev[1];out.splice(i,1);
     }
     return out;
   }
@@ -135,12 +239,12 @@ const SketchStrokes=(()=>{
     const lines=[],diags=[];
     for(const s of strokes){
       const runs=spans(s);
-      runs.forEach(([p,q,t],i)=>{
+      runs.forEach(([p,q,t,model],i)=>{
         if(dist(p,q)<.2)return;
         if(s.tool==='diag'){diags.push([p,q]);return}
-        const r=Math.min(tol,dist(p,q)*.36);
+        const r=Math.min(tol*1.65,dist(p,q)*.36);
         const a=node(p,i?.01:r),b=node(q,i===runs.length-1?r:.01);
-        if(a!==b)lines.push({a,b,t,single:runs.length===1,tool:s.tool,cuts:[[0,a],[1,b]]});
+        if(a!==b)lines.push({a,b,t,model,precise:s.p.length>2&&s.p.length<12&&!s.eps,single:runs.length===1,tool:s.tool,cuts:[[0,a],[1,b]]});
       });
     }
     const fail=msg=>{throw Error(msg)};
@@ -159,6 +263,7 @@ const SketchStrokes=(()=>{
       if(!g.p.length||[p,q].some(v=>dist(v,g.p[nearest(v)])>tol*2))fail('Доведите диагональ до вершин.');
       g.diags.push([nearest(p),nearest(q)]);
     }
+    align(g,lines,tol);
     const param=(l,v)=>{
       const a=g.p[l.a],b=g.p[l.b];
       if(!l.t)return project(v,a,b).u;
@@ -289,7 +394,7 @@ const SketchSolver=(()=>{
   }
   function targets(g){
     const list=[],add=(kind,ids,label)=>list.push({kind,ids,label});
-    const v=i=>'V'+(i+1);
+    const v=name;
     for(const e of edges(g)){
       const name=e.map(v).join('–');
       add('length',e,(sweep(g,...e)?'Дуга ':g.extra.includes(e)?'Перегородка ':'Стена ')+name);
@@ -337,7 +442,7 @@ const SketchSolver=(()=>{
     }
     const error=()=>locks.map(c=>residual(g,c)),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
     let r=error(),mu=.001;
-    for(let step=0;step<maxIter&&r.some(v=>Math.abs(v)>1e-5);step++){
+    for(let step=0;step<maxIter&&r.some(v=>Math.abs(v)>1e-8);step++){
       const rows=jacobian(r);
       const zero=()=>new Float64Array(n);
       const jt=y=>{
@@ -367,7 +472,7 @@ const SketchSolver=(()=>{
     }
     const bad=locks.filter((c,i)=>!isFinite(r[i])||Math.abs(r[i])>.001);
     const basis=new Map();
-    if(calibrate)for(const row of jacobian(r)){
+    if(!locks.some(c=>c.kind==="x"))for(const row of jacobian(r)){
       const a=new Float64Array(n);
       for(const [i,v] of row)a[i]=v;
       for(const [i,b] of basis){
@@ -380,5 +485,44 @@ const SketchSolver=(()=>{
     }
     return {g,bad,missing:Math.max(0,n-3-basis.size)};
   }
-  return {measure,targets,id,solve};
+  function name(i){
+    return (i>=26?name(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26);
+  }
+  // Directions inferred from the cleaned plan are soft assumptions, never user locks.
+  function infer(g){
+    const groups=[],relations=[];
+    for(const e of edges(g)){
+      if(sweep(g,...e))continue;
+      const theta=dir(...e.map(i=>g.p[i]));
+      const ref=groups.find(a=>Math.abs(Math.sin(2*(theta-a.theta)))<1e-6);
+      if(!ref){groups.push({theta,e});continue}
+      const kind=Math.abs(Math.cos(theta-ref.theta))<.5?'perp':'parallel';
+      relations.push({kind,ids:[...ref.e,...e],value:0});
+    }
+    return relations;
+  }
+  function plan(source,locks,calibrate=true,pins=[]){
+    const manual=locks.concat(pins);
+    const hasLength=rows=>rows.some(c=>['length','distance','radius','diag'].includes(c.kind));
+    const base=structuredClone(source);
+    if(calibrate&&!hasLength(locks))for(const p of base.p){p.x*=10;p.y*=10}
+    const auto=infer(source);
+    const fitScale=calibrate||(!pins.length&&!hasLength(source.locks)&&hasLength(locks));
+    const run=soft=>solve(base,manual.concat(soft),fitScale,pins.length?15:80);
+    let result=run(auto);
+    if(result.bad.length&&auto.length){
+      const strict=run([]);
+      if(!strict.bad.length&&auto.length<=30&&!pins.length){
+        let keep=[];
+        result=strict;
+        for(const row of auto){
+          const trial=run([...keep,row]);
+          if(!trial.bad.length){result=trial;keep.push(row)}
+        }
+      }else result=strict;
+    }
+    result.g.approximate=result.missing>0||!hasLength(locks);
+    return result;
+  }
+  return {measure,targets,id,solve,plan,name};
 })();

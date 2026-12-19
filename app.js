@@ -5693,7 +5693,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.lineWidth = 3;
                     ctx.stroke();
 
-                    const cornerLetter = room.smart?'V'+(SketchProject.graph().faces[room.smart.index][idx]+1):getWallLetterLabel(idx);
+                    const cornerLetter = room.smart?SketchSolver.name(SketchProject.graph().faces[room.smart.index][idx]):getWallLetterLabel(idx);
                     labelAt(cornerLetter,p.x,p.y-17,{anchor:p,font:'bold 11px sans-serif',h:16,
                         color:isDiagStart?'#bceeff':'#94d3e6',priority:2,leader:false});
                 });
@@ -5856,8 +5856,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const tracksEl = document.getElementById('bp-stat-tracks');
             const lightLinesEl = document.getElementById('bp-stat-light-lines');
 
-            if (areaEl) areaEl.textContent = `${metrics.area.toFixed(1)} м²`;
-            if (perimEl) perimEl.textContent = `${metrics.perimeter.toFixed(1)} м.п.`;
+            const approximate=blueprintState.rooms.some(r=>r.smart?.graph?.approximate);
+            const status=document.getElementById('bp-accuracy');
+            if(status)status.textContent=approximate?'ПРЕДВАРИТЕЛЬНЫЙ ПЛАН · ≈ БЕЗ ПОДТВЕРЖДЕНИЯ':'ЧЕРТЁЖ ГОТОВ';
+            if (areaEl) areaEl.textContent = (approximate?'≈ ':'')+`${metrics.area.toFixed(1)} м²`;
+            if (perimEl) perimEl.textContent = (approximate?'≈ ':'')+`${metrics.perimeter.toFixed(1)} м.п.`;
             if (cornersEl) cornersEl.textContent = `${metrics.corners} шт.`;
             if (itemsEl) itemsEl.textContent = `${allBlueprintItems().length} шт.`;
             if (tracksEl) tracksEl.textContent = `${metrics.trackLengthM} м`;

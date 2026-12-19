@@ -29,7 +29,7 @@ const SketchProject=(()=>{
     setBlueprintTool('move');
     if(blueprintState.hideDimensions)toggleBlueprintDimensions();
     fitBlueprintRooms();persistBlueprintDraft();
-    showToast('2D-чертёж готов. Золотые размеры зафиксированы, голубые рассчитаны.');
+    showToast(g.approximate?'Предварительный план. Нажмите на размер, чтобы ввести замер.':'2D-чертёж готов. Золотые размеры зафиксированы, голубые рассчитаны.');
   }
   function detach(room){
     if(!room?.smart)return;
@@ -49,9 +49,9 @@ const SketchProject=(()=>{
     return {area:m.area*(g.holes[i]?-1:1)/1e6,perimeter:m.perimeter/1000};
   }
   function solveEdit(locks,pin=[]){
-    const {g,bad}=S.solve(graph(),locks.concat(pin),false,pin.length?15:80);
+    const {g,bad}=S.plan(graph(),locks,false,pin);
     if(bad.length||SketchValidator.check(g))return false;
-    g.locks=locks;apply(g,origin());return true;
+    g.locks=locks;if(pin.length)g.approximate=graph().approximate;apply(g,origin());return true;
   }
   function drag(room,index,x,y){
     const v=graph().faces[room.smart.index][index],o=origin();
@@ -76,7 +76,7 @@ const SketchProject=(()=>{
       if(!p||p.angle!==angle||!solveEdit(locks.concat({...c,value:p.value}))){
         popup.querySelector('p').textContent='Размер не подходит. Проверьте связанные ограничения.';return;
       }
-      if(!fixed)graph().locks=locks;
+      if(!fixed){graph().locks=locks;graph().approximate=true}
       popup.close();drawBlueprintCanvas();
     };
   }
@@ -87,7 +87,7 @@ const SketchProject=(()=>{
     for(const lock of g.locks){
       const row=document.createElement('button');
       row.textContent=lock.label+(lock.value?' · '+lock.value+(lock.kind==='angle'?'°':' мм'):'')+' — снять';
-      row.onclick=()=>{g.locks=g.locks.filter(c=>c!==lock);row.remove();drawBlueprintCanvas()};
+      row.onclick=()=>{g.approximate=true;g.locks=g.locks.filter(c=>c!==lock);row.remove();drawBlueprintCanvas()};
       dialog.append(row);
     }
     const done=document.createElement('button');done.textContent='Закрыть';done.onclick=()=>dialog.close();
@@ -188,7 +188,7 @@ const SketchCAD=(()=>{
       }
       const fixed=g.locks.some(l=>S.id(l)===S.id(c)),color=fixed?'#ffd17e':'#8adbfa';
       const prefix=diag?'D ':c.kind==='radius'?'R ':t&&!angle?'⌒ ':'';
-      label(prefix+(+S.measure(g,c).toFixed(2))+(angle?'°':' мм'),x,y,{
+      label((g.approximate&&!fixed?'≈ ':'')+prefix+(+S.measure(g,c).toFixed(2))+(angle?'°':' мм'),x,y,{
         anchor,color,border:fixed?'#987a4a':'#41687b',priority:angle?2:0,
         onPlace:box=>blueprintState.smartBounds.push({...box,c,room})
       });

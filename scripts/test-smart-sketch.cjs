@@ -63,6 +63,43 @@ const handwriting=[...word].flatMap((c,i)=>digits['0123456789.°см'.indexOf(c)
 assert.equal(I.read(handwriting).text,word)}
 const marked=A.separate([close(rect),...ink.map((path,i)=>stroke(path.map(([x,y])=>[x*3+i*42+90,y*3-50])))]);
 assert.equal(marked.walls.length,1);assert.equal(marked.groups.length,1);
+function shake(points,amp=5){
+  const coords=[];
+  points.forEach(([x,y],i)=>{
+    const [u,v]=points[(i+1)%points.length],n=Math.ceil(Math.hypot(u-x,v-y)/4);
+    for(let k=0;k<n;k++){
+      const j=coords.length;
+      coords.push([x+(u-x)*k/n+amp*Math.sin(j*2.35)+3*Math.cos(.16*j),y+(v-y)*k/n+amp*Math.cos(j*2.61)+4*Math.sin(.11*j)]);
+    }
+  });
+  coords.push([points[0][0]+5,points[0][1]+3]);return {...stroke(coords),eps:2.4};
+}
+const niche=[[0,0],[150,0],[150,60],[250,60],[250,0],[400,0],[400,300],[0,300]];
+for(const shape of [rect,cases[1],niche,cases[3],cases[5]]){
+ for(const amp of [2,5,8]){
+  const s=shake(shape,amp);
+  const graph=R.recognize([s]);
+  assert.equal(graph.faces[0].length,shape.length);
+  assert.equal(graph.p.length,shape.length);
+  assert.equal(Object.keys(graph.arcs).length,0);
+  assert.equal(V.check(graph),'');
+  if(shape===rect||shape===cases[1]||shape===niche){
+    for(const [a,b] of G.edges(graph))near(Math.min(Math.abs(graph.p[a].x-graph.p[b].x),Math.abs(graph.p[a].y-graph.p[b].y)),0);
+  }
+  if(shape===cases[3])assert(Math.abs(graph.p[1].x-graph.p[2].x)>50);
+ }
+}
+const gap=R.recognize([[[0,0],[200,4]],[[204,6],[395,3]],[[400,8],[401,299]],[[395,305],[3,301]],[[1,296],[3,6]]].map(p=>stroke(p)));
+assert.equal(gap.p.length,4);assert.equal(gap.faces.length,1);
+const bowed=R.spans(stroke(Array.from({length:151},(_,i)=>[4*i,12*Math.sin(i*Math.PI/150)+3*Math.sin(i*2)])));
+assert.equal(bowed.length,1);assert.equal(bowed[0][2],0);
+const preliminary=S.plan(g,[]);
+assert.equal(preliminary.missing,2);assert(preliminary.g.approximate);
+assert.equal(S.plan(g,locks.slice(0,1)).missing,1);
+const dimensioned=S.plan(g,locks.slice(0,2));
+assert.equal(dimensioned.missing,0);near(G.metrics(dimensioned.g,g.faces[0]).area,13750000,.1);
+const override=S.plan(g,[{...fields[4],value:103}]);
+near(S.measure(override.g,fields[4]),103);
 env.solution={...solved.g,locks};env.multi=flat;
 vm.runInContext(`
 const blueprintState={pxPerMeter:80};

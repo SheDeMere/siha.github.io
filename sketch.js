@@ -26,7 +26,7 @@ const SketchCanvas=(()=>{
         ctx.strokeStyle=color;ctx.lineWidth=width/z;ctx.beginPath();
         ctx.moveTo(pts[0].x,pts[0].y);for(const v of pts)ctx.lineTo(v.x,v.y);ctx.stroke();
       }
-      for(const s of strokes)path(s.p,s===selected?'#ff8b67':colors[s.tool]||'#e4f1fa',s===selected?5:2.5);
+      if(!preview)for(const s of strokes)path(s.p,s===selected?'#ff8b67':colors[s.tool]||'#e4f1fa',s===selected?5:2.5);
       if(preview){
         const G=SketchGeometry;
         for(const [a,b] of [...G.edges(preview),...preview.diags]){
@@ -36,7 +36,7 @@ const SketchCanvas=(()=>{
         preview.p.forEach(({x,y},i)=>{
           ctx.fillStyle=focus.includes(i)?'#ff9b60':'#62d4ed';ctx.beginPath();ctx.arc(x,y,5/z,0,7);ctx.fill();
           ctx.fillStyle='#132533';ctx.fillRect(x-18/z,y-26/z,36/z,17/z);
-          ctx.fillStyle='#fff';ctx.fillText('V'+(i+1),x,y-13/z);
+          ctx.fillStyle='#fff';ctx.fillText(SketchSolver.name(i),x,y-13/z);
         });
       }
     }
@@ -169,7 +169,7 @@ const SmartSketch=(()=>{
       source=g;entries=[];changed=false;aside.hidden=false;
       const targets=S.targets(g),walls=targets.filter(c=>c.kind==='length'&&!G.sweep(g,...c.ids));
       const opts=list=>list.map((t,i)=>'<option value="'+i+'">'+t.label+'</option>').join('');
-      const nodes=g.p.map((p,i)=>'<option value="'+i+'">V'+(i+1)+'</option>').join('');
+      const nodes=g.p.map((p,i)=>'<option value="'+i+'">'+S.name(i)+'</option>').join('');
       aside.innerHTML=`<h3>Точный 2D-чертёж</h3><p>${g.faces.length-g.holes.filter(Boolean).length} комн. · ${g.holes.filter(Boolean).length} колонн · ${g.p.length} вершин</p>
         <section id="ss-ink"></section>
         <button data-a="right">Отметить углы ≈ 90°</button>
@@ -217,10 +217,10 @@ const SmartSketch=(()=>{
         const [i,j]=Array.from($(isDist?'#ss-pairs':'#ss-walls').querySelectorAll('select'),s=>+s.value);
         if(i===j||!isDist&&(!walls[i]||!walls[j]))return notice('Выберите два разных элемента.');
         const ids=isDist?[i,j]:[...walls[i].ids,...walls[j].ids];
-        const label=isDist?'V'+(i+1)+' ↔ V'+(j+1):walls[i].label+(kind==='perp'?' ⟂ ':' ∥ ')+walls[j].label;
+        const label=isDist?S.name(i)+' ↔ '+S.name(j):walls[i].label+(kind==='perp'?' ⟂ ':' ∥ ')+walls[j].label;
         row({kind,ids,label},'#ss-extra');reset();aside.scrollTop=aside.scrollHeight;
       };
-      aside.oninput=()=>{if(solution)reset()};
+      aside.oninput=aside.onchange=()=>{if(solution)reset()};
       reset();
     }
     function read(){
@@ -263,24 +263,18 @@ const SmartSketch=(()=>{
         }
         const locks=read();
         await stage('Построение чертежа');
-        const result=S.solve(source,locks,true);
+        const result=S.plan(source,locks);
         await stage('Проверка точности');
         if(result.bad.length){
           const bad=entries.filter(e=>result.bad.some(c=>S.id(c)===S.id(e.c)));
           bad.forEach(e=>e.el.classList.add('ss-bad'));bad[0]?.el.scrollIntoView({block:'nearest'});
           engine.focus(result.bad.flatMap(c=>c.ids));throw Error('Конфликт размеров или решение не найдено. Проверьте выделенные значения.');
         }
-        if(result.missing){
-          const pending=entries.filter(e=>e.input&&!e.input.value&&!locks.some(c=>S.id(c)===S.id(e.c)));
-          const next=pending[0];
-          if(next){engine.focus(next.c.ids);next.el.scrollIntoView({block:'nearest'})}
-          throw Error('Нужно ещё независимых замеров — минимум '+result.missing+'. '+(next?'Уточните «'+next.c.label+'» или добавьте связь.':'Укажите расстояния между вершинами.'));
-        }
         const msg=SketchValidator.check(result.g);if(msg)throw Error(msg);
         solution=result.g;solution.locks=locks;engine.preview(solution);
-        for(const {c,input} of entries)if(input&&!input.value)input.placeholder=+S.measure(solution,c).toFixed(2)+(c.kind==='angle'?'°':' мм');
+        for(const {c,input} of entries)if(input&&!input.value)input.placeholder=(solution.approximate?'≈ ':'')+(+S.measure(solution,c).toFixed(2))+(c.kind==='angle'?'°':' мм');
         const area=solution.faces.reduce((sum,f,i)=>sum+G.metrics(solution,f).area*(solution.holes[i]?-1:1),0);
-        btn.textContent='Открыть в 2D';notice('Проверено · '+(area/1e6).toFixed(2)+' м². Введённые размеры будут зафиксированы.');
+        btn.textContent='Открыть в 2D';notice(solution.approximate?'Предварительный план · ≈ без подтверждения. Для уточнения нужно независимых замеров — '+result.missing+'.':'Проверено · '+(area/1e6).toFixed(2)+' м². Введённые размеры будут зафиксированы.');
       }catch(e){notice(e.message)}
       finally{busy=false;root.inert=false;root.removeAttribute('aria-busy')}
     }
