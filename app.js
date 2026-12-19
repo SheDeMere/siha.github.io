@@ -6033,13 +6033,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return;
                 }
                 const pos = getCoords(e);
+                const selectionFilter=document.getElementById('bp-selection-filter')?.value||'all';
+                const allowItem=item=>selectionFilter==='all'||item.type===selectionFilter||(selectionFilter==='other'&&!['track','led_strip'].includes(item.type));
+                const allowWalls=selectionFilter==='all'||selectionFilter==='walls';
                 if(blueprintState.tool==='move'&&blueprintDimensionsAreVisible()){
-                    const label=(blueprintState.linearLabelBounds||[]).find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
+                    const label=(blueprintState.linearLabelBounds||[]).find(b=>allowItem(b.item)&&pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
                     if(label){const room=blueprintState.rooms.find(r=>r.id===label.roomId);if(room){selectBlueprintRoom(room.id,false);editBlueprintLinearItem(room,label.item);}if(e.cancelable)e.preventDefault();return;}
                 }
                 if (blueprintState.tool === 'move') {
                     for(const room of blueprintState.rooms){
-                        for(const item of room.items.filter(it=>it.type==='led_strip')){
+                        for(const item of room.items.filter(it=>it.type==='led_strip'&&allowItem(it))){
                             const ends=blueprintStripEnds(item);
                             const hits=ends.map((p,index)=>({p,index,d:Math.hypot(p.x-pos.x,p.y-pos.y)})).sort((a,b)=>a.d-b.d);
                             if(hits[0].d<=22){const anchor=ends[1-hits[0].index],end=ends[hits[0].index];selectBlueprintRoom(room.id,false);stripDrag={room,item,anchor,grabOffset:{x:pos.x-end.x,y:pos.y-end.y}};canvas.style.cursor='crosshair';if(e.cancelable)e.preventDefault();return;}
@@ -6048,16 +6051,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 if (blueprintState.tool === 'move') {
                     for (const room of blueprintState.rooms) {
-                        const handle = blueprintTrackHandles(room).sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y)).find(h=>Math.hypot(h.x-pos.x,h.y-pos.y)<=12);
+                        const handle = (allowItem({type:'track'})?blueprintTrackHandles(room):[]).sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y)).find(h=>Math.hypot(h.x-pos.x,h.y-pos.y)<=12);
                         if (handle) { const ends=blueprintTrackEnds(handle.item),index=Math.hypot(pos.x-ends[0].x,pos.y-ends[0].y)<Math.hypot(pos.x-ends[1].x,pos.y-ends[1].y)?0:1;selectBlueprintRoom(room.id,false);trackDrag={room,item:handle.item,anchor:ends[1-index],grabOffset:{x:pos.x-ends[index].x,y:pos.y-ends[index].y}};canvas.style.cursor='crosshair';if(e.cancelable)e.preventDefault();return; }
                     }
                 }
                 const diagonalHit=(blueprintState.diagonalLabelBounds||[]).find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
-                if (diagonalHit && ['move','diagonal'].includes(blueprintState.tool)) {
+                if (diagonalHit && allowWalls && ['move','diagonal'].includes(blueprintState.tool)) {
                     selectBlueprintRoom(diagonalHit.roomId,false);editBlueprintDiagonal(diagonalHit.diagonal);return;
                 }
                 if (blueprintState.tool === 'move') {
-                    const handle=blueprintLedResizeHandles(activeBlueprintRoom()).find(h=>Math.hypot(h.x-pos.x,h.y-pos.y)<=18);
+                    const handle=(selectionFilter==='all'?blueprintLedResizeHandles(activeBlueprintRoom()):[]).find(h=>Math.hypot(h.x-pos.x,h.y-pos.y)<=18);
                     if (handle) {
                         ledResize={room:activeBlueprintRoom(),axis:handle.axis,startPos:pos,startCm:handle.sizeCm};
                         canvas.style.cursor=handle.axis==='width'?'ew-resize':'ns-resize';
@@ -6086,11 +6089,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(!blueprintState.ledStart){blueprintState.ledStart=p;ledCreation={room:activeBlueprintRoom(),startPos:pos,moved:false,axis:null};drawBlueprintCanvas();showToast('Точка А: тяните до Б или нажмите на точку Б');}
                     else {const item={};if(!setBlueprintStripEnds(activeBlueprintRoom(),item,blueprintState.ledStart,p)){showToast('Выберите точку Б внутри комнаты');return;}blueprintState.items.push(item);setBlueprintTool('move');drawBlueprintCanvas();}
                 } else if (blueprintState.tool === 'move') {
-                    const opening=blueprintState.items.slice().reverse().find(item=>(item.type==='window'||item.type==='door')&&itemHit(item,pos));
+                    const opening=blueprintState.items.slice().reverse().find(item=>(item.type==='window'||item.type==='door')&&allowItem(item)&&itemHit(item,pos));
                     if(opening){openingDrag={room:activeBlueprintRoom(),item:opening,startPos:pos,moved:false};canvas.style.cursor='move';if(e.cancelable)e.preventDefault();return;}
                     for (let i = blueprintState.items.length - 1; i >= 0; i--) {
                         const item = blueprintState.items[i];
-                        if (item.type !== 'ceiling_ring') continue;
+                        if (item.type !== 'ceiling_ring'||!allowItem(item)) continue;
                         const ppm = blueprintState.pxPerMeter;
                         if (Math.hypot(pos.x - (item.x + item.outerRadiusM * ppm), pos.y - item.y) <= 15) {
                             ringResize = { item, radius: 'outerRadiusM' };
@@ -6104,23 +6107,23 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const hitLabel = (blueprintState.wallLabelBounds || []).find(
                         b => pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h
                     );
-                    if (hitLabel) {
+                    if (hitLabel && allowWalls) {
                         editWallLengthManually(hitLabel.wallIdx);
                         return;
                     }
 
-                    const vIdx = pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 16);
+                    const vIdx = allowWalls ? pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 16) : -1;
                     if (vIdx !== -1) {
                         blueprintState.draggingVertexIdx = vIdx;
                         return;
                     }
-                    const iIdx = blueprintState.items.findIndex(it => itemHit(it,pos));
+                    const iIdx = blueprintState.items.findIndex(it => allowItem(it)&&itemHit(it,pos));
                     if (iIdx !== -1) {
                         blueprintState.draggingItemIdx = iIdx;
                         return;
                     }
                     const presetRoom=activeBlueprintRoom();
-                    if(roomLedSegments(presetRoom).some(([a,b])=>distToSegment(pos.x,pos.y,a.x,a.y,b.x,b.y)<=14)){
+                    if(selectionFilter==='all'&&roomLedSegments(presetRoom).some(([a,b])=>distToSegment(pos.x,pos.y,a.x,a.y,b.x,b.y)<=14)){
                         presetDrag={room:presetRoom,startPos:pos,x:Number(presetRoom.lightShiftXCm)||0,y:Number(presetRoom.lightShiftYCm)||0};
                         canvas.style.cursor='grabbing';if(e.cancelable)e.preventDefault();return;
                     }
@@ -6128,7 +6131,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
                         if ((pts[i].y > pos.y) !== (pts[j].y > pos.y) && pos.x < (pts[j].x - pts[i].x) * (pos.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) inside = !inside;
                     }
-                    if (inside) {
+                    if (inside && selectionFilter==='all') {
                         blueprintState.draggingPolygon = { x: pos.x, y: pos.y, vertices: pts.map(p => ({...p})), items: blueprintState.items.map(p => ({...p})) };
                         if (e.cancelable) e.preventDefault();
                     }
