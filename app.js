@@ -5326,7 +5326,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         function toggleBlueprintDimensions() {
             blueprintState.hideDimensions=!blueprintState.hideDimensions;
-            blueprintState.wallLabelBounds=[];blueprintState.diagonalLabelBounds=[];
+            blueprintState.wallLabelBounds=[];blueprintState.diagonalLabelBounds=[];blueprintState.linearLabelBounds=[];
             try{localStorage.setItem('siha_bp_hide_dimensions',JSON.stringify(blueprintState.hideDimensions));}catch(e){}
             updateBlueprintDimensionsButton();drawBlueprintCanvas();
         }
@@ -5392,6 +5392,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const selectedRoomId=blueprintState.activeRoomId;
             blueprintState.wallLabelBounds = [];
             blueprintState.diagonalLabelBounds = [];
+            blueprintState.linearLabelBounds = [];
             blueprintState.rooms.forEach(room=>{
             blueprintState.activeRoomId=room.id;
             const isSelectedRoom=room.id===selectedRoomId;
@@ -5494,9 +5495,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                 });
                 const ledSegmentsForPlan = roomLedSegments(room);
-                const drawLedCadDimension=(a,b,label,side)=>{
+                const drawLedCadDimension=(a,b,label,side,item=null)=>{
                     if(!showDimensions)return;
-                    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<2)return;
+                    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1e-8||(!item&&len<2))return;
                     const nx=-dy/len*(18+side*0),ny=dx/len*(18+side*0);
                     const p1={x:a.x+nx,y:a.y+ny},p2={x:b.x+nx,y:b.y+ny};
                     const ux=dx/len,uy=dy/len;
@@ -5506,6 +5507,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     arrow(p1,1);arrow(p2,-1);
                     ctx.font='bold 10px sans-serif';const tw=ctx.measureText(label).width+8,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
                     ctx.fillStyle='#121c28';ctx.fillRect(mx-tw/2,my-8,tw,16);ctx.fillStyle='#ffd6ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);ctx.restore();
+                    if(item)blueprintState.linearLabelBounds.push({roomId:room.id,item,x:mx-tw/2-4,y:my-14,w:tw+8,h:28});
                 };
                 const drawLedWallDimension=({from,to,distanceCm,wallLetter})=>{
                     if(!showDimensions)return;
@@ -5537,9 +5539,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if(isSelectedRoom)blueprintLedWallDimensions(room,ledSegmentsForPlan).forEach(drawLedWallDimension);
                 room.items.filter(item=>item.type==='led_strip').forEach(item=>{
                     const [a,b]=blueprintStripEnds(item);
-                    drawLedCadDimension(a,b,`${Math.round(item.lengthM*1000)/10} см`,1);
+                    drawLedCadDimension(a,b,`${Math.round(item.lengthM*1000)/10} см`,1,item);
                     if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(drawLedWallDimension);
                 });
+                room.items.filter(item=>item.type==='track').forEach(item=>{const [a,b]=blueprintTrackEnds(item);drawLedCadDimension(a,b,`${Math.round(blueprintTrackLengthM(item)*1000)/10} см`,1,item);});
                 if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room).forEach(drawLedWallDimension);
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
@@ -5643,7 +5646,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.fillStyle = '#b9c9d4';ctx.fillRect(-half,-4,half*2,8);
                     ctx.fillStyle = '#58c7ee';const lampWidth=Math.min(12,half*.6);
                     for(const offset of [-.3,.3])ctx.fillRect(offset*half*2-lampWidth/2,-2,lampWidth,4);
-                    if(showDimensions){ctx.fillStyle='#d6f3ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(`${Math.round(lengthM*100)} см`,0,-12);}
                     if (isSelectedRoom && blueprintState.tool === 'move') {
                         for (const x of [-half,half]) for (const y of [-4,4]) {
                             ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle='#fbbf24';ctx.fill();ctx.strokeStyle='#182a35';ctx.lineWidth=1;ctx.stroke();
@@ -5958,6 +5960,30 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             input.onkeydown=e=>{if(e.key==='Enter')apply();if(e.key==='Escape')close();};
             input.focus();input.select();
         }
+        function resizeBlueprintLinearItem(room,item,lengthCm) {
+            if(!room||!['track','led_strip'].includes(item?.type)||!Number.isFinite(lengthCm)||lengthCm<(item.type==='track'?10:1)||lengthCm>100000)return false;
+            const [a,b]=item.type==='track'?blueprintTrackEnds(item):blueprintStripEnds(item);
+            const current=Math.hypot(b.x-a.x,b.y-a.y);if(current<1e-8)return false;
+            const length=lengthCm/100*blueprintState.pxPerMeter;
+            const end={x:a.x+(b.x-a.x)/current*length,y:a.y+(b.y-a.y)/current*length};
+            // Numeric input is exact: do not round the requested length to the drag grid.
+            return (item.type==='track'?setBlueprintTrackEnds:setBlueprintStripEnds)(room,item,a,end);
+        }
+        function editBlueprintLinearItem(room,item) {
+            if(!blueprintDimensionsAreVisible()||!room||!room.items.includes(item))return;
+            const track=item.type==='track',length=Math.round((track?blueprintTrackLengthM(item):item.lengthM)*1000)/10;
+            const title=track?'Длина трека':'Длина LED-ленты';
+            const overlay=document.createElement('div');overlay.className='cad-dimension-overlay';
+            overlay.innerHTML=`<div class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-label="${title}"><div class="cad-dimension-header"><span class="cad-dimension-kicker">${title}</span></div><label class="cad-dimension-label" for="bp-linear-length">Точная длина</label><div class="cad-dimension-field"><input id="bp-linear-length" type="number" inputmode="decimal" min="${track?10:1}" max="100000" step="0.1" value="${length}"><span>см</span></div><p style="font-size:12px;margin:10px 0">Начало и угол сохраняются. Второй конец перемещается вдоль отрезка.</p><div class="cad-dimension-actions"><button type="button" data-cancel>Отмена</button><button type="button" data-apply>Применить</button></div></div>`;
+            document.body.appendChild(overlay);
+            const input=overlay.querySelector('input'),close=()=>overlay.remove();
+            const apply=()=>{input.setCustomValidity('');if(!input.checkValidity()){input.reportValidity();return;}if(!resizeBlueprintLinearItem(room,item,Number(input.value))){input.setCustomValidity('Отрезок такой длины выходит за пределы комнаты.');input.reportValidity();return;}close();drawBlueprintCanvas();};
+            input.oninput=()=>input.setCustomValidity('');
+            overlay.querySelector('[data-cancel]').onclick=close;overlay.querySelector('[data-apply]').onclick=apply;
+            overlay.onclick=e=>{if(e.target===overlay)close();};
+            input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply();}if(e.key==='Escape')close();};
+            input.focus();input.select();
+        }
         function initBlueprintCanvas() {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas || canvas._bpInitialized) return;
@@ -6007,6 +6033,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return;
                 }
                 const pos = getCoords(e);
+                if(blueprintState.tool==='move'&&blueprintDimensionsAreVisible()){
+                    const label=(blueprintState.linearLabelBounds||[]).find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
+                    if(label){const room=blueprintState.rooms.find(r=>r.id===label.roomId);if(room){selectBlueprintRoom(room.id,false);editBlueprintLinearItem(room,label.item);}if(e.cancelable)e.preventDefault();return;}
+                }
                 if (blueprintState.tool === 'move') {
                     for(const room of blueprintState.rooms){
                         for(const item of room.items.filter(it=>it.type==='led_strip')){
