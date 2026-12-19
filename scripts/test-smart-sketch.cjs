@@ -100,6 +100,13 @@ const dimensioned=S.plan(g,locks.slice(0,2));
 assert.equal(dimensioned.missing,0);near(G.metrics(dimensioned.g,g.faces[0]).area,13750000,.1);
 const override=S.plan(g,[{...fields[4],value:103}]);
 near(S.measure(override.g,fields[4]),103);
+const corner=vm.runInContext('sketchCorner',env);
+const split=corner(g,[0,1],{u:.4});
+assert.equal(split.faces[0].length,5);
+const restored=corner(split,null,null,4);
+assert.equal(restored.p.length,4);
+near(G.metrics(restored,restored.faces[0]).area,120000);
+assert.throws(()=>corner({...g,locks},null,null,0));
 env.solution={...solved.g,locks};env.multi=flat;
 vm.runInContext(`
 const blueprintState={pxPerMeter:80};

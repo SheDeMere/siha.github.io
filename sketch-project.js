@@ -155,6 +155,7 @@ const SketchCAD=(()=>{
       ctx.lineTo(p.x+x*7+y*2,p.y+y*7-x*2);ctx.fill();
     };
     for(const c of S.targets(g)){
+      if(c.kind==='angle')continue;
       const [a,b,d]=c.ids,A=pt(a),B=pt(b),t=G.sweep(g,a,b);
       const angle=c.kind==='angle',diag=c.kind==='diag';
       const extra=g.extra.some(e=>G.key(...e)===G.key(a,b));

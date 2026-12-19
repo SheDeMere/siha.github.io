@@ -55,3 +55,12 @@
   .ss-main {flex-direction:row}
   #siha-sketch aside {width:48%;height:100%}
 }
+#siha-sketch .ss-labels {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#siha-sketch .ss-labels button {position:absolute;pointer-events:auto;background:#182f3d;color:#b1eaff;border:1px solid #477186;min-height:30px;font-size:12px;padding:3px;white-space:nowrap;touch-action:manipulation}
+#siha-sketch .ss-labels .locked {background:#332c20;color:#ffda8b;border-color:#967340}
+#siha-sketch .ss-tools {flex-wrap:wrap}
+#siha-sketch .ss-tools button:disabled {opacity:.5}
+#siha-sketch .ss-edit input {width:100%;margin-top:5px}
+#siha-sketch .ss-edit select {max-width:100%}
+#siha-sketch .ss-edit {max-height:90dvh;overflow:auto}
+@media(max-width:600px){#siha-sketch .ss-tools button {padding:4px;font-size:11px}}
