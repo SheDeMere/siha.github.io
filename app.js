@@ -4336,6 +4336,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const rings=(room.items||[]).filter(item=>item.type==='ceiling_ring');
             const ppm=blueprintState.pxPerMeter,result=[];
             rings.forEach((ring,index)=>{
+                const ringId=blueprintDimensionItemId(ring);
                 const r=ring.outerRadiusM*ppm,x=ring.x,y=ring.y;
                 const axes=[[{x:x-r,y},{x:x+r,y}],[{x,y:y-r},{x,y:y+r}]];
                 blueprintLedWallDimensions(room,axes).forEach(dimension=>{
@@ -4350,14 +4351,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     });
                     if(!blocked){
                         const wall=room.vertices.findIndex((a,i)=>{const b=room.vertices[(i+1)%room.vertices.length];return distToSegment(to.x,to.y,a.x,a.y,b.x,b.y)<1e-4;});
-                        result.push({...dimension,wallLetter:wall>=0?getWallLetterLabel(wall):'До стены'});
+                        result.push({...dimension,wallLetter:wall>=0?getWallLetterLabel(wall):'До стены',dimensionKey:'ring-wall:'+ringId+':'+dimension.side,dimensionTitle:'Круг '+(index+1)+' · отступ'});
                     }
                 });
-                for(let j=index+1;j<rings.length;j++){
-                    const other=rings[j],dx=other.x-x,dy=other.y-y,len=Math.hypot(dx,dy);if(len<1e-6)continue;
-                    const otherRadius=other.outerRadiusM*ppm;
-                    result.push({from:{x:x+dx/len*r,y:y+dy/len*r},to:{x:other.x-dx/len*otherRadius,y:other.y-dy/len*otherRadius},distanceCm:Math.round((len-r-otherRadius)/ppm*1000)/10,wallLetter:''});
-                }
             });
             return result;
         }
@@ -5073,6 +5069,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
             if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
                 blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',contourTone:roomContourTone(room),contourColor:/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.rooms.forEach((room,index)=>{room.hiddenDimensionIds=Array.isArray(found.rooms[index].hiddenDimensionIds)?[...found.rooms[index].hiddenDimensionIds]:[];});
                 blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
             } else {
                 blueprintState.rooms=[{id:'room_1',name:'Комната 1',vertices:blueprintState.vertices,items:blueprintState.items,diagonals:blueprintState.diagonals}];
@@ -5294,6 +5291,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function clearBlueprintCanvas() {
             const room=activeBlueprintRoom();
+            room.hiddenDimensionIds=[];
             room.lightPattern='none';
             room.lightLengthCm=0;
             room.lightHeightCm=0;
@@ -5324,6 +5322,49 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function blueprintDimensionsAreVisible() { return !blueprintState.hideDimensions; }
+        function blueprintDimensionItemId(item) {
+            if(!item.dimensionId)item.dimensionId='d_'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2));
+            return item.dimensionId;
+        }
+        let blueprintDimensionListSignature='';
+        function renderBlueprintDimensionList(entries) {
+            const list=document.getElementById('bp-dimension-list');
+            if(!list)return;
+            const signature=JSON.stringify([blueprintDimensionsAreVisible(),entries.map(e=>[e.roomId,e.key,e.title,e.hidden,e.roomName])]);
+            if(signature===blueprintDimensionListSignature)return;
+            blueprintDimensionListSignature=signature;
+            const scrollTop=list.scrollTop,focused=document.activeElement?.dataset?.dimensionKey;
+            list.replaceChildren();
+            if(!entries.length){
+                const empty=document.createElement('p');empty.textContent='На макете пока нет размеров.';list.appendChild(empty);return;
+            }
+            if(!blueprintDimensionsAreVisible()){
+                const note=document.createElement('p');note.textContent='Все размеры выключены в панели «Размеры».';list.appendChild(note);
+            }
+            let lastRoom=null;
+            for(const entry of entries){
+                if(entry.roomId!==lastRoom){
+                    const heading=document.createElement('div');heading.className='cad-dimension-room';heading.textContent=entry.roomName;
+                    list.appendChild(heading);lastRoom=entry.roomId;
+                }
+                const button=document.createElement('button');button.type='button';button.className='cad-dimension-entry'+(entry.hidden?' is-hidden':'');
+                button.dataset.dimensionKey=entry.roomId+'|'+entry.key;
+                button.setAttribute('aria-pressed',String(!entry.hidden));
+                button.title=entry.hidden?'Показать размер':'Скрыть размер';
+                const indicator=document.createElement('span');indicator.className='cad-dimension-indicator';indicator.textContent=entry.hidden?'○':'●';
+                const title=document.createElement('span');title.textContent=entry.title;
+                button.append(indicator,title);
+                button.onclick=()=>{
+                    const room=blueprintState.rooms.find(r=>r.id===entry.roomId);if(!room)return;
+                    const hidden=new Set(room.hiddenDimensionIds||[]);
+                    if(hidden.has(entry.key))hidden.delete(entry.key);else hidden.add(entry.key);
+                    room.hiddenDimensionIds=[...hidden];drawBlueprintCanvas();
+                };
+                list.appendChild(button);
+                if(focused===button.dataset.dimensionKey)button.focus({preventScroll:true});
+            }
+            list.scrollTop=scrollTop;
+        }
         function updateBlueprintDimensionsButton() {
             const button=document.getElementById('bp-dimensions-toggle');
             if(button){button.textContent=blueprintDimensionsAreVisible()?'Размеры: вкл':'Размеры: выкл';button.setAttribute('aria-pressed',String(blueprintDimensionsAreVisible()));}
@@ -5396,7 +5437,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const dpr = Math.min(2, window.devicePixelRatio || 1);
             const rect = canvas.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) return;
-            const showDimensions=blueprintDimensionsAreVisible();
+            // Collect the available dimensions even when the global display is off.
+            const showDimensions=true;
+            const dimensionEntries=[];
             clearTimeout(blueprintDraftTimer);
             blueprintDraftTimer = setTimeout(persistBlueprintDraft, 400);
 
@@ -5481,6 +5524,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.rooms.forEach(room=>{
             blueprintState.activeRoomId=room.id;
             const isSelectedRoom=room.id===selectedRoomId;
+            const dimensionVisible=(key,title)=>{
+                const hidden=(room.hiddenDimensionIds||[]).includes(key);
+                dimensionEntries.push({roomId:room.id,roomName:room.name,key,title,hidden});
+                return blueprintDimensionsAreVisible()&&!hidden;
+            };
             const pts = blueprintState.vertices;
             if (pts.length >= 3) {
                 ctx.beginPath();
@@ -5529,7 +5577,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.setLineDash([]);
                     if(showDimensions){
                     const text=(item.type==='window'?'Окно ':'Дверь ')+widthCm+' см';
-                    labelAt(text,center.x+nx*22,center.y+ny*22,{anchor:center,color});
+                    if(dimensionVisible('opening:'+blueprintDimensionItemId(item),text))
+                        labelAt(text,center.x+nx*22,center.y+ny*22,{anchor:center,color});
                     }
                     ctx.restore();
                 });
@@ -5563,14 +5612,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         const dMidX = (pFrom.x + pTo.x) / 2;
                         const dMidY = (pFrom.y + pTo.y) / 2;
                         const dLabel = `D ${lFrom}-${lTo}: ${dLenCm} см`;
+                        if(!dimensionVisible('diagonal:'+Math.min(diag.fromIdx,diag.toIdx)+':'+Math.max(diag.fromIdx,diag.toIdx),'Диагональ '+lFrom+'–'+lTo+' · '+dLenCm+' см'))return;
                         labelAt(dLabel,dMidX,dMidY-14,{anchor:{x:dMidX,y:dMidY},color:'#8edfff',border:'#59c7ee',priority:1,
                             onPlace:box=>blueprintState.diagonalLabelBounds.push({roomId:room.id,diagonal:diag,...box})});
                     }
                 });
                 const ledSegmentsForPlan = roomLedSegments(room);
-                const drawLedCadDimension=(a,b,label,side,item=null)=>{
+                const drawLedCadDimension=(a,b,label,side,item=null,key='',title=label)=>{
                     if(!showDimensions)return;
                     const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1e-8||(!item&&len<2))return;
+                    if(!dimensionVisible(key,title))return;
                     const nx=-dy/len*(18+side*0),ny=dx/len*(18+side*0);
                     const p1={x:a.x+nx,y:a.y+ny},p2={x:b.x+nx,y:b.y+ny};
                     const ux=dx/len,uy=dy/len;
@@ -5583,8 +5634,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         onPlace:item?box=>blueprintState.linearLabelBounds.push({roomId:room.id,item,...box}):null});
                     ctx.restore();
                 };
-                const drawLedWallDimension=({from,to,distanceCm,wallLetter})=>{
+                const drawLedWallDimension=({from,to,distanceCm,wallLetter},key,title)=>{
                     if(!showDimensions)return;
+                    const label=`${wallLetter ? wallLetter+': ' : ''}${distanceCm} см`;
+                    if(!dimensionVisible(key,title+' · '+distanceCm+' см'))return;
                     const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
                     const nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
                     const shift=14,p1={x:from.x+nx*shift,y:from.y+ny*shift},p2={x:to.x+nx*shift,y:to.y+ny*shift};
@@ -5595,7 +5648,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
                     for(const p of [p1,p2]){ctx.moveTo(p.x-nx*5,p.y-ny*5);ctx.lineTo(p.x+nx*5,p.y+ny*5);}
                     ctx.stroke();
-                    const label=`${wallLetter ? wallLetter+': ' : ''}${distanceCm} см`,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
+                    const mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
                     labelAt(label,mx,my,{anchor:{x:mx,y:my},priority:3});
                     ctx.restore();
                 };
@@ -5605,17 +5658,18 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
                     const actualCm=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/blueprintState.pxPerMeter*1000)/10;
                     ctx.strokeStyle=roomLedColor(room);ctx.lineWidth=3;
-                    drawLedCadDimension(a,b,`${actualCm} см`,ledIndex%2===0?1:-1);
+                    drawLedCadDimension(a,b,`${actualCm} см`,ledIndex%2===0?1:-1,null,'preset:'+room.lightPattern+':'+ledIndex,'LED '+(ledIndex+1)+' · '+actualCm+' см');
                 });
                 ctx.restore();
-                if(isSelectedRoom)blueprintLedWallDimensions(room,ledSegmentsForPlan).forEach(drawLedWallDimension);
+                if(isSelectedRoom)blueprintLedWallDimensions(room,ledSegmentsForPlan).forEach(d=>drawLedWallDimension(d,'preset-wall:'+room.lightPattern+':'+d.side,'Отступ LED '+d.wallLetter));
                 room.items.filter(item=>item.type==='led_strip').forEach(item=>{
                     const [a,b]=blueprintStripEnds(item);
-                    drawLedCadDimension(a,b,`${Math.round(item.lengthM*1000)/10} см`,1,item);
-                    if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(drawLedWallDimension);
+                    const id=blueprintDimensionItemId(item),length=Math.round(item.lengthM*1000)/10+' см';
+                    drawLedCadDimension(a,b,length,1,item,'length:'+id,'LED · '+length);
+                    if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(d=>drawLedWallDimension(d,'offset:'+id,'Отступ LED '+d.wallLetter));
                 });
-                room.items.filter(item=>item.type==='track').forEach(item=>{const [a,b]=blueprintTrackEnds(item);drawLedCadDimension(a,b,`${Math.round(blueprintTrackLengthM(item)*1000)/10} см`,1,item);});
-                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room).forEach(drawLedWallDimension);
+                room.items.filter(item=>item.type==='track').forEach(item=>{const [a,b]=blueprintTrackEnds(item),length=Math.round(blueprintTrackLengthM(item)*1000)/10+' см';drawLedCadDimension(a,b,length,1,item,'length:'+blueprintDimensionItemId(item),'Трек · '+length);});
+                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room).forEach(d=>drawLedWallDimension(d,d.dimensionKey,d.dimensionTitle));
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
                     for (const handle of blueprintLedResizeHandles(room, ledSegmentsForPlan)) {
@@ -5637,6 +5691,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const lenCm = Math.round(lenM * 1000) / 10;
                     const wallLetter = getWallLetterLabel(i);
                     const label = `${wallLetter}: ${lenCm} см`;
+                    if(!dimensionVisible('wall:'+i,'Стена '+wallLetter+' · '+lenCm+' см'))continue;
 
                     ctx.font = 'bold 11px sans-serif';
                     const tw = ctx.measureText(label).width + 14;
@@ -5713,10 +5768,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     if (isSelectedRoom) {
                         if(showDimensions){
-                        labelAt('R '+Math.round(item.outerRadiusM*100)+' см',item.x,item.y-outer-16,
-                            {anchor:{x:item.x,y:item.y-outer},color:'#d6f3ff',priority:2});
-                        labelAt('R '+Math.round(item.innerRadiusM*100)+' см',item.x,item.y+16,
-                            {anchor:{x:item.x,y:item.y},color:'#d6f3ff',priority:2,leader:false});
+                        const id=blueprintDimensionItemId(item);
+                        const outerText='R '+Math.round(item.outerRadiusM*100)+' см',innerText='R '+Math.round(item.innerRadiusM*100)+' см';
+                        if(dimensionVisible('outer-radius:'+id,'Внешний радиус · '+outerText))
+                            labelAt(outerText,item.x,item.y-outer-16,{anchor:{x:item.x,y:item.y-outer},color:'#d6f3ff',priority:2});
+                        if(dimensionVisible('inner-radius:'+id,'Внутренний радиус · '+innerText))
+                            labelAt(innerText,item.x,item.y+16,{anchor:{x:item.x,y:item.y},color:'#d6f3ff',priority:2,leader:false});
                         const gap = outer - inner;
                         const gapX = Math.cos(Math.PI / 4);
                         const gapY = Math.sin(Math.PI / 4);
@@ -5725,6 +5782,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             ctx.moveTo(x - gapY * 5, y + gapX * 5);
                             ctx.lineTo(x + gapY * 5, y - gapX * 5);
                         };
+                        const gapText='Отступ '+Math.round(gap/blueprintState.pxPerMeter*100)+' см';
+                        if(dimensionVisible('ring-gap:'+id,gapText)){
                         ctx.strokeStyle = '#f2cf72';
                         ctx.lineWidth = 1.5;
                         ctx.beginPath();
@@ -5734,8 +5793,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         mark(outer);
                         ctx.stroke();
                         const gx=item.x+gapX*(inner+outer)/2,gy=item.y+gapY*(inner+outer)/2;
-                        labelAt('Отступ '+Math.round(gap/blueprintState.pxPerMeter*100)+' см',gx+40,gy+10,
+                        labelAt(gapText,gx+40,gy+10,
                             {anchor:{x:gx,y:gy},color:'#f2cf72',priority:3});
+                        }
                         }
                         for (const [x, color] of [[outer, '#69cce9'], [-inner, '#f2cf72']]) {
                             ctx.beginPath();
@@ -5778,6 +5838,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             });
             blueprintState.activeRoomId=selectedRoomId;
+            renderBlueprintDimensionList(dimensionEntries);
             const placedLabels=layoutBlueprintLabels(labels,obstacles,w,h);
             ctx.save();
             for(const label of placedLabels){
