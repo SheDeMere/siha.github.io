@@ -1733,17 +1733,12 @@ body.bg-stone-50 {
 }
 #blueprint-page-view .cad-room-row .cad-room-bar { flex:1; min-width:0; }
 #blueprint-page-view .cad-room-row .cad-exit {
-    flex:none; margin-top:9px; min-height:38px; padding:0 10px; gap:4px;
-}
-#blueprint-page-view .cad-exit svg { width:17px; height:17px; }
-@media(min-width:1920px) {
-    #blueprint-page-view .cad-room-row .cad-exit {
-        position:absolute; right:calc(100% + 10px); top:0; margin-top:9px;
-    }
+    flex:none; margin:0; min-height:38px; padding:0 12px;
 }
 @media(max-width:650px) {
     #blueprint-page-view .cad-room-row { gap:5px; }
-    #blueprint-page-view .cad-room-row .cad-exit { margin-top:6px; min-height:36px; padding:0 6px; }
+    #blueprint-page-view .cad-room-row .cad-room-bar { max-height:none; overflow:visible; }
+    #blueprint-page-view .cad-room-row .cad-exit { min-height:36px; padding:0 9px; }
 }
 #blueprint-page-view .cad-dimension-panel {
     display:flex; flex-direction:column; gap:7px; padding:10px 8px; margin-bottom:8px;
