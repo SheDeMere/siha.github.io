@@ -3620,7 +3620,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function applyLightLinesLength(rawVal, fromSlider) {
-            const length = Math.min(50000, Math.max(0, Math.round(Number(rawVal) || 0)));
+            const maxLength=Math.max(50000,Number(document.getElementById('input-light-lines')?.max)||0);
+            const length = Math.min(maxLength, Math.max(0, Math.round(Number(rawVal) || 0)));
             const slider = document.getElementById('slider-light-lines');
             const input = document.getElementById('input-light-lines');
             const label = document.getElementById('light-lines-val-label');
@@ -4551,6 +4552,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     <label class="room3d-toggle"><input id="room3d-fixture-toggle" type="checkbox" checked> Светильники</label>
                     <label class="room3d-toggle"><input id="room3d-contour-toggle" type="checkbox"> Контур</label>
                     <button type="button" id="room3d-save" class="room3d-save">Сохранить PNG</button>
+                    <button type="button" id="room3d-estimate" class="room3d-save">Перенести в смету</button>
                 </div>`;
             overlay.insertBefore(panel,overlay.children[1]);
             const settingsButton = overlay.querySelector('[data-settings]');
@@ -4645,7 +4647,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 disposeControls=window.createRoom3DControls({B,camera,canvas,scene,overlay,points:pts,height,lookAt:{x:wx,z:wz}});
                 scene.imageProcessingConfiguration.toneMappingEnabled=true;
                 scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;
-                scene.imageProcessingConfiguration.exposure=1.02;
+                scene.imageProcessingConfiguration.exposure=1.02*1.1; // Room exposure +10%; LED diffuser settings stay independent.
                 scene.imageProcessingConfiguration.contrast=1.02;
                 camera.maxZ = 65;
                 const hemi = new B.HemisphericLight('reflected-daylight', new B.Vector3(-.18, 1, .28), scene);
@@ -4793,6 +4795,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 panel.querySelector('#room3d-fixture-toggle').addEventListener('change',event=>{fixtureEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-contour-toggle').addEventListener('change',event=>{contourEnabled=event.target.checked;applyBrightness();});
                 panel.querySelector('#room3d-save').addEventListener('click',()=>saveSnapshot&&saveSnapshot());
+                panel.querySelector('#room3d-estimate').addEventListener('click',()=>{close();applyBlueprintToCalculator();});
                 setSceneMode('night');setFinish();setQuality('low');
                 scene.meshes.forEach(mesh=>{if(mesh.material===lit)glow.addIncludedOnlyMesh(mesh);});
                 overlay.querySelector('[data-status]').remove();
@@ -5303,6 +5306,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             applyBlueprintPreset('rect');
         }
 
+        function blueprintLightLinesLengthCm() {
+            const ppm=blueprintState.pxPerMeter;
+            const lengthPx=blueprintState.rooms.reduce((total,room)=>total+roomLedRenderSegments(room).reduce((sum,[a,b])=>sum+Math.hypot(b.x-a.x,b.y-a.y),0),0);
+            return Math.round(lengthPx/ppm*100);
+        }
         function getBlueprintMetrics() {
             const ppm=blueprintState.pxPerMeter;let area=0,perimeter=0,corners=0,extraCorners=0;
             blueprintState.rooms.forEach(room=>{
@@ -5310,7 +5318,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;areaPx+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;perimPx+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}
                 area+=Math.abs(areaPx)/2/(ppm*ppm);perimeter+=perimPx/ppm;corners+=pts.length;extraCorners+=Math.max(0,pts.length-4);
             });
-            return {area:Math.round(area*10000)/10000,perimeter:Math.round(perimeter*1000)/1000,corners,extraCorners};
+            return {area:Math.round(area*10000)/10000,perimeter:Math.round(perimeter*1000)/1000,corners,extraCorners,lightLinesLengthCm:blueprintLightLinesLengthCm()};
         }
 
         function blueprintDimensionsAreVisible() { return !blueprintState.hideDimensions; }
@@ -5749,11 +5757,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const perimEl = document.getElementById('bp-stat-perim');
             const cornersEl = document.getElementById('bp-stat-corners');
             const itemsEl = document.getElementById('bp-stat-items');
+            const lightLinesEl = document.getElementById('bp-stat-light-lines');
 
             if (areaEl) areaEl.textContent = `${metrics.area.toFixed(1)} м²`;
             if (perimEl) perimEl.textContent = `${metrics.perimeter.toFixed(1)} м.п.`;
             if (cornersEl) cornersEl.textContent = `${metrics.corners} шт.`;
             if (itemsEl) itemsEl.textContent = `${allBlueprintItems().length} шт.`;
+            if (lightLinesEl) lightLinesEl.textContent = `${metrics.lightLinesLengthCm} см`;
         }
 
         function distToSegment(px, py, x1, y1, x2, y2) {
@@ -6333,11 +6343,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
             }
 
+            // Replace the estimate quantity, so repeated transfers never double it.
+            const linesInput=document.getElementById('input-light-lines');
+            if(linesInput)linesInput.max=Math.max(50000,metrics.lightLinesLengthCm);
+            applyLightLinesLength(metrics.lightLinesLengthCm,false);
             syncCategoryCountersUI();
             calculateTotal();
             closeBlueprintPage();
             document.getElementById('calculator')?.scrollIntoView({ behavior: 'smooth' });
-            showToast(`Данные с чертежа (${metrics.area} м², ${metrics.perimeter} м.п.) перенесены в смету!`);
+            showToast(`Данные с чертежа (${metrics.area} м², ${metrics.perimeter} м.п., световые линии ${metrics.lightLinesLengthCm} см) перенесены в смету!`);
         }
 
         function buildBlueprintSnapshotCanvas() {
