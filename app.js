@@ -4993,12 +4993,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
 
             const nowStr = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            const existingIdx = blueprintState.activeBlueprintId
-                ? window.BLUEPRINTS_MAP[ownerKey].findIndex(b => b.id === blueprintState.activeBlueprintId)
-                : -1;
+            // Each save creates a separate project, even when a saved project is open.
+            const id = 'bp_' + (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + '_' + Math.random().toString(36).slice(2)));
 
             const record = {
-                id: existingIdx >= 0 ? blueprintState.activeBlueprintId : ('bp_' + Date.now()),
+                id,
                 name: projectName,
                 area: metrics.area,
                 perimeter: metrics.perimeter,
@@ -5016,12 +5015,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 updatedAt: nowStr
             };
 
-            if (existingIdx >= 0) {
-                window.BLUEPRINTS_MAP[ownerKey][existingIdx] = record;
-            } else {
-                window.BLUEPRINTS_MAP[ownerKey].unshift(record);
-                blueprintState.activeBlueprintId = record.id;
-            }
+            window.BLUEPRINTS_MAP[ownerKey].unshift(record);
+            blueprintState.activeBlueprintId = record.id;
 
             const savedLocally = saveBlueprintsMapToCache();
             let queued=false;
