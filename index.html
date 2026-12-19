@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-61">
+    <link rel="stylesheet" href="styles.css?v=20261219-62">
     <link rel="stylesheet" href="room3d-controls.css?v=3">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -76,7 +76,14 @@
             </div>
             <div class="cad-ribbon" aria-label="Формы помещения"><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" id="bp-dimensions-toggle" onclick="toggleBlueprintDimensions()" aria-pressed="true" title="Показать или скрыть размеры и их редактирование">Размеры: вкл</button><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
             <div class="cad-layout">
-                <aside class="cad-toolbar" aria-label="Инструменты чертежника"><span class="cad-panel-label">ИНСТРУМЕНТЫ</span><label style="display:block;font-size:11px;margin:10px 0;color:#b9c9d4">Выбирать<select id="bp-selection-filter" aria-label="Выбирать объекты" style="display:block;width:100%;margin-top:4px;padding:7px;background:#172632;color:#fff;border:1px solid #456574;border-radius:5px"><option value="all">Всё</option><option value="track">Только треки</option><option value="led_strip">Только LED-ленты</option><option value="walls">Только стены и углы</option><option value="other">Другие объекты</option></select></label>
+                <aside class="cad-toolbar" aria-label="Инструменты чертежника">
+                    <section class="cad-dimension-panel" aria-label="Видимость размеров">
+                        <span class="cad-panel-label">РАЗМЕРЫ</span>
+                        <p>Нажмите на размер, чтобы скрыть или показать его.</p>
+                        <div id="bp-dimension-list" class="cad-dimension-list"></div>
+                    </section>
+                    <span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
+                    <label class="cad-selection-filter">Выбирать объекты<select id="bp-selection-filter" aria-label="Выбирать объекты"><option value="all">Всё</option><option value="track">Только треки</option><option value="led_strip">Только LED-ленты</option><option value="walls">Только стены и углы</option><option value="other">Другие объекты</option></select></label>
                         <button type="button" id="bp-tool-move" onclick="setBlueprintTool('move')" class="cad-tool is-active" aria-pressed="true" title="Выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 17 2-7 7-2L4 3Z"/></svg><span>Выбор</span></button>
                         <button type="button" id="bp-tool-add_corner" onclick="setBlueprintTool('add_corner')" class="cad-tool" aria-pressed="false" title="Добавить угол"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16M4 18V5m8-1v8m-4-4h8"/></svg><span>Добавить угол</span></button>
                         <button type="button" id="bp-tool-diagonal" onclick="setBlueprintTool('diagonal')" class="cad-tool" aria-pressed="false" title="Диагональ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4M4 12V4h8M12 20h8v-8"/></svg><span>Диагональ</span></button>
@@ -1277,7 +1284,7 @@
         window.SIHA_DEFAULT_READY_WORKS = [];
       }
     </script>
-    <script src="app.js?v=20261219-61"></script>
+    <script src="app.js?v=20261219-62"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261217-40"></script>
