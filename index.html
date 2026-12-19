@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261218-52">
+    <link rel="stylesheet" href="styles.css?v=20261219-60">
     <link rel="stylesheet" href="room3d-controls.css?v=3">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -65,10 +65,6 @@
 
     <!-- РАБОЧЕЕ ПРОСТРАНСТВО ЧЕРТЕЖНИКА -->
     <div id="blueprint-page-view" class="cad-page fixed inset-0 z-40 overflow-y-auto hidden">
-        <header class="cad-header">
-            <div class="cad-header-left"><button type="button" onclick="closeBlueprintPage()" class="cad-back" aria-label="Вернуться в калькулятор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="cad-brand"><strong>SIHA</strong><small>Чертёж помещения</small></div></div>
-            <div class="cad-header-actions"><button type="button" id="bp-save-button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить чертёж</button><button type="button" id="bp-library-button" onclick="document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})" class="cad-secondary">Мои чертежи</button><button type="button" id="bp-design-toggle" onclick="toggleBlueprintDesign()" class="cad-secondary">Светлый вид</button><button type="button" onclick="sendBlueprintPhotoToWhatsApp()" class="cad-secondary">Отправить чертёж</button><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-primary">Перенести в смету</button></div>
-        </header>
         <main class="cad-main">
             <p id="bp-save-status" role="status" aria-live="polite" style="color:#8899aa;font-size:13px;margin-bottom:10px"></p>
             <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
@@ -89,7 +85,18 @@
                         <button type="button" id="bp-tool-erase" onclick="setBlueprintTool('erase')" class="cad-tool" aria-pressed="false" title="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 15 9-9 7 7-7 7H9l-5-5Zm5 5h11"/></svg><span>Удалить</span></button>
                 </aside>
                 <section class="cad-drawing" aria-label="Рабочее поле чертежа">
-                    <div class="cad-drawing-bar"><div><span class="cad-drawing-dot"></span><strong>Модель</strong><span> / План помещения</span></div><span class="cad-drawing-scale">СЕТКА 10 СМ · ШАГ 1 СМ</span></div>
+                    <div class="cad-drawing-bar"><div><span class="cad-drawing-dot"></span><strong>Модель</strong><span class="cad-drawing-caption"> / План помещения</span></div>
+                        <div class="cad-drawing-actions">
+                            <button type="button" id="bp-save-button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить</button>
+                            <details class="cad-actions-menu"><summary>Действия</summary><div class="cad-actions-popover">
+                                <button type="button" id="bp-library-button" onclick="this.closest('details').open=false;document.querySelector('.cad-saved').scrollIntoView({behavior:'smooth',block:'start'})">Мои чертежи</button>
+                                <button type="button" id="bp-design-toggle" onclick="this.closest('details').open=false;toggleBlueprintDesign()">Светлый вид</button>
+                                <button type="button" onclick="this.closest('details').open=false;sendBlueprintPhotoToWhatsApp()">Отправить чертёж</button>
+                                <button type="button" onclick="this.closest('details').open=false;applyBlueprintToCalculator(true)">Перенести в смету</button>
+                            </div></details>
+                            <button type="button" onclick="closeBlueprintPage()" class="cad-secondary cad-exit">Выход</button>
+                        </div>
+                    </div>
                     <div id="bp-2d-view" class="cad-canvas-wrap"><canvas id="blueprint-canvas" class="w-full h-full block cursor-crosshair" aria-label="План помещения. Выберите инструмент и работайте с чертежом."></canvas>
                         <div class="cad-zoom"><button type="button" onclick="changeBlueprintZoom(-20)" aria-label="Уменьшить масштаб">−</button><button type="button" onclick="resetBlueprintZoom()" title="Сбросить масштаб" id="bp-zoom-label">100%</button><button type="button" onclick="changeBlueprintZoom(20)" aria-label="Увеличить масштаб">+</button></div>
                     </div>
