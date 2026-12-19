@@ -1801,3 +1801,6 @@ body.bg-stone-50 {
     #blueprint-page-view .cad-toolbar:has(.cad-dimension-panel[open]) { flex-wrap:wrap; overflow:visible; }
     #blueprint-page-view .cad-toolbar:has(.cad-dimension-panel[open]) .cad-dimension-panel { flex:1 0 100%; }
 }
+#blueprint-page-view .cad-library-actions {
+    display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;
+}
