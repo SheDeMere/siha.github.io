@@ -1675,3 +1675,56 @@ body.bg-stone-50 {
 .siha-low-power .admin-shell, .siha-low-power #lamp-variants-modal.siha-lamp-overlay {
     backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
+/* Compact controls in the drawing bar replace the full-width header. */
+#blueprint-page-view .cad-drawing-bar {
+    position:relative; z-index:5; gap:8px; flex-wrap:wrap; padding:6px 10px;
+}
+#blueprint-page-view .cad-drawing-actions {
+    display:flex; align-items:center; gap:6px; margin-left:auto;
+}
+#blueprint-page-view .cad-drawing-actions .cad-primary,
+#blueprint-page-view .cad-drawing-actions .cad-secondary,
+#blueprint-page-view .cad-actions-menu summary {
+    min-height:32px; padding:0 10px; font-size:11px; border-radius:6px;
+}
+#blueprint-page-view .cad-actions-menu { position:relative; }
+#blueprint-page-view .cad-actions-menu summary {
+    display:flex; align-items:center; gap:6px; cursor:pointer; list-style:none;
+    background:#2a323c; border:1px solid #47515e; color:#d5e0e7; font-weight:700;
+}
+#blueprint-page-view .cad-actions-menu summary::-webkit-details-marker { display:none; }
+#blueprint-page-view .cad-actions-menu summary::after { content:'▾'; color:#78cbe7; }
+#blueprint-page-view .cad-actions-popover {
+    position:absolute; right:0; top:calc(100% + 5px); min-width:165px;
+    padding:5px; background:#222d37; border:1px solid #465967; border-radius:7px;
+    box-shadow:0 8px 24px #0005;
+}
+#blueprint-page-view .cad-actions-popover button {
+    display:flex !important; width:100%; min-height:34px; padding:7px 10px;
+    text-align:left; justify-content:flex-start !important; color:#dcebf2;
+    background:transparent; border:0; border-radius:4px; font-size:12px;
+}
+#blueprint-page-view .cad-actions-popover button:hover { background:#344653; }
+#blueprint-page-view .cad-led-properties label { display:grid; gap:5px; }
+#blueprint-page-view .cad-led-properties select,
+#blueprint-page-view .cad-led-properties input {
+    width:100%; min-width:0; min-height:36px; height:36px; text-align:left;
+}
+#blueprint-page-view #bp-led-pattern {
+    color-scheme:dark; color:#e4f2f8 !important; background-color:#16232d !important;
+    border:1px solid #496273 !important; border-radius:6px !important;
+    padding:0 30px 0 10px !important; background-position:right 9px center !important;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2378cbe7' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+#blueprint-page-view #bp-led-pattern:focus-visible { outline:2px solid #63c7dd; outline-offset:2px; }
+#blueprint-page-view.cad-paper #bp-led-pattern {
+    color-scheme:light; color:#244357 !important; background-color:#fff !important;
+    border-color:#b7cbd6 !important;
+}
+@media(max-width:650px) {
+    #blueprint-page-view .cad-drawing-caption { display:none; }
+    #blueprint-page-view .cad-drawing-actions { gap:4px; }
+    #blueprint-page-view .cad-drawing-actions .cad-primary,
+    #blueprint-page-view .cad-drawing-actions .cad-secondary,
+    #blueprint-page-view .cad-actions-menu summary { padding:0 7px; }
+}
