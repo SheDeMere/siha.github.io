@@ -1,0 +1,57 @@
+#siha-sketch,.ss-edit {
+  color-scheme:dark; color:#e0eaf2; background:#19222c; padding:0; border:1px solid #405667;
+  font:14px/1.45 system-ui,sans-serif; margin:auto; overscroll-behavior:contain;
+}
+#siha-sketch[open] {
+  width:100%;height:100%;max-width:none;max-height:none;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#siha-sketch::backdrop,.ss-edit::backdrop {background:#080e18cf}
+#siha-sketch [hidden],#blueprint-page-view #ss-locks[hidden] {display:none!important}
+#siha-sketch :is(header,footer,nav),.ss-zoom,.ss-role {
+  display:flex;align-items:center;gap:7px;flex:none;padding:9px 14px;background:#202b36;position:static;
+  border-bottom:1px solid #374755;
+}
+#siha-sketch header span,#siha-sketch footer span {flex:1;color:#b1c9da}
+#siha-sketch nav {overflow-x:auto;background:#182029;white-space:nowrap;scrollbar-width:thin}
+#siha-sketch :is(button,input,select),.ss-edit :is(button,input),#blueprint-page-view #ss-open {
+  appearance:auto;border:1px solid #405463;border-radius:7px;padding:8px 11px;background:#273441;
+  color:#e0eef8;font:600 13px/1.35 system-ui,sans-serif;min-height:39px;width:auto;cursor:pointer;
+}
+#siha-sketch input[type=checkbox],.ss-edit input[type=checkbox] {min-height:0;accent-color:#57d3ef}
+#siha-sketch button:hover,#siha-sketch button[aria-pressed=true],#blueprint-page-view #ss-open {color:#b0ecff;background:#1e4758;border-color:#3588a4}
+#siha-sketch .ss-primary,.ss-edit .ss-primary {background:#197c9e;border-color:#58cbed;color:white;min-height:46px;padding-inline:20px;font-size:15px}
+.ss-main {flex:1;display:flex;min-height:0}
+.ss-board {flex:1;position:relative;min-width:0;min-height:0;background:#111a23}
+.ss-board canvas {display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;user-select:none;cursor:crosshair}
+#siha-sketch :is(.ss-zoom,.ss-role) {position:absolute;bottom:10px;left:10px;padding:4px;border-radius:10px}
+#siha-sketch .ss-role {bottom:auto;top:10px}
+#siha-sketch aside {padding:16px;width:min(42%,390px);overflow:auto;border-left:1px solid #364756}
+#siha-sketch :is(h3,h4),.ss-edit strong {font-weight:700;color:#84ddfb;margin:8px 0}
+#siha-sketch p {font-size:13px;color:#b7c9d6;margin:8px 0}
+#siha-sketch aside select {max-width:100%;min-width:0;margin:3px 0}
+.ss-row {display:flex;align-items:center;gap:5px;padding:5px 2px;border-bottom:1px solid #344655;font-size:13px}
+.ss-row :is(span,select) {flex:1}
+#siha-sketch .ss-row input:not([type]) {width:105px;background:#101b25}
+.ss-row.ss-pending {flex-wrap:wrap;color:#ffd69a}
+.ss-bad {background:#672f38}
+.ss-edit {border-radius:14px;padding:18px;width:min(94vw,390px)}
+.ss-edit>button,.ss-edit form label {display:block;margin:10px 0}
+.ss-edit form p {color:#ffb6a7}
+@media(max-width:720px){
+  #siha-sketch :is(header,footer,nav) {padding:5px;gap:4px;font-size:12px}
+  #siha-sketch header span {display:none}
+  #siha-sketch header strong {flex:1}
+  #siha-sketch footer {flex-wrap:wrap}
+  #siha-sketch footer span {flex-basis:100%}
+  #siha-sketch .ss-primary {flex:1;padding:6px;font-size:14px}
+  .ss-main {flex-direction:column}
+  #siha-sketch aside {width:100%;height:48%;padding:8px}
+}
+@media(max-height:460px){
+  #siha-sketch header {padding:2px 6px}
+  #siha-sketch :is(nav,footer) {padding:3px}
+  #siha-sketch footer span {flex-basis:30%;font-size:11px}
+  .ss-main {flex-direction:row}
+  #siha-sketch aside {width:48%;height:100%}
+}

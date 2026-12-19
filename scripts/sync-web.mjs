@@ -7,7 +7,7 @@ await rm(target, { recursive: true, force: true });
 await mkdir(target, { recursive: true });
 // Keep the offline portfolio bundled with the Capacitor app.  Without this
 // directory the gallery cards render, but every image request fails on Android.
-const files = ['index.html', 'app.js', 'cloud.js', 'styles.css', 'sw.js', 'room3d-power.js', 'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js', 'textures', 'gallery', 'vendor', 'catalog', 'models'];
+const files = ['index.html', 'app.js', 'cloud.js', 'styles.css', 'sketch-geometry.js', 'sketch-ink.js', 'sketch-project.js', 'sketch.js', 'sketch.css', 'sw.js', 'room3d-power.js', 'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js', 'textures', 'gallery', 'vendor', 'catalog', 'models'];
 for (const file of files) await cp(resolve(root, file), resolve(target, file), { recursive: true });
 // The Android app starts with the working calculator, without website promotion.
 const htmlPath=resolve(target,'index.html');

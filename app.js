@@ -4166,6 +4166,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function allBlueprintVertices() { return blueprintState.rooms.flatMap(room=>room.vertices); }
         function allBlueprintItems() { return blueprintState.rooms.flatMap(room=>room.items); }
         function renderBlueprintRoomControls() {
+            const locksButton=document.getElementById('ss-locks');
+            if(locksButton)locksButton.hidden=!activeBlueprintRoom().smart;
             const select=document.getElementById('bp-room-select'), input=document.getElementById('bp-room-name');
             if(select){
                 select.innerHTML='';
@@ -4429,6 +4431,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             overlay.querySelector('[data-cancel]').onclick = () => overlay.remove();
             overlay.querySelector('[data-delete]').onclick = () => {
                 if (blueprintState.rooms.length > 1 && blueprintState.rooms.some(room => room.id === roomId)) {
+                    if(activeBlueprintRoom().smart)SketchProject.detach(activeBlueprintRoom());
                     blueprintState.rooms = blueprintState.rooms.filter(room => room.id !== roomId);
                     selectBlueprintRoom(blueprintState.rooms[0].id, false);
                     fitBlueprintRooms();
@@ -5068,7 +5071,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.items = (found.items || []).map(p => ({ ...p, x: p.x * ratio, y: p.y * ratio }));
             blueprintState.diagonals = (found.diagonals || []).map(d => Array.isArray(d) ? { fromIdx: d[0], toIdx: d[1] } : d);
             if (Array.isArray(found.rooms) && found.rooms.length && found.rooms.every(room=>Array.isArray(room.vertices)&&room.vertices.length>=3)) {
-                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',contourTone:roomContourTone(room),contourColor:/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
+                blueprintState.rooms=found.rooms.map((room,index)=>({id:String(room.id||'room_'+index),name:String(room.name||'Комната '+(index+1)),lightPattern:room.lightPattern||'none',lightTone:room.lightTone||'warm',contourTone:roomContourTone(room),contourColor:/^#[0-9a-f]{6}$/i.test(room.contourColor||'')?room.contourColor:'#ffffff',lightLengthCm:normalizeLedLengthCm(room.lightLengthCm),lightHeightCm:Math.max(0,Number(room.lightHeightCm)||0),lightOffsetCm:blueprintLedOffsetCm(room),lightShiftXCm:Number(room.lightShiftXCm)||0,lightShiftYCm:Number(room.lightShiftYCm)||0,smart:room.smart?JSON.parse(JSON.stringify(room.smart)):undefined,vertices:room.vertices.map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),items:(room.items||[]).map(p=>({...p,x:p.x*ratio,y:p.y*ratio})),diagonals:(room.diagonals||[]).map(d=>Array.isArray(d)?{fromIdx:d[0],toIdx:d[1]}:{...d})}));
                 blueprintState.rooms.forEach((room,index)=>{room.hiddenDimensionIds=Array.isArray(found.rooms[index].hiddenDimensionIds)?[...found.rooms[index].hiddenDimensionIds]:[];});
                 blueprintState.activeRoomId=blueprintState.rooms.some(room=>room.id===found.activeRoomId)?found.activeRoomId:blueprintState.rooms[0].id;
             } else {
@@ -5239,6 +5242,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function applyBlueprintPreset(preset) {
+            if(activeBlueprintRoom().smart){
+                if(!confirm('Заменить форму комнаты и снять её ограничения?'))return;
+                SketchProject.detach(activeBlueprintRoom());renderBlueprintRoomControls();
+            }
             const canvas = document.getElementById('blueprint-canvas');
             const w = canvas ? canvas.clientWidth : 600;
             const h = canvas ? canvas.clientHeight : 480;
@@ -5290,6 +5297,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function clearBlueprintCanvas() {
+            if(activeBlueprintRoom().smart){
+                if(!confirm('Очистить комнату и снять её ограничения?'))return;
+                SketchProject.detach(activeBlueprintRoom());
+            }
             const room=activeBlueprintRoom();
             room.hiddenDimensionIds=[];
             room.lightPattern='none';
@@ -5315,6 +5326,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const ppm=blueprintState.pxPerMeter;let area=0,perimeter=0,corners=0,extraCorners=0;
             blueprintState.rooms.forEach(room=>{
                 const pts=room.vertices;let areaPx=0,perimPx=0;
+                if(room.smart){
+                    const m=SketchProject.metrics(room);
+                    area+=m.area;perimeter+=m.perimeter;corners+=pts.length;extraCorners+=Math.max(0,pts.length-4);return;
+                }
                 for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;areaPx+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;perimPx+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}
                 area+=Math.abs(areaPx)/2/(ppm*ppm);perimeter+=perimPx/ppm;corners+=pts.length;extraCorners+=Math.max(0,pts.length-4);
             });
@@ -5451,6 +5466,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
 
             const selectedRoomId=blueprintState.activeRoomId;
+            blueprintState.smartBounds = [];
             blueprintState.wallLabelBounds = [];
             blueprintState.diagonalLabelBounds = [];
             blueprintState.linearLabelBounds = [];
@@ -5489,7 +5505,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (pts.length >= 3) {
                 ctx.beginPath();
                 ctx.moveTo(pts[0].x, pts[0].y);
-                for (let i = 1; i < pts.length; i++) {
+                if(room.smart)SketchCAD.outline(ctx,room);
+                else for (let i = 1; i < pts.length; i++) {
                     ctx.lineTo(pts[i].x, pts[i].y);
                 }
                 ctx.closePath();
@@ -5564,7 +5581,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         ctx.stroke();
                         ctx.restore();
 
-                        if(!showDimensions)return;
+                        if(!showDimensions||room.smart)return;
                         const dMidX = (pFrom.x + pTo.x) / 2;
                         const dMidY = (pFrom.y + pTo.y) / 2;
                         const dLabel = `D ${lFrom}-${lTo}: ${dLenCm} см`;
@@ -5641,7 +5658,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 blueprintState.diagonals = validDiagonals;
 
-                if(showDimensions)for (let i = 0; i < pts.length; i++) {
+                if(room.smart)SketchCAD.draw(ctx,room,labelAt,obstacle);
+                else if(showDimensions)for (let i = 0; i < pts.length; i++) {
                     const j = (i + 1) % pts.length;
                     const lenM = Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) / blueprintState.pxPerMeter;
                     const lenCm = Math.round(lenM * 1000) / 10;
@@ -5675,7 +5693,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.lineWidth = 3;
                     ctx.stroke();
 
-                    const cornerLetter = getWallLetterLabel(idx);
+                    const cornerLetter = room.smart?'V'+(SketchProject.graph().faces[room.smart.index][idx]+1):getWallLetterLabel(idx);
                     labelAt(cornerLetter,p.x,p.y-17,{anchor:p,font:'bold 11px sans-serif',h:16,
                         color:isDiagStart?'#bceeff':'#94d3e6',priority:2,leader:false});
                 });
@@ -5873,6 +5891,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function rectifyBlueprint() {
+            if(activeBlueprintRoom().smart)return showToast('Для выравнивания укажите углы на чертеже');
             const pts = blueprintState.vertices;
             if (pts.length !== 4) { showToast('Выравнивание доступно для четырёхугольника'); return; }
             let reference = 0, bestAlignment = Infinity;
@@ -6114,6 +6133,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const selectionFilter=document.getElementById('bp-selection-filter')?.value||'all';
                 const allowItem=item=>selectionFilter==='all'||item.type===selectionFilter||(selectionFilter==='other'&&!['track','led_strip'].includes(item.type));
                 const allowWalls=selectionFilter==='all'||selectionFilter==='walls';
+                if(allowWalls&&blueprintDimensionsAreVisible()&&blueprintState.tool==='move'){
+                    const hit=blueprintState.smartBounds?.find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
+                    if(hit){selectBlueprintRoom(hit.room.id,false);SketchProject.edit(hit.c);return;}
+                }
                 if(blueprintState.tool==='move'&&blueprintDimensionsAreVisible()){
                     const label=(blueprintState.linearLabelBounds||[]).find(b=>allowItem(b.item)&&pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
                     if(label){const room=blueprintState.rooms.find(r=>r.id===label.roomId);if(room){selectBlueprintRoom(room.id,false);editBlueprintLinearItem(room,label.item);}if(e.cancelable)e.preventDefault();return;}
@@ -6228,7 +6251,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             const existsIdx = (blueprintState.diagonals || []).findIndex(
                                 d => (d.fromIdx === a && d.toIdx === b) || (d.fromIdx === b && d.toIdx === a)
                             );
-                            if (existsIdx !== -1) {
+                            if(activeBlueprintRoom().smart)SketchProject.diagonal(activeBlueprintRoom(),a,b);
+                            else if (existsIdx !== -1) {
                                 blueprintState.diagonals.splice(existsIdx, 1);
                             } else {
                                 blueprintState.diagonals.push({ fromIdx: a, toIdx: b });
@@ -6241,6 +6265,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for (let i = 0; i < pts.length; i++) {
                         const j = (i + 1) % pts.length;
                         if (distToSegment(pos.x, pos.y, pts[i].x, pts[i].y, pts[j].x, pts[j].y) <= 14) {
+                            if(activeBlueprintRoom().smart)return SketchProject.topology(activeBlueprintRoom(),i,pos);
                             pts.splice(j, 0, { x: snap(pos.x), y: snap(pos.y) });
                             blueprintState.diagonals = [];
                             drawBlueprintCanvas();
@@ -6259,7 +6284,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         const p1 = pts[diag.fromIdx];
                         const p2 = pts[diag.toIdx];
                         if (p1 && p2 && distToSegment(pos.x, pos.y, p1.x, p1.y, p2.x, p2.y) <= 12) {
-                            blueprintState.diagonals.splice(dIdx, 1);
+                            if(activeBlueprintRoom().smart)SketchProject.diagonal(activeBlueprintRoom(),diag.fromIdx,diag.toIdx);
+                            else blueprintState.diagonals.splice(dIdx, 1);
                             drawBlueprintCanvas();
                             return;
                         }
@@ -6267,6 +6293,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if (pts.length > 3) {
                         const vIdx = pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 16);
                         if (vIdx !== -1) {
+                            if(activeBlueprintRoom().smart)return SketchProject.topology(activeBlueprintRoom(),vIdx);
                             pts.splice(vIdx, 1);
                             blueprintState.diagonals = [];
                             drawBlueprintCanvas();
@@ -6347,10 +6374,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if (blueprintState.draggingPolygon) {
                     const drag = blueprintState.draggingPolygon;
                     const dx = snap(pos.x - drag.x), dy = snap(pos.y - drag.y);
+                    if(activeBlueprintRoom().smart)SketchProject.translate(activeBlueprintRoom(),drag.vertices[0].x+dx-blueprintState.vertices[0].x,drag.vertices[0].y+dy-blueprintState.vertices[0].y);
                     blueprintState.vertices.forEach((v, i) => { v.x = drag.vertices[i].x + dx; v.y = drag.vertices[i].y + dy; });
                     blueprintState.items.forEach((v, i) => { v.x = drag.items[i].x + dx; v.y = drag.items[i].y + dy; });
                 } else if (blueprintState.draggingVertexIdx !== -1) {
-                    blueprintState.vertices[blueprintState.draggingVertexIdx] = {
+                    if(activeBlueprintRoom().smart)SketchProject.drag(activeBlueprintRoom(),blueprintState.draggingVertexIdx,pos.x,pos.y);
+                    else blueprintState.vertices[blueprintState.draggingVertexIdx] = {
                         x: snap(pos.x),
                         y: snap(pos.y)
                     };
