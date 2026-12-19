@@ -5313,11 +5313,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function clearBlueprintCanvas() {
-            if(activeBlueprintRoom().smart){
-                if(!confirm('Очистить комнату и снять её ограничения?'))return;
-                SketchProject.detach(activeBlueprintRoom());
-            }
             const room=activeBlueprintRoom();
+            if(room.smart){
+                if(!confirm('Удалить элементы и диагонали комнаты? Стены и их размеры сохранятся.'))return;
+                const g=SketchProject.graph(),face=g.faces[room.smart.index];
+                const removed=new Set(g.diags.filter(ids=>ids.every(i=>face.includes(i))).map(ids=>SketchGeometry.key(...ids)));
+                g.diags=g.diags.filter(ids=>!removed.has(SketchGeometry.key(...ids)));
+                const count=g.locks.length;
+                g.locks=g.locks.filter(c=>c.kind!=='diag'||!removed.has(SketchGeometry.key(...c.ids)));
+                if(g.locks.length<count)g.approximate=true;
+            }
             room.hiddenDimensionIds=[];
             room.lightPattern='none';
             room.lightLengthCm=0;
@@ -5329,8 +5334,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.items = [];
             blueprintState.diagonals = [];
             blueprintState.selectedDiagonalStartIdx = -1;
-            applyBlueprintPreset('rect');
+            blueprintState.draggingVertexIdx=-1;
+            blueprintState.draggingItemIdx=-1;
+            blueprintState.draggingPolygon=null;
             renderBlueprintRoomControls();
+            drawBlueprintCanvas();
         }
 
         function blueprintLightLinesLengthCm() {

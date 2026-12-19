@@ -62,16 +62,16 @@ const SketchProject=(()=>{
   }
   function edit(c){
     const g=graph(),old=g.locks.find(l=>S.id(l)===S.id(c)),angle=c.kind==='angle';
-    const value=old?.value??+S.measure(g,c).toFixed(4);
+    const value=+((old?.value??S.measure(g,c))/(angle?1:10)).toFixed(5);
     const popup=document.createElement('dialog');popup.className='ss-edit';
-    popup.innerHTML='<form><strong></strong><label>Размер, '+(angle?'°':'мм')+'<input inputmode="decimal" required></label><label><input type="checkbox" checked> Зафиксировать</label><p></p><button type="button">Отмена</button> <button class="ss-primary">Применить</button></form>';
+    popup.innerHTML='<form><strong></strong><label>Размер, '+(angle?'°':'см')+'<input inputmode="decimal" required></label><label><input type="checkbox" checked> Зафиксировать</label><p></p><button type="button">Отмена</button> <button class="ss-primary">Применить</button></form>';
     popup.querySelector('strong').textContent=c.label;
     const input=popup.querySelector('input');input.value=value;
     document.body.append(popup);popup.showModal();input.select();
     popup.onclose=()=>popup.remove();popup.querySelector('button').onclick=()=>popup.close();
     popup.querySelector('form').onsubmit=e=>{
       e.preventDefault();
-      const p=SketchInk.parse(input.value,angle?'°':'мм'),fixed=popup.querySelector('[type=checkbox]').checked;
+      const p=SketchInk.parse(input.value,angle?'°':'см'),fixed=popup.querySelector('[type=checkbox]').checked;
       const locks=g.locks.filter(l=>S.id(l)!==S.id(c));
       if(!p||p.angle!==angle||!solveEdit(locks.concat({...c,value:p.value}))){
         popup.querySelector('p').textContent='Размер не подходит. Проверьте связанные ограничения.';return;
@@ -86,7 +86,7 @@ const SketchProject=(()=>{
     const title=document.createElement('h3');title.textContent='Зафиксированные размеры';dialog.append(title);
     for(const lock of g.locks){
       const row=document.createElement('button');
-      row.textContent=lock.label+(lock.value?' · '+lock.value+(lock.kind==='angle'?'°':' мм'):'')+' — снять';
+      row.textContent=lock.label+(lock.value?' · '+(lock.kind==='angle'?lock.value+'°':+(lock.value/10).toFixed(4)+' см'):'')+' — снять';
       row.onclick=()=>{g.approximate=true;g.locks=g.locks.filter(c=>c!==lock);row.remove();drawBlueprintCanvas()};
       dialog.append(row);
     }
@@ -189,7 +189,7 @@ const SketchCAD=(()=>{
       }
       const fixed=g.locks.some(l=>S.id(l)===S.id(c)),color=fixed?'#ffd17e':'#8adbfa';
       const prefix=diag?'D ':c.kind==='radius'?'R ':t&&!angle?'⌒ ':'';
-      label((g.approximate&&!fixed?'≈ ':'')+prefix+(+S.measure(g,c).toFixed(2))+(angle?'°':' мм'),x,y,{
+      label((g.approximate&&!fixed?'≈ ':'')+prefix+(+(S.measure(g,c)/10).toFixed(3))+' см',x,y,{
         anchor,color,border:fixed?'#987a4a':'#41687b',priority:angle?2:0,
         onPlace:box=>blueprintState.smartBounds.push({...box,c,room})
       });
