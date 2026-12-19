@@ -5327,6 +5327,60 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         try{blueprintState.hideDimensions=JSON.parse(localStorage.getItem('siha_bp_hide_dimensions')||'false')===true;}catch(e){}
         updateBlueprintDimensionsButton();
+        // Place dimension labels in screen coordinates after the drawing is rendered.
+        function layoutBlueprintLabels(labels, obstacles, width, height) {
+            const placed = [];
+            const overlap = (a,b) => Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
+                Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+            const hits = (box,segment) => {
+                const pad=segment.pad||3, left=box.x-pad, right=box.x+box.w+pad;
+                const top=box.y-pad, bottom=box.y+box.h+pad;
+                let lo=0,hi=1;
+                const dx=segment.b.x-segment.a.x,dy=segment.b.y-segment.a.y;
+                for(const [p,q] of [[-dx,segment.a.x-left],[dx,right-segment.a.x],[-dy,segment.a.y-top],[dy,bottom-segment.a.y]]){
+                    if(Math.abs(p)<1e-8){if(q<0)return false;continue;}
+                    const t=q/p;if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
+                    if(lo>hi)return false;
+                }
+                return true;
+            };
+            const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+            const cells=new Map(),cellSize=64;
+            const visitCells=(x,y,w,h,visit)=>{
+                for(let iy=Math.floor(y/cellSize);iy<=Math.floor((y+h)/cellSize);iy++)
+                    for(let ix=Math.floor(x/cellSize);ix<=Math.floor((x+w)/cellSize);ix++)visit(ix+','+iy);
+            };
+            for(const segment of obstacles){
+                const pad=(segment.pad||3)+4,x=Math.min(segment.a.x,segment.b.x)-pad,y=Math.min(segment.a.y,segment.b.y)-pad;
+                visitCells(x,y,Math.abs(segment.a.x-segment.b.x)+pad*2,Math.abs(segment.a.y-segment.b.y)+pad*2,key=>{
+                    if(!cells.has(key))cells.set(key,[]);cells.get(key).push(segment);
+                });
+            }
+            return [...labels].sort((a,b)=>(a.priority||0)-(b.priority||0)).map(label=>{
+                const {x,y,w,h}=label;
+                let best=null,score=Infinity;
+                const candidates=[[0,0]];
+                for(let radius=1;radius<=12;radius++){
+                    const sx=12*radius,sy=20*radius;
+                    candidates.push([0,-sy],[0,sy],[-sx,0],[sx,0],[-sx,-sy],[sx,-sy],[-sx,sy],[sx,sy]);
+                }
+                for(const [dx,dy] of candidates){
+                    const box={x:clamp(x+dx-w/2,3,Math.max(3,width-w-3)),y:clamp(y+dy-h/2,3,Math.max(3,height-h-3)),w,h};
+                    const distance=Math.hypot(box.x+w/2-x,box.y+h/2-y);
+                    if(distance>=score)continue;
+                    const expanded={x:box.x-3,y:box.y-3,w:w+6,h:h+6};
+                    const collisions=placed.reduce((sum,p)=>sum+overlap(expanded,p),0);
+                    if(collisions*1000+distance>=score)continue;
+                    const nearby=new Set();
+                    visitCells(expanded.x,expanded.y,expanded.w,expanded.h,key=>{for(const s of cells.get(key)||[])nearby.add(s);});
+                    const geometry=[...nearby].reduce((sum,s)=>sum+(hits(expanded,s)?1:0),0);
+                    const value=collisions*1000+geometry*180+distance;
+                    if(value<score){score=value;best=box;if(score===0)break;}
+                }
+                placed.push({x:best.x-3,y:best.y-3,w:w+6,h:h+6});
+                return {...label,box:best};
+            });
+        }
         function drawBlueprintCanvas() {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas) return;
@@ -5388,6 +5442,33 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.wallLabelBounds = [];
             blueprintState.diagonalLabelBounds = [];
             blueprintState.linearLabelBounds = [];
+            const labels=[], obstacles=[];
+            const obstacle=(a,b=a,pad=3)=>obstacles.push({a,b,pad});
+            const labelAt=(text,x,y,options={})=>{
+                const font=options.font||'bold 10px sans-serif';
+                ctx.save();ctx.font=font;const width=ctx.measureText(text).width+12;ctx.restore();
+                labels.push({text,x,y,w:width,h:options.h||18,font,anchor:options.anchor||{x,y},
+                    color:options.color||'#ffdda1',fill:options.fill||'#182a35',border:options.border,
+                    priority:options.priority||0,onPlace:options.onPlace,leader:options.leader!==false});
+            };
+            const ringObstacle=(p,r)=>{
+                for(let i=0;i<24;i++){
+                    const a=i*Math.PI/12,b=(i+1)*Math.PI/12;
+                    obstacle({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r},{x:p.x+Math.cos(b)*r,y:p.y+Math.sin(b)*r});
+                }
+            };
+            for(const room of blueprintState.rooms){
+                room.vertices.forEach((p,i)=>{obstacle(p,undefined,10);obstacle(p,room.vertices[(i+1)%room.vertices.length]);});
+                for(const item of room.items){
+                    if(item.type==='track')obstacle(...blueprintTrackEnds(item),6);
+                    else if(item.type==='led_strip')obstacle(...blueprintStripEnds(item),7);
+                    else if(item.type==='ceiling_ring'){
+                        ringObstacle(item,item.outerRadiusM*blueprintState.pxPerMeter);
+                        ringObstacle(item,item.innerRadiusM*blueprintState.pxPerMeter);
+                    }else obstacle(item,undefined,12);
+                }
+                for(const [a,b] of roomLedSegments(room))obstacle(a,b);
+            }
             blueprintState.rooms.forEach(room=>{
             blueprintState.activeRoomId=room.id;
             const isSelectedRoom=room.id===selectedRoomId;
@@ -5439,9 +5520,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.setLineDash([]);
                     if(showDimensions){
                     const text=(item.type==='window'?'Окно ':'Дверь ')+widthCm+' см';
-                    ctx.font='bold 10px sans-serif';const lx=center.x+nx*18,ly=center.y+ny*18,tw=ctx.measureText(text).width+10;
-                    ctx.fillStyle='#182a35';ctx.fillRect(lx-tw/2,ly-8,tw,16);
-                    ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,lx,ly);
+                    labelAt(text,center.x+nx*22,center.y+ny*22,{anchor:center,color});
                     }
                     ctx.restore();
                 });
@@ -5475,18 +5554,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         const dMidX = (pFrom.x + pTo.x) / 2;
                         const dMidY = (pFrom.y + pTo.y) / 2;
                         const dLabel = `D ${lFrom}-${lTo}: ${dLenCm} см`;
-                        ctx.font = 'bold 10px sans-serif';
-                        const dTw = ctx.measureText(dLabel).width + 12;
-                        ctx.fillStyle = '#182a35';
-                        ctx.fillRect(dMidX - dTw / 2, dMidY - 9, dTw, 18);
-                        ctx.strokeStyle = '#59c7ee';
-                        ctx.lineWidth = 1;
-                        ctx.strokeRect(dMidX - dTw / 2, dMidY - 9, dTw, 18);
-                        ctx.fillStyle = '#8edfff';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(dLabel, dMidX, dMidY);
-                        blueprintState.diagonalLabelBounds.push({ roomId: room.id, diagonal: diag, x: dMidX-dTw/2, y: dMidY-12, w: dTw, h: 24 });
+                        labelAt(dLabel,dMidX,dMidY-14,{anchor:{x:dMidX,y:dMidY},color:'#8edfff',border:'#59c7ee',priority:1,
+                            onPlace:box=>blueprintState.diagonalLabelBounds.push({roomId:room.id,diagonal:diag,...box})});
                     }
                 });
                 const ledSegmentsForPlan = roomLedSegments(room);
@@ -5500,9 +5569,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(p1.x,p1.y);ctx.moveTo(b.x,b.y);ctx.lineTo(p2.x,p2.y);ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
                     const arrow=(p,dir)=>{const bx=p.x+dir*ux*8,by=p.y+dir*uy*8;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(bx-uy*4,by+ux*4);ctx.lineTo(bx+uy*4,by-ux*4);ctx.closePath();ctx.fill();};
                     arrow(p1,1);arrow(p2,-1);
-                    ctx.font='bold 10px sans-serif';const tw=ctx.measureText(label).width+8,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
-                    ctx.fillStyle='#121c28';ctx.fillRect(mx-tw/2,my-8,tw,16);ctx.fillStyle='#ffd6ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);ctx.restore();
-                    if(item)blueprintState.linearLabelBounds.push({roomId:room.id,item,x:mx-tw/2-4,y:my-14,w:tw+8,h:28});
+                    const mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
+                    labelAt(label,mx,my,{anchor:{x:mx,y:my},color:'#ffd6ff',fill:'#121c28',priority:1,
+                        onPlace:item?box=>blueprintState.linearLabelBounds.push({roomId:room.id,item,...box}):null});
+                    ctx.restore();
                 };
                 const drawLedWallDimension=({from,to,distanceCm,wallLetter})=>{
                     if(!showDimensions)return;
@@ -5517,9 +5587,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for(const p of [p1,p2]){ctx.moveTo(p.x-nx*5,p.y-ny*5);ctx.lineTo(p.x+nx*5,p.y+ny*5);}
                     ctx.stroke();
                     const label=`${wallLetter ? wallLetter+': ' : ''}${distanceCm} см`,mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
-                    ctx.font='bold 10px sans-serif';const tw=ctx.measureText(label).width+8;
-                    ctx.fillStyle='#182a35';ctx.fillRect(mx-tw/2,my-8,tw,16);
-                    ctx.fillStyle='#ffdda1';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my);
+                    labelAt(label,mx,my,{anchor:{x:mx,y:my},priority:3});
                     ctx.restore();
                 };
                 ctx.save();
@@ -5571,32 +5639,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }))??.5;
                     const midX=pts[i].x+(pts[j].x-pts[i].x)*labelT;
                     const midY=pts[i].y+(pts[j].y-pts[i].y)*labelT;
-                    const boxX = midX - tw / 2;
-                    const boxY = midY - 10;
-                    const boxW = tw;
-                    const boxH = 20;
-
-                    ctx.fillStyle = '#1c2730';
-                    ctx.fillRect(boxX, boxY, boxW, boxH);
-                    ctx.strokeStyle = '#456473';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-                    ctx.fillStyle = '#b7e5f2';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(label, midX, midY);
-
-                    blueprintState.wallLabelBounds.push({
-                        wallIdx: i,
-                        roomId: room.id,
-                        x: boxX,
-                        y: boxY,
-                        w: boxW,
-                        h: boxH,
-                        lenCm,
-                        letter: wallLetter
-                    });
+                    const dx=pts[j].x-pts[i].x,dy=pts[j].y-pts[i].y,len=Math.hypot(dx,dy)||1;
+                    labelAt(label,midX-dy/len*18,midY+dx/len*18,{anchor:{x:midX,y:midY},
+                        font:'bold 11px sans-serif',h:20,color:'#b7e5f2',fill:'#1c2730',border:'#456473',priority:0,
+                        onPlace:box=>blueprintState.wallLabelBounds.push({wallIdx:i,roomId:room.id,...box,lenCm,letter:wallLetter})});
                 }
 
                 pts.forEach((p, idx) => {
@@ -5610,11 +5656,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.stroke();
 
                     const cornerLetter = getWallLetterLabel(idx);
-                    ctx.font = 'bold 11px sans-serif';
-                    ctx.fillStyle = isDiagStart ? '#bceeff' : '#94d3e6';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    ctx.fillText(cornerLetter, p.x, p.y - 10);
+                    labelAt(cornerLetter,p.x,p.y-17,{anchor:p,font:'bold 11px sans-serif',h:16,
+                        color:isDiagStart?'#bceeff':'#94d3e6',priority:2,leader:false});
                 });
             }
 
@@ -5661,13 +5704,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }
                     if (isSelectedRoom) {
                         if(showDimensions){
-                        ctx.font = '600 12px sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'bottom';
-                        ctx.fillStyle = '#d6f3ff';
-                        ctx.fillText('R ' + Math.round(item.outerRadiusM * 100) + ' см', 0, -outer - 5);
-                        ctx.textBaseline = 'top';
-                        ctx.fillText('R ' + Math.round(item.innerRadiusM * 100) + ' см', 0, 5);
+                        labelAt('R '+Math.round(item.outerRadiusM*100)+' см',item.x,item.y-outer-16,
+                            {anchor:{x:item.x,y:item.y-outer},color:'#d6f3ff',priority:2});
+                        labelAt('R '+Math.round(item.innerRadiusM*100)+' см',item.x,item.y+16,
+                            {anchor:{x:item.x,y:item.y},color:'#d6f3ff',priority:2,leader:false});
                         const gap = outer - inner;
                         const gapX = Math.cos(Math.PI / 4);
                         const gapY = Math.sin(Math.PI / 4);
@@ -5684,11 +5724,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         mark(inner);
                         mark(outer);
                         ctx.stroke();
-                        ctx.font = '600 12px sans-serif';
-                        ctx.textAlign = 'left';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillStyle = '#f2cf72';
-                        ctx.fillText('Отступ ' + Math.round(gap / blueprintState.pxPerMeter * 100) + ' см', gapX * (inner + outer) / 2 + 8, gapY * (inner + outer) / 2);
+                        const gx=item.x+gapX*(inner+outer)/2,gy=item.y+gapY*(inner+outer)/2;
+                        labelAt('Отступ '+Math.round(gap/blueprintState.pxPerMeter*100)+' см',gx+40,gy+10,
+                            {anchor:{x:gx,y:gy},color:'#f2cf72',priority:3});
                         }
                         for (const [x, color] of [[outer, '#69cce9'], [-inner, '#f2cf72']]) {
                             ctx.beginPath();
@@ -5726,11 +5764,31 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             if(pts.length){
                 const left=Math.min(...pts.map(p=>p.x)),top=Math.min(...pts.map(p=>p.y));
-                ctx.font='600 12px sans-serif';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillStyle=isSelectedRoom?'#d6f3ff':'#8ba4b1';
-                ctx.fillText(room.name,left,top-28);
+                ctx.save();ctx.font='600 12px sans-serif';const half=ctx.measureText(room.name).width/2;ctx.restore();
+                labelAt(room.name,left+half,top-36,{font:'600 12px sans-serif',color:isSelectedRoom?'#d6f3ff':'#8ba4b1',priority:4,leader:false});
             }
             });
             blueprintState.activeRoomId=selectedRoomId;
+            const placedLabels=layoutBlueprintLabels(labels,obstacles,w,h);
+            ctx.save();
+            for(const label of placedLabels){
+                if(!label.leader)continue;
+                const box=label.box,a=label.anchor;
+                const x=Math.max(box.x,Math.min(box.x+box.w,a.x)),y=Math.max(box.y,Math.min(box.y+box.h,a.y));
+                if(Math.hypot(x-a.x,y-a.y)<5)continue;
+                ctx.strokeStyle=label.color;ctx.globalAlpha=.55;ctx.lineWidth=1;
+                ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(x,y);ctx.stroke();
+            }
+            ctx.globalAlpha=1;
+            for(const label of placedLabels){
+                const {x,y,w:lw,h:lh}=label.box;
+                ctx.fillStyle=label.fill;ctx.fillRect(x,y,lw,lh);
+                if(label.border){ctx.strokeStyle=label.border;ctx.lineWidth=1;ctx.strokeRect(x,y,lw,lh);}
+                ctx.font=label.font;ctx.fillStyle=label.color;ctx.textAlign='center';ctx.textBaseline='middle';
+                ctx.fillText(label.text,x+lw/2,y+lh/2);
+                if(label.onPlace)label.onPlace(label.box);
+            }
+            ctx.restore();
             if(blueprintState.tool==='move'&&blueprintState.draggingItemIdx>=0){
                 ctx.save();ctx.strokeStyle='#ff50db';ctx.lineWidth=1.5;ctx.setLineDash([6,3]);
                 blueprintAlignmentGuides(activeBlueprintRoom(),blueprintState.draggingItemIdx).forEach(({from,to})=>{
