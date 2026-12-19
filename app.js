@@ -5293,10 +5293,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function clearBlueprintCanvas() {
+            const room=activeBlueprintRoom();
+            room.lightPattern='none';
+            room.lightLengthCm=0;
+            room.lightHeightCm=0;
+            room.lightShiftXCm=0;
+            room.lightShiftYCm=0;
+            blueprintState.ledStart=null;
+            blueprintState.ledPreview=null;
             blueprintState.items = [];
             blueprintState.diagonals = [];
             blueprintState.selectedDiagonalStartIdx = -1;
             applyBlueprintPreset('rect');
+            renderBlueprintRoomControls();
         }
 
         function blueprintLightLinesLengthCm() {
