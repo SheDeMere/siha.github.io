@@ -1745,3 +1745,45 @@ body.bg-stone-50 {
     #blueprint-page-view .cad-room-row { gap:5px; }
     #blueprint-page-view .cad-room-row .cad-exit { margin-top:6px; min-height:36px; padding:0 6px; }
 }
+#blueprint-page-view .cad-dimension-panel {
+    display:flex; flex-direction:column; gap:7px; padding:10px 8px; margin-bottom:8px;
+    background:#1b2731; border:1px solid #405565; border-radius:7px;
+}
+#blueprint-page-view .cad-dimension-panel .cad-panel-label { padding:0; color:#82d8ef; letter-spacing:.08em; }
+#blueprint-page-view .cad-dimension-panel p,
+#blueprint-page-view .cad-dimension-list p { margin:0; color:#9cb1bf; font-size:11px; line-height:1.4; }
+#blueprint-page-view .cad-dimension-list {
+    display:flex; flex-direction:column; gap:4px; max-height:230px; overflow-y:auto; overscroll-behavior:contain;
+}
+#blueprint-page-view .cad-dimension-room {
+    color:#91a9b8; font-size:10px; font-weight:700; padding:5px 2px 2px; overflow-wrap:anywhere;
+}
+#blueprint-page-view .cad-dimension-entry {
+    display:flex; align-items:center; gap:6px; text-align:left; width:100%; min-height:30px;
+    padding:5px 7px; border:1px solid #405565; border-radius:5px;
+    background:#253541; color:#dfedf4; font-size:11px; font-weight:600; overflow-wrap:anywhere;
+}
+#blueprint-page-view .cad-dimension-entry:hover { background:#304654; border-color:#5791a7; }
+#blueprint-page-view .cad-dimension-indicator { color:#73cde8; flex:none; }
+#blueprint-page-view .cad-dimension-entry.is-hidden { color:#96a9b5; background:#19242c; }
+#blueprint-page-view .cad-dimension-entry.is-hidden .cad-dimension-indicator { color:#8196a3; }
+#blueprint-page-view .cad-selection-filter {
+    display:grid; gap:5px; padding:4px 8px 10px; color:#aabdc8; font-size:11px;
+}
+#blueprint-page-view #bp-selection-filter {
+    width:100%; min-width:0; min-height:34px; padding:0 27px 0 8px !important;
+    color-scheme:dark; color:#e4f2f8 !important; background-color:#16232d !important;
+    border:1px solid #496273 !important; border-radius:6px !important;
+}
+#blueprint-page-view.cad-paper .cad-dimension-panel { background:#eff6fa; border-color:#c4dce7; }
+#blueprint-page-view.cad-paper .cad-dimension-entry { background:#fff; color:#244357; border-color:#b7cbd6; }
+#blueprint-page-view.cad-paper .cad-dimension-entry.is-hidden { background:#e2ebf1; color:#567084; }
+#blueprint-page-view.cad-paper .cad-dimension-panel p,
+#blueprint-page-view.cad-paper .cad-dimension-room,
+#blueprint-page-view.cad-paper .cad-selection-filter { color:#4f6c7d; }
+#blueprint-page-view.cad-paper #bp-selection-filter { color-scheme:light; color:#244357 !important; background-color:#fff !important; }
+@media(max-width:650px) {
+    #blueprint-page-view .cad-dimension-panel { flex:0 0 180px; margin:0 5px 0 0; }
+    #blueprint-page-view .cad-dimension-list { max-height:105px; }
+    #blueprint-page-view .cad-selection-filter { flex:0 0 135px; }
+}
