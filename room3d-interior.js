@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    async function buildWhiteRoom({ B, scene, points, height, openings = [], triangulate, material, box, isClosed }) {
+    async function buildWhiteRoom({ B, scene, points, height, curvedRuns = [], openings = [], triangulate, material, box, isClosed }) {
         const triangles = triangulate(points.flatMap(point => [point.x, point.z]));
         if (!triangles.length) throw new Error('Не удалось построить поверхности. Проверьте контур комнаты.');
 
@@ -85,6 +85,28 @@
         }, 0));
         const windowLights = [];
 
+        // One continuous strip of triangles per arc. The floor and ceiling use
+        // the very same samples, including the final join back to point zero.
+        const curvedEdges=new Set();
+        for(const [first,last] of curvedRuns){
+            const mesh=new B.Mesh('curved-plaster',scene),data=new B.VertexData();
+            data.positions=[];data.indices=[];data.uvs=[];data.normals=[];
+            let length=0;
+            for(let j=first;j<=last;j++){
+                const p=points[j%points.length],n=(j-first)*2;
+                if(j>first){
+                    const prev=points[j-1];
+                    length+=Math.hypot(p.x-prev.x,p.z-prev.z);
+                    curvedEdges.add(j-1);
+                    const quad=[n-2,n-1,n,n,n-1,n+1];
+                    data.indices.push(...(edgeSign>0?quad:quad.reverse()));
+                }
+                data.positions.push(p.x,0,p.z,p.x,height,p.z);
+                data.uvs.push(length,0,length,height);
+            }
+            B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);
+            data.applyToMesh(mesh);mesh.material=wall;mesh.receiveShadows=true;
+        }
         points.forEach((a, i) => {
             const b = points[(i + 1) % points.length];
             const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
@@ -124,6 +146,10 @@
             wash.material = washMaterial;
             coveMeshes.push(wash);
 
+            if(curvedEdges.has(i)){
+                part('skirting',mid,.04,length+.001,.08,.016,.005,skirting);
+                return;
+            }
             const wallOpenings = openings.filter(item => item.wallIdx === i && (item.type === 'window' || item.type === 'door') && length > .3).map(item => {
                 const width = Math.min(Math.max(.15, Number(item.widthCm || (item.type === 'door' ? 90 : 120)) / 100), length - .08);
                 const half = width / 2;

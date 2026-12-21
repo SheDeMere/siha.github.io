@@ -76,6 +76,7 @@
                 <aside class="cad-toolbar" aria-label="Инструменты чертежника">
                     <span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
                         <button type="button" id="bp-tool-move" onclick="setBlueprintTool('move')" class="cad-tool is-active" aria-pressed="true" title="Выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 17 2-7 7-2L4 3Z"/></svg><span>Выбор</span></button>
+                        <button type="button" id="bp-tool-curve" onclick="setBlueprintTool('curve')" class="cad-tool" aria-pressed="false" title="Потяните середину стены или нажмите для ввода прогиба"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 19Q12 -7 22 19"/><circle cx="12" cy="6" r="2" fill="currentColor"/></svg><span>Изгиб стены</span></button>
                         <button type="button" id="bp-tool-add_corner" onclick="setBlueprintTool('add_corner')" class="cad-tool" aria-pressed="false" title="Добавить угол"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16M4 18V5m8-1v8m-4-4h8"/></svg><span>Добавить угол</span></button>
                         <button type="button" id="bp-tool-diagonal" onclick="setBlueprintTool('diagonal')" class="cad-tool" aria-pressed="false" title="Диагональ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4M4 12V4h8M12 20h8v-8"/></svg><span>Диагональ</span></button>
                         <button type="button" id="bp-tool-gx53" onclick="setBlueprintTool('gx53')" class="cad-tool" aria-pressed="false" title="GX53"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></svg><span>GX53</span></button>
@@ -1257,7 +1258,7 @@
 <!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
     <script src="room3d-power.js?v=2"></script>
     <script src="room3d-controls.js?v=4"></script>
-    <script src="room3d-interior.js?v=12"></script>
+    <script src="room3d-interior.js?v=13"></script>
     <script>
       // Mail.ru public links are resolved through the free Vercel proxy.
       window.SIHA_MAIL_PROXY_BASE = 'https://siha-repo-giosxr21k-shedemeres-projects.vercel.app';
@@ -1270,10 +1271,10 @@
     </script>
     <script src="sketch-geometry.js?v=67"></script>
     <script src="sketch-ink.js"></script>
-    <script src="sketch-project.js?v=70"></script>
+    <script src="sketch-project.js?v=71"></script>
     <script src="sketch.js?v=68"></script>
     <link rel="stylesheet" href="sketch.css?v=68">
-    <script src="app.js?v=20261219-70"></script>
+    <script src="app.js?v=20261219-71"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261217-40"></script>

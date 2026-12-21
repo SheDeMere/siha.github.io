@@ -198,3 +198,143 @@ const SketchCAD=(()=>{
   }
   return {draw,outline};
 })();
+
+// Circular walls use the same signed sweep convention as Smart Sketch.
+const WallCurve=(()=>{
+  const G=SketchGeometry;
+  const ends=(room,i)=>[room.vertices[i],room.vertices[(i+1)%room.vertices.length]];
+  function edge(room,i){
+    const g=SketchProject.graph(),f=g.faces[room.smart.index];
+    return [f[i],f[(i+1)%f.length]];
+  }
+  function sweep(room,i){
+    return room.smart?G.sweep(SketchProject.graph(),...edge(room,i)):room.vertices[i].arcSweep||0;
+  }
+  function data(room,i){
+    const [a,b]=ends(room,i),t=sweep(room,i),len=G.dist(a,b),mid=G.mix(a,b,.5);
+    const sign=Math.sign(room.vertices.reduce((s,p,j)=>s+G.cross(p,ends(room,j)[1]),0))||1;
+    const cm=100/blueprintState.pxPerMeter;
+    return {room,i,a,b,mid,t,len,sign,cm,handle:G.along(a,b,t,.5),
+      nx:sign*(b.y-a.y)/len,ny:sign*(a.x-b.x)/len,
+      rise:sign*len*cm*Math.tan(t/4)/2};
+  }
+  function length(room,i){
+    const [a,b]=ends(room,i),t=sweep(room,i);
+    return t?G.circle(a,b,t).r*Math.abs(t):G.dist(a,b);
+  }
+  function contour(room){
+    const points=[],indices=[];
+    room.vertices.forEach((a,i)=>{
+      const b=ends(room,i)[1],t=sweep(room,i);
+      indices.push(points.length);
+      points.push(a);
+      if(!t)return;
+      const radius=G.circle(a,b,t).r/blueprintState.pxPerMeter;
+      const n=Math.min(128,Math.ceil(Math.abs(t)/Math.min(.06,Math.sqrt(.008/radius))));
+      for(let j=1;j<n;j++)points.push(G.along(a,b,t,j/n));
+    });
+    return {points,indices};
+  }
+  function outline(ctx,room){
+    room.vertices.forEach((a,i)=>{
+      const b=ends(room,i)[1],t=sweep(room,i);
+      if(!t)return ctx.lineTo(b.x,b.y);
+      const {c,r,start}=G.circle(a,b,t);ctx.arc(c.x,c.y,r,start,start+t,t<0);
+    });
+  }
+  function write(room,i,t){
+    if(room.smart){
+      const [a,b]=edge(room,i),arcs=SketchProject.graph().arcs,k=G.key(a,b);
+      if(t)arcs[k]=a<b?t:-t;else delete arcs[k];
+    }else if(t)room.vertices[i].arcSweep=t;
+    else delete room.vertices[i].arcSweep;
+  }
+  function apply(d,value){
+    const {room,i,cm,len,sign}=d;
+    if(!Number.isFinite(value)||Math.abs(value)>len*cm/2+1e-7)return 'Максимальный прогиб — '+(Math.floor(len*cm*50)/100)+' см.';
+    const t=sign*4*Math.atan(2*value/(len*cm));
+    const previous=sweep(room,i);
+    if(Math.abs(t-previous)<1e-10)return '';
+    const affected=[[room,i]];
+    if(room.smart){
+      const g=SketchProject.graph(),[a,b]=edge(room,i);
+      if(g.locks.some(c=>c.ids.includes(a)&&c.ids.includes(b)))return 'Сначала снимите фиксацию этой стены.';
+      for(const other of blueprintState.rooms){
+        if(!other.smart||other===room)continue;
+        const j=other.vertices.findIndex((_,k)=>G.key(...edge(other,k))===G.key(a,b));
+        if(j>=0)affected.push([other,j]);
+      }
+    }
+    if(t&&affected.some(([r,j])=>r.items.some(it=>['window','door'].includes(it.type)&&it.wallIdx===j)))return 'Сначала переместите окно или дверь на прямую стену.';
+    write(room,i,t);
+    let error='';
+    if(room.smart)error=SketchValidator.check(SketchProject.graph());
+    else{
+      const p=contour(room).points;
+      for(let j=0;j<p.length&&!error;j++)for(let k=j+2;k<p.length;k++){
+        if(j===0&&k===p.length-1)continue;
+        if(G.intersect(p[j],p[(j+1)%p.length],p[k],p[(k+1)%p.length])){error='Изгиб пересекает другую стену.';break}
+      }
+    }
+    if(error){write(room,i,previous);return error}
+    return '';
+  }
+  function draw(ctx,room){
+    ctx.save();
+    room.vertices.forEach((_,i)=>{
+      const d=data(room,i),p=d.handle;
+      if(d.t){
+        ctx.strokeStyle='#88b7c8';ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();
+        ctx.moveTo(d.a.x,d.a.y);ctx.lineTo(d.b.x,d.b.y);ctx.moveTo(d.mid.x,d.mid.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);
+      }
+      ctx.fillStyle='#ffbf47';ctx.strokeStyle='#192532';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,8,0,7);ctx.fill();ctx.stroke();
+      const text=+Math.abs(d.rise).toFixed(2)+' см';
+      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      const x=p.x+d.nx*32,y=p.y+d.ny*32,w=ctx.measureText(text).width+12;
+      ctx.fillStyle='#182a35';ctx.fillRect(x-w/2,y-10,w,20);ctx.fillStyle='#ffce79';ctx.fillText(text,x,y);
+    });
+    ctx.restore();
+  }
+  function edit(d){
+    const dlg=document.createElement('dialog');dlg.className='ss-edit';
+    dlg.innerHTML='<form><strong>Изогнутая стена</strong><label>Прогиб, см <input inputmode="decimal" required></label><label><input type="radio" name="side" value="in"> Внутрь</label><label><input type="radio" name="side" value="out"> Наружу</label><p></p><button type="button">Отмена</button> <button type="button">Выпрямить</button> <button class="ss-primary">Применить</button></form>';
+    const input=dlg.querySelector('input'),form=dlg.querySelector('form');
+    input.value=+Math.abs(d.rise).toFixed(4);form.elements.side.value=d.rise<0?'in':'out';
+    function save(v){
+      const error=apply(d,v);if(error){dlg.querySelector('p').textContent=error;return}
+      if(d.room.smart&&Math.abs(d.rise-v)>1e-5)SketchProject.graph().approximate=true;
+      dlg.close();drawBlueprintCanvas();
+    }
+    const buttons=dlg.querySelectorAll('button');buttons[0].onclick=()=>dlg.close();buttons[1].onclick=()=>save(0);
+    form.onsubmit=e=>{e.preventDefault();const n=input.value.trim().replace(',','.');
+      if(!/^\d+(\.\d+)?$/.test(n)){dlg.querySelector('p').textContent='Введите прогиб в сантиметрах.';return}
+      save(Number(n)*(form.elements.side.value==='in'?-1:1))};
+    document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();input.select();
+  }
+  let drag=null;
+  function down(p){
+    const r=activeBlueprintRoom(),d=r.vertices.map((_,i)=>data(r,i)).sort((a,b)=>G.dist(a.handle,p)-G.dist(b.handle,p))[0];
+    if(!d||G.dist(d.handle,p)>24){showToast('Потяните жёлтую точку или нажмите на неё для ввода прогиба');return}
+    drag={d,p};
+  }
+  function move(p){
+    if(!drag)return;
+    const {d,p:start}=drag;
+    if(!drag.moved&&G.dist(p,start)<4)return;
+    drag.moved=true;
+    const rise=d.rise+((p.x-start.x)*d.nx+(p.y-start.y)*d.ny)*d.cm;
+    const max=d.len*d.cm/2;
+    drag.error=apply(d,Math.max(-max,Math.min(max,Math.round(rise*10)/10)));
+    if(!drag.error)drawBlueprintCanvas();
+  }
+  function up(cancel=false){
+    if(!drag)return false;
+    const {d,moved,error}=drag;drag=null;
+    if(cancel||error){write(d.room,d.i,d.t);if(error)showToast(error);drawBlueprintCanvas()}
+    else if(!moved)edit(d);
+    else if(d.room.smart){SketchProject.graph().approximate=true;drawBlueprintCanvas()}
+    return true;
+  }
+  return {sweep,contour,outline,data,length,apply,edit,draw,down,move,up,get dragging(){return !!drag}};
+})();
+
