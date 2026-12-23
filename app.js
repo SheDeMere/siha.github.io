@@ -4220,7 +4220,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if(pattern==='double'){rect(.15,.16,.58,.68);rect(.42,.32,.85,.84);}
             if(pattern==='cross'){add(.2,.5,.8,.5);add(.5,.2,.5,.8);}
             if(pattern==='triangle'){add(.5,.18,.15,.78);add(.15,.78,.85,.78);add(.85,.78,.5,.18);}
-            if(pattern==='diamond'){add(.5,.15,.85,.5);add(.85,.5,.5,.85);add(.5,.85,.15,.5);add(.15,.5,.5,.15);}
+            if(pattern==='diamond'||pattern==='double_diamond'){
+                const diamond=(x,y,radius)=>{
+                    add(x,y-radius,x+radius,y);
+                    add(x+radius,y,x,y+radius);
+                    add(x,y+radius,x-radius,y);
+                    add(x-radius,y,x,y-radius);
+                };
+                if(pattern==='diamond')diamond(.5,.5,.35);
+                else {
+                    diamond(.43,.36,.25);
+                    diamond(.57,.64,.25);
+                }
+            }
             if(pattern==='zigzag'){add(.12,.7,.32,.3);add(.32,.3,.5,.7);add(.5,.7,.68,.3);add(.68,.3,.88,.7);}
             if(pattern==='triple'){add(.16,.3,.84,.3);add(.16,.5,.84,.5);add(.16,.7,.84,.7);}
             if(pattern==='broken_frame'){
@@ -4534,7 +4546,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         <option value="parallel">Две линии</option><option value="triple">Три линии</option>
                         <option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option>
                         <option value="cross">Пересечение</option><option value="triangle">Треугольник</option>
-                        <option value="diamond">Ромб</option><option value="hexagon">Шестиугольник</option>
+                        <option value="diamond">Ромб</option><option value="double_diamond">Двойной ромб</option><option value="hexagon">Шестиугольник</option>
                         <option value="zigzag">Зигзаг</option><option value="broken_frame">Разорванная рамка</option><option value="corners">Встречные уголки</option><option value="nested_corners">Вложенные уголки</option><option value="staggered">Смещённые линии</option>
                     </select>
                 </label>
