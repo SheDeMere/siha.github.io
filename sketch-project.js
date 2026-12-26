@@ -491,6 +491,35 @@ const CeilingStep=(()=>{
         if(settings.width<20||settings.length<20||!applySettings(room,settings))return false;
         sync(room);drawBlueprintCanvas();return true;
     }
+    function ringGap(layout){
+        if(layout.rings.length!==2)return null;
+        const [a,b]=layout.rings;
+        const dx=b.center.x-a.center.x,dy=b.center.y-a.center.y;
+        const length=Math.hypot(dx,dy);
+        if(length<=a.radius+b.radius)return null;
+        const ux=dx/length,uy=dy/length;
+        return {
+            from:{x:a.center.x+a.radius*ux,y:a.center.y+a.radius*uy},
+            to:{x:b.center.x-b.radius*ux,y:b.center.y-b.radius*uy},
+            distanceCm:Math.round((length-a.radius-b.radius)/blueprintState.pxPerMeter*1000)/10,
+            pair:[a.center,b.center],wallLetter:'Между кольцами'
+        };
+    }
+    function moveRing(ring,axes,dx,dy){
+        const trial={...ring,x:ring.x+dx,y:ring.y+dy};
+        if(ring.ceilingStepReference){
+            const offset=axes.projectDelta(dx,dy),cmPerPx=100/blueprintState.pxPerMeter;
+            trial.stepOffsetX=(ring.stepOffsetX||0)+offset.x*cmPerPx;
+            trial.stepOffsetY=(ring.stepOffsetY||0)+offset.y*cmPerPx;
+        }
+        return trial;
+    }
+    function placeRings(room,layout,moves){
+        const next=geometry({...room,items:room.items.map(item=>moves.get(item)||item)});
+        if(!next||layout.rings.some(({center})=>!next.rings.some(r=>r.center===(moves.get(center)||center))))return false;
+        for(const [ring,trial] of moves)Object.assign(ring,trial);
+        return true;
+    }
     function adjustOffset(room,dimension,targetCm){
         const layout=geometry(room);
         if(!layout||!Number.isFinite(targetCm)||targetCm<0)return false;
@@ -498,6 +527,15 @@ const CeilingStep=(()=>{
         const scale=blueprintState.pxPerMeter/100;
         const currentCm=SketchGeometry.dist(dimension.from,dimension.to)/scale;
         const delta=targetCm-currentCm;
+        if(dimension.pair){
+            if(targetCm<=0||!dimension.pair.every(ring=>layout.rings.some(r=>r.center===ring)))return false;
+            const [a,b]=dimension.pair;
+            const length=SketchGeometry.dist(a,b);
+            if(!length)return false;
+            const factor=delta*scale/(2*length);
+            const dx=(b.x-a.x)*factor,dy=(b.y-a.y)*factor;
+            return placeRings(room,layout,new Map([[a,moveRing(a,axes,-dx,-dy)],[b,moveRing(b,axes,dx,dy)]]));
+        }
         const horizontal=dimension.side==='left'||dimension.side==='right';
         const sign=dimension.side==='left'||dimension.side==='top'?1:-1;
         if(!dimension.ring){
@@ -518,17 +556,10 @@ const CeilingStep=(()=>{
         const ring=dimension.ring;
         if(!layout.rings.some(candidate=>candidate.center===ring))return false;
         const local=axes.toLocal(ring);
-        const shiftX=horizontal?sign*delta:0,shiftY=horizontal?0:sign*delta;
-        const trial={...ring,...axes.toWorld({x:local.x+shiftX*scale,y:local.y+shiftY*scale})};
-        if(ring.ceilingStepReference){
-            trial.stepOffsetX=(ring.stepOffsetX||0)+shiftX;
-            trial.stepOffsetY=(ring.stepOffsetY||0)+shiftY;
-        }
-        const next=geometry({...room,items:room.items.map(item=>item===ring?trial:item)});
-        if(!next||!next.rings.some(candidate=>candidate.center===trial)||
-            layout.rings.some(candidate=>candidate.center!==ring&&!next.rings.some(other=>other.center===candidate.center)))return false;
-        Object.assign(ring,trial);
-        return true;
+        const x=local.x+(horizontal?sign*delta*scale:0);
+        const y=local.y+(horizontal?0:sign*delta*scale);
+        const position=axes.toWorld({x,y});
+        return placeRings(room,layout,new Map([[ring,moveRing(ring,axes,position.x-ring.x,position.y-ring.y)]]));
     }
     function editOffset(room,dimension){
         const overlay=document.createElement('div');
@@ -537,6 +568,9 @@ const CeilingStep=(()=>{
         const form=overlay.querySelector('form'),input=form.querySelector('input'),status=form.querySelector('p');
         input.value=String(dimension.distanceCm).replace('.',',');
         const close=()=>overlay.remove();
+        const title=dimension.pair?'Расстояние между кольцами':'Отступ';
+        form.setAttribute('aria-label',title);
+        form.querySelector('label').textContent=title;
         form.querySelector('button[type=button]').onclick=close;
         overlay.onclick=e=>{if(e.target===overlay)close();};
         form.onkeydown=e=>{if(e.key==='Escape')close();};
@@ -577,6 +611,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,applyReference,handles,offsets,resize,editOffset,isLower,splitLines};
+    return {geometry,sync,update,to3d,applyReference,handles,offsets,resize,ringGap,editOffset,isLower,splitLines};
 })();
 

@@ -5841,7 +5841,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(d=>drawLedWallDimension(d,'offset:'+id,'Отступ LED '+d.wallLetter));
                 });
                 room.items.filter(item=>item.type==='track').forEach(item=>{const [a,b]=blueprintTrackEnds(item),length=Math.round(blueprintTrackLengthM(item)*1000)/10+' см';drawLedCadDimension(a,b,length,1,item,'length:'+blueprintDimensionItemId(item),'Трек · '+length);});
-                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room,tier).forEach(d=>drawLedWallDimension({...d,offsetEditor:d.ring?d:null},d.dimensionKey,d.dimensionTitle));
+                if(isSelectedRoom&&showDimensions){
+                    blueprintRingDimensions(room,tier).forEach(d=>drawLedWallDimension({...d,offsetEditor:d.ring?d:null},d.dimensionKey,d.dimensionTitle));
+                    const gap=tier&&CeilingStep.ringGap(tier);
+                    if(gap)drawLedWallDimension({...gap,offsetEditor:gap},'ceiling-ring-gap','Между кольцами');
+                }
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
                     for (const handle of blueprintLedResizeHandles(room, ledSegmentsForPlan)) {
