@@ -4390,14 +4390,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             });
             return guides;
         }
-        function blueprintRingDimensions(room){
+        function blueprintRingDimensions(room,tier=null){
             const rings=(room.items||[]).filter(item=>item.type==='ceiling_ring');
             const ppm=blueprintState.pxPerMeter,result=[];
             rings.forEach((ring,index)=>{
                 const ringId=blueprintDimensionItemId(ring);
-                const r=ring.outerRadiusM*ppm,x=ring.x,y=ring.y;
-                const axes=[[{x:x-r,y},{x:x+r,y}],[{x,y:y-r},{x,y:y+r}]];
-                blueprintLedWallDimensions(room,axes).forEach(dimension=>{
+                const r=ring.outerRadiusM*ppm;
+                const frameAxes=tier?.rings.some(candidate=>candidate.center===ring)?tier.box.axes:null;
+                const center=frameAxes?frameAxes.toLocal(ring):ring;
+                const {x,y}=center;
+                const segments=[[{x:x-r,y},{x:x+r,y}],[{x,y:y-r},{x,y:y+r}]];
+                const boundary=frameAxes?{vertices:tier.frame.map(frameAxes.toLocal)}:room;
+                const offsets=blueprintLedWallDimensions(boundary,segments);
+                offsets.forEach(offset=>{
+                    const dimension=frameAxes?{...offset,from:frameAxes.toWorld(offset.from),to:frameAxes.toWorld(offset.to)}:offset;
                     const {from,to}=dimension,dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
                     const ux=len?dx/len:0,uy=len?dy/len:0;
                     const blocked=rings.some(other=>{
@@ -4408,8 +4414,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         return t+reach>0&&t-reach<len;
                     });
                     if(!blocked){
-                        const wall=room.vertices.findIndex((a,i)=>{const b=room.vertices[(i+1)%room.vertices.length];return distToSegment(to.x,to.y,a.x,a.y,b.x,b.y)<1e-4;});
-                        result.push({...dimension,wallLetter:wall>=0?getWallLetterLabel(wall):'До стены',dimensionKey:'ring-wall:'+ringId+':'+dimension.side,dimensionTitle:'Круг '+(index+1)+' · отступ'});
+                        const wall=frameAxes?-1:room.vertices.findIndex((a,i)=>{const b=room.vertices[(i+1)%room.vertices.length];return distToSegment(to.x,to.y,a.x,a.y,b.x,b.y)<1e-4;});
+                        const wallLetter=frameAxes?'До уровня':wall>=0?getWallLetterLabel(wall):'До стены';
+                        result.push({...dimension,wallLetter,dimensionKey:'ring-wall:'+ringId+':'+dimension.side,dimensionTitle:'Круг '+(index+1)+' · отступ'});
                     }
                 });
             });
@@ -5809,9 +5816,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             }
                             ctx.restore();
                         }
-                        const vertices=WallCurve.contour(room).points;
-                        const frameSegments=tier.frame.map((p,i)=>[p,tier.frame[(i+1)%tier.frame.length]]);
-                        blueprintLedWallDimensions({vertices},frameSegments).forEach(d=>drawLedWallDimension({...d,wallLetter:'Уровень'},'ceiling-step:'+d.side,'Отступ уровня'));
+                        CeilingStep.offsets(room,tier).forEach(d=>drawLedWallDimension({...d,wallLetter:'Уровень'},'ceiling-step:'+d.side,'Отступ уровня'));
                     }
                 }
                 if(isSelectedRoom)for(const dimension of blueprintLampDimensions(room)){
@@ -5834,7 +5839,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(d=>drawLedWallDimension(d,'offset:'+id,'Отступ LED '+d.wallLetter));
                 });
                 room.items.filter(item=>item.type==='track').forEach(item=>{const [a,b]=blueprintTrackEnds(item),length=Math.round(blueprintTrackLengthM(item)*1000)/10+' см';drawLedCadDimension(a,b,length,1,item,'length:'+blueprintDimensionItemId(item),'Трек · '+length);});
-                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room).forEach(d=>drawLedWallDimension(d,d.dimensionKey,d.dimensionTitle));
+                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room,tier).forEach(d=>drawLedWallDimension(d,d.dimensionKey,d.dimensionTitle));
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
                     for (const handle of blueprintLedResizeHandles(room, ledSegmentsForPlan)) {

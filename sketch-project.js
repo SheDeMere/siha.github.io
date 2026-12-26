@@ -342,23 +342,43 @@ const WallCurve=(()=>{
 // The room perimeter and rings sit lower than the rounded central field.
 const CeilingStep=(()=>{
     const defaults={enabled:false,width:0,length:0,drop:15,radius:25,light:true,rings:0,tone:'warm'};
+    function roomAxes(room){
+        let longest=0,angle=0;
+        room.vertices.forEach((a,i)=>{
+            if(WallCurve.sweep(room,i))return;
+            const b=room.vertices[(i+1)%room.vertices.length],length=SketchGeometry.dist(a,b);
+            if(length<=longest)return;
+            longest=length;
+            angle=Math.atan2(b.y-a.y,b.x-a.x);
+        });
+        // Keep width associated with the more horizontal room axis.
+        angle-=Math.round(angle/(Math.PI/2))*Math.PI/2;
+        const cos=Math.cos(angle),sin=Math.sin(angle);
+        const origin=room.vertices[0];
+        return {
+            toLocal(p){const x=p.x-origin.x,y=p.y-origin.y;return {x:x*cos+y*sin,y:-x*sin+y*cos};},
+            toWorld(p){return {x:origin.x+p.x*cos-p.y*sin,y:origin.y+p.x*sin+p.y*cos};},
+            projectDelta(dx,dy){return {x:dx*cos+dy*sin,y:-dx*sin+dy*cos};}
+        };
+    }
     function geometry(room,settings=room.ceilingStep){
         if(!settings?.enabled)return null;
         const boundary=WallCurve.contour(room).points;
-        const xs=boundary.map(p=>p.x),ys=boundary.map(p=>p.y);
+        const axes=roomAxes(room),localBoundary=boundary.map(axes.toLocal);
+        const xs=localBoundary.map(p=>p.x),ys=localBoundary.map(p=>p.y);
         const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
         const scale=blueprintState.pxPerMeter/100;
         const width=(settings.width||((right-left)/scale)*.7)*scale;
         const length=(settings.length||((bottom-top)/scale)*.85)*scale;
         const radius=Math.min(Math.max(0,settings.radius)*scale,width/2,length/2);
-        const x=(left+right-width)/2+(settings.shiftX||0)*scale;
-        const y=(top+bottom-length)/2+(settings.shiftY||0)*scale;
+        const x=(left+right-width)/2;
+        const y=(top+bottom-length)/2;
         const frame=[];
         for(const [cx,cy,start] of [[x+width-radius,y+radius,-Math.PI/2],[x+width-radius,y+length-radius,0],[x+radius,y+length-radius,Math.PI/2],[x+radius,y+radius,Math.PI]]){
             const count=radius>0?10:0;
             for(let i=0;i<=count;i++){
                 const a=start+(count?i/count:0)*Math.PI/2;
-                const point={x:cx+radius*Math.cos(a),y:cy+radius*Math.sin(a)};
+                const point=axes.toWorld({x:cx+radius*Math.cos(a),y:cy+radius*Math.sin(a)});
                 if(!frame.length||SketchGeometry.dist(point,frame.at(-1))>1e-6)frame.push(point);
             }
         }
@@ -376,7 +396,7 @@ const CeilingStep=(()=>{
             const circle=r=>Array.from({length:128},(_,i)=>({x:ring.x+r*Math.cos(i*Math.PI/64),y:ring.y+r*Math.sin(i*Math.PI/64)}));
             rings.push({center:ring,radius:outer,outer:circle(outer),inner:circle(inner)});
         }
-        return {frame,rings,box:{x,y,width,length},drop:Math.min(.6,Math.max(.03,settings.drop/100||.15)),light:settings.light!==false};
+        return {frame,rings,box:{x,y,width,length,axes},drop:Math.min(.6,Math.max(.03,settings.drop/100||.15)),light:settings.light!==false};
     }
     function sync(room){
         const form=document.getElementById('bp-ceiling-step-form');
@@ -410,9 +430,8 @@ const CeilingStep=(()=>{
         if(!settings.enabled){room.ceilingStep=settings;return true;}
         const layout=geometry(room,settings);
         if(!layout)return false;
-        const xs=layout.frame.map(p=>p.x),ys=layout.frame.map(p=>p.y);
-        const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
-        const width=right-left,length=bottom-top,ppm=blueprintState.pxPerMeter;
+        const {x:left,y:top,width,length,axes}=layout.box;
+        const ppm=blueprintState.pxPerMeter;
         const vertical=length>=width;
         const radius=Math.min(width,length,Math.max(width,length)*.68)*.28/ppm;
         const positions=settings.rings===1?[.5]:settings.rings===2?[.24,.76]:[];
@@ -420,7 +439,7 @@ const CeilingStep=(()=>{
         const rings=positions.map((t,i)=>({
             ...oldRings[i],
             type:'ceiling_ring',ceilingStepReference:true,
-            x:left+width*(vertical ? .5 : t),y:top+length*(vertical ? t : .5),
+            ...axes.toWorld({x:left+width*(vertical ? .5 : t),y:top+length*(vertical ? t : .5)}),
             outerRadiusM:radius,innerRadiusM:radius*.6
         }));
         const items=room.items.filter(item=>!item.ceilingStepReference).concat(rings);
@@ -442,13 +461,20 @@ const CeilingStep=(()=>{
         return [
             {x,y:y+length/2,side:'left'},{x:x+width,y:y+length/2,side:'right'},
             {x:x+width/2,y,side:'top'},{x:x+width/2,y:y+length,side:'bottom'}
-        ];
+        ].map(p=>({...box.axes.toWorld(p),side:p.side}));
+    }
+    function offsets(room,layout){
+        const {axes}=layout.box;
+        const vertices=WallCurve.contour(room).points.map(axes.toLocal);
+        const segments=layout.frame.map((p,i)=>[axes.toLocal(p),axes.toLocal(layout.frame[(i+1)%layout.frame.length])]);
+        return blueprintLedWallDimensions({vertices},segments).map(d=>({...d,from:axes.toWorld(d.from),to:axes.toWorld(d.to)}));
     }
     function resize(room,start,side,dx,dy){
         const scale=100/blueprintState.pxPerMeter;
         const sign=side==='left'||side==='top'?-1:1;
         const horizontal=side==='left'||side==='right';
-        const delta=(horizontal?dx:dy)*scale;
+        const local=start.box.axes.projectDelta(dx,dy);
+        const delta=(horizontal?local.x:local.y)*scale;
         const current=room.ceilingStep;
         const settings={...defaults,...current,...start.settings};
         settings.rings=room.items.filter(item=>item.ceilingStepReference).length;
@@ -486,6 +512,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,applyReference,handles,resize,isLower,splitLines};
+    return {geometry,sync,update,to3d,applyReference,handles,offsets,resize,isLower,splitLines};
 })();
 
