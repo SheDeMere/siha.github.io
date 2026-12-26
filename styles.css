@@ -1804,3 +1804,11 @@ body.bg-stone-50 {
 #blueprint-page-view .cad-library-actions {
     display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;
 }
+#blueprint-page-view #bp-ceiling-step-form label:has(input[type=checkbox]) {
+    display:flex; align-items:center; justify-content:space-between;
+}
+#blueprint-page-view #bp-ceiling-step-form input[type=checkbox] {
+    width:22px; height:22px; min-height:22px; padding:0; accent-color:#70ebc4;
+}
+#bp-ceiling-step-form button { width:100%; margin-top:6px; }
+#room3d-step-option[hidden] { display:none; }

@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    async function buildWhiteRoom({ B, scene, points, height, curvedRuns = [], openings = [], triangulate, material, box, isClosed }) {
+    async function buildWhiteRoom({ B, scene, points, height, tier = null, curvedRuns = [], openings = [], triangulate, material, box, isClosed }) {
         const triangles = triangulate(points.flatMap(point => [point.x, point.z]));
         if (!triangles.length) throw new Error('Не удалось построить поверхности. Проверьте контур комнаты.');
 
@@ -33,18 +33,29 @@
         floor.clearCoat.intensity = .2;
         floor.backFaceCulling = false;
 
-        function horizontalSurface(name, y, surface, up) {
+        const plaster={
+            color:wall.albedoTexture,
+            bump:wall.bumpTexture||new B.Texture('textures/wall-normal.jpg',scene)
+        };
+        plaster.bump.level=.42;
+        const lower=tier?height-tier.drop:height;
+        const stepLightMeshes=[];
+        function horizontalSurface(name, y, surface, up, outline=points, holes=[]) {
+            const vertices=[...outline,...holes.flat()];
+            let offset=outline.length;
+            const starts=holes.map(h=>{const start=offset;offset+=h.length;return start;});
+            const indices=holes.length||outline!==points?triangulate(vertices.flatMap(p=>[p.x,p.z]),starts,2):triangles;
             const mesh = new B.Mesh(name, scene);
             const data = new B.VertexData();
-            data.positions = points.flatMap(point => [point.x, y, point.z]);
+            data.positions = vertices.flatMap(point => [point.x, y, point.z]);
             data.indices = [];
-            for (let i = 0; i < triangles.length; i += 3) {
-                const [a, b, c] = triangles.slice(i, i + 3);
-                const p = points[a], q = points[b], r = points[c];
+            for (let i = 0; i < indices.length; i += 3) {
+                const [a, b, c] = indices.slice(i, i + 3);
+                const p = vertices[a], q = vertices[b], r = vertices[c];
                 const cross = (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
                 data.indices.push(a, ...((cross > 0) === up ? [b, c] : [c, b]));
             }
-            data.uvs = points.flatMap(point => [point.x / 4, point.z / 4]);
+            data.uvs = vertices.flatMap(point => [point.x / 4, point.z / 4]);
             data.normals = [];
             B.VertexData.ComputeNormals(data.positions, data.indices, data.normals);
             data.applyToMesh(mesh);
@@ -52,7 +63,41 @@
             return mesh;
         }
         const floorMesh = horizontalSurface('white-room-floor', 0, floor, true);
-        horizontalSurface('white-room-ceiling', height, ceiling, false);
+        if(!tier)horizontalSurface('white-room-ceiling',height,ceiling,false);
+        else{
+            horizontalSurface('lower-ceiling-border',lower,ceiling,false,points,[tier.frame]);
+            horizontalSurface('white-room-ceiling',height,ceiling,false,tier.frame,tier.rings.map(r=>r.outer));
+            for(const ring of tier.rings){
+                horizontalSurface('lower-ceiling-ring',lower,ceiling,false,ring.outer,[ring.inner]);
+                horizontalSurface('upper-ceiling-circle',height,ceiling,false,ring.inner);
+            }
+            const light=material('ceiling-step-led','#ffe6bd',.8);
+            light.unlit=true;light.backFaceCulling=false;
+            light.emissiveColor=B.Color3.FromHexString('#ffd393').scale(1.3);
+            function rim(name,loop,bottom,top,surface){
+                const mesh=new B.Mesh(name,scene),data=new B.VertexData();
+                data.positions=[];data.indices=[];data.normals=[];data.uvs=[];
+                for(let i=0;i<loop.length;i++){
+                    const {x,z}=loop[i],j=i*2,k=((i+1)%loop.length)*2;
+                    data.positions.push(x,bottom,z,x,top,z);
+                    data.indices.push(j,j+1,k,k,j+1,k+1);
+                    data.uvs.push(i/loop.length,0,i/loop.length,1);
+                }
+                B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);
+                data.applyToMesh(mesh);mesh.material=surface;return mesh;
+            }
+            for(const loop of [tier.frame,...tier.rings.flatMap(r=>[r.outer,r.inner])]){
+                rim('ceiling-step-riser',loop,lower,height,ceiling);
+                const sign=tier.rings.some(r=>r.outer===loop)?-1:1;
+                const lightLoop=loop.map((p,i)=>{
+                    const a=loop[(i+loop.length-1)%loop.length],b=loop[(i+1)%loop.length];
+                    const len=Math.hypot(b.x-a.x,b.z-a.z)||1;
+                    return {x:p.x-sign*(b.z-a.z)*.0015/len,z:p.z+sign*(b.x-a.x)*.0015/len};
+                });
+                const diffuser=rim('ceiling-step-light',lightLoop,lower+.005,lower+.018,light);
+                diffuser.setEnabled(tier.light);stepLightMeshes.push(diffuser);
+            }
+        }
         floorMesh.receiveShadows = true;
 
         const skirting = material('painted-skirting', '#f0efec', .72);
@@ -125,15 +170,15 @@
                 if(y-h/2<=.001)part('skirting', along, .04, w, .08, .016, .005, skirting);
             };
             const mid = length / 2;
-            shadowGapMeshes.push(part('shadow-gap', mid, height - .023, length, .047, .017, .006, recess));
-            coveMeshes.push(part('cove-diffuser', mid, height - .0065, length, .013, .016, .008, cove));
+            shadowGapMeshes.push(part('shadow-gap', mid, lower - .023, length, .047, .017, .006, recess));
+            coveMeshes.push(part('cove-diffuser', mid, lower - .0065, length, .013, .016, .008, cove));
 
             const wash = new B.Mesh('cove-reflected-light', scene);
             const washData = new B.VertexData();
             const stops = [[.013, .75], [.07, .51], [.16, .23], [.34, .065], [.65, 0]];
             washData.positions = stops.flatMap(([depth]) => {
-                const left = at(0, height - depth, .002);
-                const right = at(length, height - depth, .002);
+                const left = at(0, lower - depth, .002);
+                const right = at(length, lower - depth, .002);
                 return [left.x, left.y, left.z, right.x, right.y, right.z];
             });
             washData.colors = stops.flatMap(([, alpha]) => [1, 1, 1, alpha, 1, 1, 1, alpha]);
@@ -209,6 +254,14 @@
 
         return {
             ceiling,
+            stepLightMeshes,
+            setStepLight(enabled){for(const mesh of stepLightMeshes)mesh.setEnabled(enabled);},
+            setWallFinish(finishName,color){
+                wall.albedoColor.copyFrom(color);
+                wall.albedoTexture=finishName==='smooth'?null:plaster.color;
+                wall.bumpTexture=finishName==='smooth'?null:plaster.bump;
+                wall.roughness=finishName==='smooth'?.65:.87;
+            },
             contourLightMeshes: coveMeshes.filter(mesh=>mesh.material===cove),
             setDaylight(day) {
                 for (const light of windowLights) light.intensity = day ? 2.8 : 0;

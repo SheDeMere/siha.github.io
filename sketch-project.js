@@ -338,3 +338,123 @@ const WallCurve=(()=>{
   return {sweep,contour,outline,data,length,apply,edit,draw,down,move,up,get dragging(){return !!drag}};
 })();
 
+
+// The room perimeter and rings sit lower than the rounded central field.
+const CeilingStep=(()=>{
+    const defaults={enabled:false,width:0,length:0,drop:15,radius:25,light:true};
+    function geometry(room,settings=room.ceilingStep){
+        if(!settings?.enabled)return null;
+        const boundary=WallCurve.contour(room).points;
+        const xs=boundary.map(p=>p.x),ys=boundary.map(p=>p.y);
+        const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+        const scale=blueprintState.pxPerMeter/100;
+        const width=(settings.width||((right-left)/scale)*.7)*scale;
+        const length=(settings.length||((bottom-top)/scale)*.85)*scale;
+        const radius=Math.min(Math.max(0,settings.radius)*scale,width/2,length/2);
+        const x=(left+right-width)/2,y=(top+bottom-length)/2;
+        const frame=[];
+        for(const [cx,cy,start] of [[x+width-radius,y+radius,-Math.PI/2],[x+width-radius,y+length-radius,0],[x+radius,y+length-radius,Math.PI/2],[x+radius,y+radius,Math.PI]]){
+            const count=radius>0?10:0;
+            for(let i=0;i<=count;i++){
+                const a=start+(count?i/count:0)*Math.PI/2;
+                const point={x:cx+radius*Math.cos(a),y:cy+radius*Math.sin(a)};
+                if(!frame.length||SketchGeometry.dist(point,frame.at(-1))>1e-6)frame.push(point);
+            }
+        }
+        if(SketchGeometry.dist(frame[0],frame.at(-1))<1e-6)frame.pop();
+        if(!frame.every(p=>SketchGeometry.inside(p,boundary)))return null;
+        for(let i=0;i<frame.length;i++)for(let j=0;j<boundary.length;j++){
+            if(SketchGeometry.intersect(frame[i],frame[(i+1)%frame.length],boundary[j],boundary[(j+1)%boundary.length]))return null;
+        }
+        const rings=[];
+        for(const ring of room.items.filter(it=>it.type==='ceiling_ring')){
+            const outer=ring.outerRadiusM*blueprintState.pxPerMeter,inner=ring.innerRadiusM*blueprintState.pxPerMeter;
+            if(!(outer>inner&&inner>0))continue;
+            if(!SketchGeometry.inside(ring,frame)||!frame.every((p,i)=>distToSegment(ring.x,ring.y,p.x,p.y,frame[(i+1)%frame.length].x,frame[(i+1)%frame.length].y)>outer))continue;
+            if(rings.some(other=>SketchGeometry.dist(ring,other.center)<=outer+other.radius))continue;
+            const circle=r=>Array.from({length:64},(_,i)=>({x:ring.x+r*Math.cos(i*Math.PI/32),y:ring.y+r*Math.sin(i*Math.PI/32)}));
+            rings.push({center:ring,radius:outer,outer:circle(outer),inner:circle(inner)});
+        }
+        return {frame,rings,drop:Math.min(.6,Math.max(.03,settings.drop/100||.15)),light:settings.light!==false};
+    }
+    function sync(room){
+        const form=document.getElementById('bp-ceiling-step-form');
+        if(!form?.elements)return;
+        const settings={...defaults,...room.ceilingStep};
+        for(const key of Object.keys(defaults)){
+            if(typeof defaults[key]==='boolean')form.elements.namedItem(key).checked=settings[key];
+            else form.elements.namedItem(key).value=settings[key]||'';
+        }
+    }
+    function update(form){
+        const room=activeBlueprintRoom(),fields=form.elements;
+        const settings={enabled:fields.enabled.checked,light:fields.light.checked};
+        for(const name of ['width','length','drop','radius'])settings[name]=Math.max(0,Number(fields.namedItem(name).value)||0);
+        if(settings.enabled&&!geometry(room,settings)){
+            showToast('Центральное поле должно помещаться внутри комнаты. Уменьшите ширину или длину.');
+            sync(room);return;
+        }
+        room.ceilingStep=settings;
+        drawBlueprintCanvas();
+    }
+    function to3d(layout,ppm){
+        if(!layout)return null;
+        const convert=loop=>loop.map(p=>({x:p.x/ppm,z:p.y/ppm}));
+        return {...layout,frame:convert(layout.frame),rings:layout.rings.map(r=>({outer:convert(r.outer),inner:convert(r.inner)}))};
+    }
+    function applyReference(){
+        const room=activeBlueprintRoom();
+        const settings={...defaults,...room.ceilingStep,enabled:true};
+        const layout=geometry(room,settings);
+        if(!layout){
+            showToast('Уменьшите размеры центрального поля, чтобы оно поместилось в комнате.');
+            return;
+        }
+        const xs=layout.frame.map(p=>p.x),ys=layout.frame.map(p=>p.y);
+        const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+        const width=right-left,length=bottom-top,ppm=blueprintState.pxPerMeter;
+        const vertical=length>=width;
+        const radius=Math.min(width,length,Math.max(width,length)*.68)*.28/ppm;
+        const rings=[.24,.76].map(t=>({
+            type:'ceiling_ring',ceilingStepReference:true,
+            x:left+width*(vertical ? .5 : t),y:top+length*(vertical ? t : .5),
+            outerRadiusM:radius,innerRadiusM:radius*.6
+        }));
+        const items=room.items.filter(item=>!item.ceilingStepReference).concat(rings);
+        const preview=geometry({...room,items},settings);
+        if(!preview||!rings.every(r=>preview.rings.some(candidate=>candidate.center===r))){
+            showToast('Для двух колец нужно свободное место внутри центрального поля.');
+            return;
+        }
+        room.items=items;
+        room.ceilingStep=settings;
+        sync(room);
+        drawBlueprintCanvas();
+    }
+    function isLower(layout,p){
+        if(!layout)return false;
+        if(!SketchGeometry.inside(p,layout.frame))return true;
+        return layout.rings.some(r=>SketchGeometry.inside(p,r.outer)&&!SketchGeometry.inside(p,r.inner));
+    }
+    function splitLines(layout,segments){
+        if(!layout)return segments;
+        const loops=[layout.frame,...layout.rings.flatMap(r=>[r.outer,r.inner])];
+        return segments.flatMap(([a,b])=>{
+            const ts=[0,1];
+            for(const loop of loops)for(let i=0;i<loop.length;i++){
+                const hit=SketchGeometry.intersect(a,b,loop[i],loop[(i+1)%loop.length]);
+                if(hit&&hit.t>1e-6&&hit.t<1-1e-6)ts.push(hit.t);
+            }
+            ts.sort((x,y)=>x-y);
+            return ts.slice(1).flatMap((t,i)=>{
+                const start=ts[i];
+                if(t-start<1e-6)return [];
+                const ends=[SketchGeometry.mix(a,b,start),SketchGeometry.mix(a,b,t)];
+                ends.lower=isLower(layout,SketchGeometry.mix(a,b,(start+t)/2));
+                return [ends];
+            });
+        });
+    }
+    return {geometry,sync,update,to3d,applyReference,isLower,splitLines};
+})();
+
