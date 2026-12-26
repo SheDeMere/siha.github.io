@@ -4416,7 +4416,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(!blocked){
                         const wall=frameAxes?-1:room.vertices.findIndex((a,i)=>{const b=room.vertices[(i+1)%room.vertices.length];return distToSegment(to.x,to.y,a.x,a.y,b.x,b.y)<1e-4;});
                         const wallLetter=frameAxes?'До уровня':wall>=0?getWallLetterLabel(wall):'До стены';
-                        result.push({...dimension,wallLetter,dimensionKey:'ring-wall:'+ringId+':'+dimension.side,dimensionTitle:'Круг '+(index+1)+' · отступ'});
+                        result.push({...dimension,ring:frameAxes?ring:null,wallLetter,dimensionKey:'ring-wall:'+ringId+':'+dimension.side,dimensionTitle:'Круг '+(index+1)+' · отступ'});
                     }
                 });
             });
@@ -5644,6 +5644,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             const selectedRoomId=blueprintState.activeRoomId;
             blueprintState.smartBounds = [];
+            blueprintState.ceilingOffsetBounds = [];
             blueprintState.wallLabelBounds = [];
             blueprintState.diagonalLabelBounds = [];
             blueprintState.linearLabelBounds = [];
@@ -5784,7 +5785,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         onPlace:item?box=>blueprintState.linearLabelBounds.push({roomId:room.id,item,...box}):null});
                     ctx.restore();
                 };
-                const drawLedWallDimension=({from,to,distanceCm,wallLetter},key,title)=>{
+                const drawLedWallDimension=({from,to,distanceCm,wallLetter,offsetEditor},key,title)=>{
                     if(!showDimensions)return;
                     const label=`${wallLetter ? wallLetter+': ' : ''}${distanceCm} см`;
                     if(!dimensionVisible(key,title+' · '+distanceCm+' см'))return;
@@ -5799,7 +5800,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     for(const p of [p1,p2]){ctx.moveTo(p.x-nx*5,p.y-ny*5);ctx.lineTo(p.x+nx*5,p.y+ny*5);}
                     ctx.stroke();
                     const mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
-                    labelAt(label,mx,my,{anchor:{x:mx,y:my},priority:3});
+                    labelAt(label,mx,my,{anchor:{x:mx,y:my},priority:3,
+                        onPlace:offsetEditor?box=>blueprintState.ceilingOffsetBounds.push({...box,room,editor:offsetEditor}):null});
                     ctx.restore();
                 };
                 const tier=room.ceilingStep?.enabled?CeilingStep.geometry(room):null;
@@ -5816,7 +5818,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                             }
                             ctx.restore();
                         }
-                        CeilingStep.offsets(room,tier).forEach(d=>drawLedWallDimension({...d,wallLetter:'Уровень'},'ceiling-step:'+d.side,'Отступ уровня'));
+                        CeilingStep.offsets(room,tier).forEach(d=>drawLedWallDimension({...d,wallLetter:'Уровень',offsetEditor:d},'ceiling-step:'+d.side,'Отступ уровня'));
                     }
                 }
                 if(isSelectedRoom)for(const dimension of blueprintLampDimensions(room)){
@@ -5839,7 +5841,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(isSelectedRoom)blueprintStripWallDimensions(room,item).forEach(d=>drawLedWallDimension(d,'offset:'+id,'Отступ LED '+d.wallLetter));
                 });
                 room.items.filter(item=>item.type==='track').forEach(item=>{const [a,b]=blueprintTrackEnds(item),length=Math.round(blueprintTrackLengthM(item)*1000)/10+' см';drawLedCadDimension(a,b,length,1,item,'length:'+blueprintDimensionItemId(item),'Трек · '+length);});
-                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room,tier).forEach(d=>drawLedWallDimension(d,d.dimensionKey,d.dimensionTitle));
+                if(isSelectedRoom&&showDimensions)blueprintRingDimensions(room,tier).forEach(d=>drawLedWallDimension({...d,offsetEditor:d.ring?d:null},d.dimensionKey,d.dimensionTitle));
                 if (isSelectedRoom && blueprintState.tool === 'move') {
                     ctx.save();
                     for (const handle of blueprintLedResizeHandles(room, ledSegmentsForPlan)) {
@@ -6347,6 +6349,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const pos = getCoords(e);
                 if(blueprintState.tool==='curve'){WallCurve.down(pos);return;}
                 if(blueprintState.tool==='move'){
+                    if(blueprintDimensionsAreVisible()){
+                        const offsetHit=blueprintState.ceilingOffsetBounds?.find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
+                        if(offsetHit){CeilingStep.editOffset(offsetHit.room,offsetHit.editor);return;}
+                    }
                     const room=activeBlueprintRoom(),tier=room.ceilingStep?.enabled?CeilingStep.geometry(room):null;
                     const handle=tier&&CeilingStep.handles(tier.box).find(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=17);
                     if(handle){

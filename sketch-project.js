@@ -431,7 +431,7 @@ const CeilingStep=(()=>{
         const layout=geometry(room,settings);
         if(!layout)return false;
         const {x:left,y:top,width,length,axes}=layout.box;
-        const ppm=blueprintState.pxPerMeter;
+        const ppm=blueprintState.pxPerMeter,scale=ppm/100;
         const vertical=length>=width;
         const radius=Math.min(width,length,Math.max(width,length)*.68)*.28/ppm;
         const positions=settings.rings===1?[.5]:settings.rings===2?[.24,.76]:[];
@@ -439,7 +439,10 @@ const CeilingStep=(()=>{
         const rings=positions.map((t,i)=>({
             ...oldRings[i],
             type:'ceiling_ring',ceilingStepReference:true,
-            ...axes.toWorld({x:left+width*(vertical ? .5 : t),y:top+length*(vertical ? t : .5)}),
+            ...axes.toWorld({
+                x:left+width*(vertical ? .5 : t)+(oldRings[i]?.stepOffsetX||0)*scale,
+                y:top+length*(vertical ? t : .5)+(oldRings[i]?.stepOffsetY||0)*scale
+            }),
             outerRadiusM:radius,innerRadiusM:radius*.6
         }));
         const items=room.items.filter(item=>!item.ceilingStepReference).concat(rings);
@@ -488,6 +491,68 @@ const CeilingStep=(()=>{
         if(settings.width<20||settings.length<20||!applySettings(room,settings))return false;
         sync(room);drawBlueprintCanvas();return true;
     }
+    function adjustOffset(room,dimension,targetCm){
+        const layout=geometry(room);
+        if(!layout||!Number.isFinite(targetCm)||targetCm<0)return false;
+        const {axes,width,length}=layout.box;
+        const scale=blueprintState.pxPerMeter/100;
+        const currentCm=SketchGeometry.dist(dimension.from,dimension.to)/scale;
+        const delta=targetCm-currentCm;
+        const horizontal=dimension.side==='left'||dimension.side==='right';
+        const sign=dimension.side==='left'||dimension.side==='top'?1:-1;
+        if(!dimension.ring){
+            const settings={...defaults,...room.ceilingStep,
+                rings:room.items.filter(item=>item.ceilingStepReference).length,
+                width:width/scale-(horizontal?2*delta:0),
+                length:length/scale-(horizontal?0:2*delta)
+            };
+            if(settings.width<20||settings.length<20)return false;
+            const preview={...room};
+            if(!applySettings(preview,settings))return false;
+            const next=geometry(preview);
+            if(layout.rings.some(({center})=>!center.ceilingStepReference&&!next.rings.some(other=>other.center===center)))return false;
+            room.ceilingStep=preview.ceilingStep;
+            room.items=preview.items;
+            return true;
+        }
+        const ring=dimension.ring;
+        if(!layout.rings.some(candidate=>candidate.center===ring))return false;
+        const local=axes.toLocal(ring);
+        const shiftX=horizontal?sign*delta:0,shiftY=horizontal?0:sign*delta;
+        const trial={...ring,...axes.toWorld({x:local.x+shiftX*scale,y:local.y+shiftY*scale})};
+        if(ring.ceilingStepReference){
+            trial.stepOffsetX=(ring.stepOffsetX||0)+shiftX;
+            trial.stepOffsetY=(ring.stepOffsetY||0)+shiftY;
+        }
+        const next=geometry({...room,items:room.items.map(item=>item===ring?trial:item)});
+        if(!next||!next.rings.some(candidate=>candidate.center===trial)||
+            layout.rings.some(candidate=>candidate.center!==ring&&!next.rings.some(other=>other.center===candidate.center)))return false;
+        Object.assign(ring,trial);
+        return true;
+    }
+    function editOffset(room,dimension){
+        const overlay=document.createElement('div');
+        overlay.className='cad-dimension-overlay';
+        overlay.innerHTML='<form class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-label="Изменить отступ"><label class="cad-dimension-label" for="bp-level-offset-input">Отступ</label><div class="cad-dimension-field"><input id="bp-level-offset-input" type="text" inputmode="decimal" required><span>см</span></div><p role="status"></p><div class="cad-dimension-actions"><button type="button">Отмена</button><button type="submit">Применить</button></div></form>';
+        const form=overlay.querySelector('form'),input=form.querySelector('input'),status=form.querySelector('p');
+        input.value=String(dimension.distanceCm).replace('.',',');
+        const close=()=>overlay.remove();
+        form.querySelector('button[type=button]').onclick=close;
+        overlay.onclick=e=>{if(e.target===overlay)close();};
+        form.onkeydown=e=>{if(e.key==='Escape')close();};
+        form.onsubmit=e=>{
+            e.preventDefault();
+            const value=input.value.trim().replace(',','.');
+            if(!/^\d+(?:\.\d+)?$/.test(value)){
+                status.textContent='Введите неотрицательное число в сантиметрах.';return;
+            }
+            if(!adjustOffset(room,dimension,Number(value))){
+                status.textContent='При таком отступе контуры выходят за границу или пересекаются.';return;
+            }
+            close();sync(room);drawBlueprintCanvas();
+        };
+        document.body.append(overlay);input.focus();input.select();
+    }
     function isLower(layout,p){
         if(!layout)return false;
         if(!SketchGeometry.inside(p,layout.frame))return true;
@@ -512,6 +577,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,applyReference,handles,offsets,resize,isLower,splitLines};
+    return {geometry,sync,update,to3d,applyReference,handles,offsets,resize,editOffset,isLower,splitLines};
 })();
 
