@@ -455,11 +455,9 @@ const CeilingStep=(()=>{
         settings.width=start.box.width*scale;
         settings.length=start.box.length*scale;
         if(horizontal){
-            settings.width+=delta*sign;
-            settings.shiftX=(start.settings.shiftX||0)+delta/2;
+            settings.width+=2*delta*sign;
         }else{
-            settings.length+=delta*sign;
-            settings.shiftY=(start.settings.shiftY||0)+delta/2;
+            settings.length+=2*delta*sign;
         }
         if(settings.width<20||settings.length<20||!applySettings(room,settings))return false;
         sync(room);drawBlueprintCanvas();return true;
