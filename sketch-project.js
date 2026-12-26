@@ -341,7 +341,7 @@ const WallCurve=(()=>{
 
 // The room perimeter and rings sit lower than the rounded central field.
 const CeilingStep=(()=>{
-    const defaults={enabled:false,width:0,length:0,drop:15,radius:25,light:true};
+    const defaults={enabled:false,width:0,length:0,drop:15,radius:25,light:true,rings:0,tone:'warm'};
     function geometry(room,settings=room.ceilingStep){
         if(!settings?.enabled)return null;
         const boundary=WallCurve.contour(room).points;
@@ -351,7 +351,8 @@ const CeilingStep=(()=>{
         const width=(settings.width||((right-left)/scale)*.7)*scale;
         const length=(settings.length||((bottom-top)/scale)*.85)*scale;
         const radius=Math.min(Math.max(0,settings.radius)*scale,width/2,length/2);
-        const x=(left+right-width)/2,y=(top+bottom-length)/2;
+        const x=(left+right-width)/2+(settings.shiftX||0)*scale;
+        const y=(top+bottom-length)/2+(settings.shiftY||0)*scale;
         const frame=[];
         for(const [cx,cy,start] of [[x+width-radius,y+radius,-Math.PI/2],[x+width-radius,y+length-radius,0],[x+radius,y+length-radius,Math.PI/2],[x+radius,y+radius,Math.PI]]){
             const count=radius>0?10:0;
@@ -372,29 +373,32 @@ const CeilingStep=(()=>{
             if(!(outer>inner&&inner>0))continue;
             if(!SketchGeometry.inside(ring,frame)||!frame.every((p,i)=>distToSegment(ring.x,ring.y,p.x,p.y,frame[(i+1)%frame.length].x,frame[(i+1)%frame.length].y)>outer))continue;
             if(rings.some(other=>SketchGeometry.dist(ring,other.center)<=outer+other.radius))continue;
-            const circle=r=>Array.from({length:64},(_,i)=>({x:ring.x+r*Math.cos(i*Math.PI/32),y:ring.y+r*Math.sin(i*Math.PI/32)}));
+            const circle=r=>Array.from({length:128},(_,i)=>({x:ring.x+r*Math.cos(i*Math.PI/64),y:ring.y+r*Math.sin(i*Math.PI/64)}));
             rings.push({center:ring,radius:outer,outer:circle(outer),inner:circle(inner)});
         }
-        return {frame,rings,drop:Math.min(.6,Math.max(.03,settings.drop/100||.15)),light:settings.light!==false};
+        return {frame,rings,box:{x,y,width,length},drop:Math.min(.6,Math.max(.03,settings.drop/100||.15)),light:settings.light!==false};
     }
     function sync(room){
         const form=document.getElementById('bp-ceiling-step-form');
         if(!form?.elements)return;
         const settings={...defaults,...room.ceilingStep};
+        settings.rings=room.items.filter(item=>item.ceilingStepReference).length;
         for(const key of Object.keys(defaults)){
             if(typeof defaults[key]==='boolean')form.elements.namedItem(key).checked=settings[key];
-            else form.elements.namedItem(key).value=settings[key]||'';
+            else form.elements.namedItem(key).value=key==='rings'?String(settings[key]):settings[key]||'';
         }
     }
     function update(form){
         const room=activeBlueprintRoom(),fields=form.elements;
-        const settings={enabled:fields.enabled.checked,light:fields.light.checked};
+        const settings={...room.ceilingStep,enabled:fields.enabled.checked,light:fields.light.checked,rings:Number(fields.namedItem('rings').value),tone:fields.namedItem('tone').value};
         for(const name of ['width','length','drop','radius'])settings[name]=Math.max(0,Number(fields.namedItem(name).value)||0);
         if(settings.enabled&&!geometry(room,settings)){
             showToast('Центральное поле должно помещаться внутри комнаты. Уменьшите ширину или длину.');
             sync(room);return;
         }
-        room.ceilingStep=settings;
+        if(!applySettings(room,settings)){
+            showToast('Выбранные кольца не помещаются рядом с другими контурами.');sync(room);return;
+        }
         drawBlueprintCanvas();
     }
     function to3d(layout,ppm){
@@ -402,34 +406,63 @@ const CeilingStep=(()=>{
         const convert=loop=>loop.map(p=>({x:p.x/ppm,z:p.y/ppm}));
         return {...layout,frame:convert(layout.frame),rings:layout.rings.map(r=>({outer:convert(r.outer),inner:convert(r.inner)}))};
     }
-    function applyReference(){
-        const room=activeBlueprintRoom();
-        const settings={...defaults,...room.ceilingStep,enabled:true};
+    function applySettings(room,settings){
+        if(!settings.enabled){room.ceilingStep=settings;return true;}
         const layout=geometry(room,settings);
-        if(!layout){
-            showToast('Уменьшите размеры центрального поля, чтобы оно поместилось в комнате.');
-            return;
-        }
+        if(!layout)return false;
         const xs=layout.frame.map(p=>p.x),ys=layout.frame.map(p=>p.y);
         const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
         const width=right-left,length=bottom-top,ppm=blueprintState.pxPerMeter;
         const vertical=length>=width;
         const radius=Math.min(width,length,Math.max(width,length)*.68)*.28/ppm;
-        const rings=[.24,.76].map(t=>({
+        const positions=settings.rings===1?[.5]:settings.rings===2?[.24,.76]:[];
+        const oldRings=room.items.filter(item=>item.ceilingStepReference);
+        const rings=positions.map((t,i)=>({
+            ...oldRings[i],
             type:'ceiling_ring',ceilingStepReference:true,
             x:left+width*(vertical ? .5 : t),y:top+length*(vertical ? t : .5),
             outerRadiusM:radius,innerRadiusM:radius*.6
         }));
         const items=room.items.filter(item=>!item.ceilingStepReference).concat(rings);
         const preview=geometry({...room,items},settings);
-        if(!preview||!rings.every(r=>preview.rings.some(candidate=>candidate.center===r))){
-            showToast('Для двух колец нужно свободное место внутри центрального поля.');
-            return;
-        }
+        if(!preview||!rings.every(r=>preview.rings.some(candidate=>candidate.center===r)))return false;
         room.items=items;
         room.ceilingStep=settings;
-        sync(room);
-        drawBlueprintCanvas();
+        return true;
+    }
+    function applyReference(){
+        const room=activeBlueprintRoom();
+        if(!applySettings(room,{...defaults,...room.ceilingStep,enabled:true,rings:2})){
+            showToast('Для двух колец нужно свободное место внутри центрального поля.');return;
+        }
+        sync(room);drawBlueprintCanvas();
+    }
+    function handles(box){
+        const {x,y,width,length}=box;
+        return [
+            {x,y:y+length/2,side:'left'},{x:x+width,y:y+length/2,side:'right'},
+            {x:x+width/2,y,side:'top'},{x:x+width/2,y:y+length,side:'bottom'}
+        ];
+    }
+    function resize(room,start,side,dx,dy){
+        const scale=100/blueprintState.pxPerMeter;
+        const sign=side==='left'||side==='top'?-1:1;
+        const horizontal=side==='left'||side==='right';
+        const delta=(horizontal?dx:dy)*scale;
+        const current=room.ceilingStep;
+        const settings={...defaults,...current,...start.settings};
+        settings.rings=room.items.filter(item=>item.ceilingStepReference).length;
+        settings.width=start.box.width*scale;
+        settings.length=start.box.length*scale;
+        if(horizontal){
+            settings.width+=delta*sign;
+            settings.shiftX=(start.settings.shiftX||0)+delta/2;
+        }else{
+            settings.length+=delta*sign;
+            settings.shiftY=(start.settings.shiftY||0)+delta/2;
+        }
+        if(settings.width<20||settings.length<20||!applySettings(room,settings))return false;
+        sync(room);drawBlueprintCanvas();return true;
     }
     function isLower(layout,p){
         if(!layout)return false;
@@ -455,6 +488,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,applyReference,isLower,splitLines};
+    return {geometry,sync,update,to3d,applyReference,handles,resize,isLower,splitLines};
 })();
 

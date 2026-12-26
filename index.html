@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-73">
+    <link rel="stylesheet" href="styles.css?v=20261219-74">
     <link rel="stylesheet" href="room3d-controls.css?v=3">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -104,7 +104,9 @@
                             <label>Длина, см<input name="length" type="number" min="0" step="any" placeholder="авто"></label>
                             <label>Перепад, см<input name="drop" type="number" min="3" max="60" step="any" value="15"></label>
                             <label>Радиус углов, см<input name="radius" type="number" min="0" step="any" value="25"></label>
+                            <label>Кольца<select name="rings"><option value="0">Без колец</option><option value="1">Одно кольцо</option><option value="2">Два кольца</option></select></label>
                             <label>Подсветка ступени<input name="light" type="checkbox" checked></label>
+                            <label>Температура ступени<select name="tone"><option value="warm">2700 K · Тёплая</option><option value="neutral">4000 K · Нейтральная</option><option value="cool">6500 K · Холодная</option></select></label>
                             <button type="button" class="cad-secondary" onclick="CeilingStep.applyReference()">Макет с двумя кольцами</button>
                         </form>
                     </details><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
@@ -1269,7 +1271,7 @@
 <!-- ОСНОВНОЙ СКРИПТ КАЛЬКУЛЯТОРА, КАТАЛОГА, АДМИНКИ И ДОСТУПА -->
     <script src="room3d-power.js?v=2"></script>
     <script src="room3d-controls.js?v=4"></script>
-    <script src="room3d-interior.js?v=14"></script>
+    <script src="room3d-interior.js?v=15"></script>
     <script>
       // Mail.ru public links are resolved through the free Vercel proxy.
       window.SIHA_MAIL_PROXY_BASE = 'https://siha-repo-giosxr21k-shedemeres-projects.vercel.app';
@@ -1282,10 +1284,10 @@
     </script>
     <script src="sketch-geometry.js?v=67"></script>
     <script src="sketch-ink.js"></script>
-    <script src="sketch-project.js?v=73"></script>
+    <script src="sketch-project.js?v=74"></script>
     <script src="sketch.js?v=68"></script>
     <link rel="stylesheet" href="sketch.css?v=68">
-    <script src="app.js?v=20261219-73"></script>
+    <script src="app.js?v=20261219-74"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261217-40"></script>

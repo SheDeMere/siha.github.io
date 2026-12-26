@@ -1811,4 +1811,4 @@ body.bg-stone-50 {
     width:22px; height:22px; min-height:22px; padding:0; accent-color:#70ebc4;
 }
 #bp-ceiling-step-form button { width:100%; margin-top:6px; }
-#room3d-step-option[hidden] { display:none; }
+#room3d-step-tone-option[hidden], #room3d-step-option[hidden] { display:none; }

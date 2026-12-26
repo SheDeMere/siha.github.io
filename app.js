@@ -4314,9 +4314,26 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
             const cm=(a,b)=>Math.round(distance(a,b)/blueprintState.pxPerMeter*1000)/10;
             const vertices=room.smart||room.vertices.some(p=>p.arcSweep)?WallCurve.contour(room).points:room.vertices;
+            const span=axis=>Math.max(...lamps.map(p=>p[axis]))-Math.min(...lamps.map(p=>p[axis]));
+            const horizontal=span('x')>=span('y');
+            const across=horizontal?'y':'x',along=horizontal?'x':'y';
+            const [first,last]=horizontal?['left','right']:['top','bottom'];
+            const rows=[];
+            for(const lamp of [...lamps].sort((a,b)=>a[across]-b[across])){
+                const row=rows.find(group=>Math.abs(group[0][across]-lamp[across])<=12);
+                if(row)row.push(lamp);else rows.push([lamp]);
+            }
+            const ends=new Map();
+            for(const row of rows){
+                row.sort((a,b)=>a[along]-b[along]);
+                ends.set(row[0],[first]);
+                if(row.length===1)ends.get(row[0]).push(last);else ends.set(row.at(-1),[last]);
+            }
             for(const [index,lamp] of lamps.entries()){
                 const id=blueprintDimensionItemId(lamp);
-                for(const d of blueprintLedWallDimensions({vertices},[[lamp,lamp]])){
+                const rays=blueprintLedWallDimensions({vertices},[[lamp,lamp]]);
+                const nearest=rays.filter(d=>d.side!==first&&d.side!==last).sort((a,b)=>a.distanceCm-b.distanceCm)[0];
+                for(const d of rays.filter(d=>d===nearest||ends.get(lamp)?.includes(d.side))){
                     dimensions.push({...d,wallLetter:'Стена',key:'lamp:'+id+':'+d.side,title:'Светильник '+(index+1)+' · до стены'});
                 }
                 let closest=null;
@@ -4440,8 +4457,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             return 'neutral';
         }
-        function room3dLedColor(tone){return {warm:'#ffd39a',neutral:'#fff4e5',cool:'#d9eaff'}[tone]||'#fff4e5';}
-        function roomLedColor(room){return {warm:'#ff9e45',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
+        function room3dLedColor(tone){return {warm:'#ffb76e',neutral:'#fff4e5',cool:'#d9eaff'}[tone]||'#fff4e5';}
+        function roomLedColor(room){return {warm:'#ff9b42',neutral:'#fff0d4',cool:'#9bcaff'}[room.lightTone]||'#ff9e45';}
         function selectBlueprintRoom(id, redraw=true) {
             if(!blueprintState.rooms.some(room=>room.id===id))return;
             blueprintState.activeRoomId=id;blueprintState.selectedDiagonalStartIdx=-1;blueprintState.ledStart=null;
@@ -4588,6 +4605,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 <label class="room3d-field">Температура контура <select id="room3d-contour-tone" class="room3d-control" aria-label="Температура подсветки контура"><option value="warm">2700 K · Тёплая</option><option value="neutral">4000 K · Нейтральная</option><option value="cool">6500 K · Холодная</option></select></label>
                 <label class="room3d-field">Стены <select id="room3d-wall-finish" class="room3d-control"><option value="plaster">Штукатурка</option><option value="smooth">Гладкая краска</option></select></label>
                 <label class="room3d-field">Цвет стен <input id="room3d-wall-color" type="color" value="#ffffff"></label>
+                <label class="room3d-field" id="room3d-step-tone-option" hidden>Температура ступени <select id="room3d-step-tone" class="room3d-control"><option value="warm">2700 K · Тёплая</option><option value="neutral">4000 K · Нейтральная</option><option value="cool">6500 K · Холодная</option></select></label>
                 <div class="room3d-options">
                     <label class="room3d-toggle" id="room3d-step-option" hidden><input id="room3d-step-light" type="checkbox"> Подсветка ступени</label>
                     <label class="room3d-toggle"><input id="room3d-led-toggle" type="checkbox" checked> Линии</label>
@@ -4614,6 +4632,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             wallColorInput.value=/^#[0-9a-f]{6}$/i.test(room.wallColor||'')?room.wallColor:'#ffffff';
             panel.querySelector('#room3d-step-option').hidden=!room.ceilingStep?.enabled;
             stepLightInput.checked=room.ceilingStep?.light!==false;
+            const stepToneInput=panel.querySelector('#room3d-step-tone');
+            panel.querySelector('#room3d-step-tone-option').hidden=!room.ceilingStep?.enabled;
+            stepToneInput.value=room.ceilingStep?.tone||'warm';
             patternSelect.value=room.lightPattern||'none';toneSelect.value=['warm','neutral','cool'].includes(room.lightTone)?room.lightTone:'warm';
             lengthInput.value=normalizeLedLengthCm(room.lightLengthCm)||'';heightInput.value=Number(room.lightHeightCm)||'';
             const syncLedSliders=()=>{
@@ -4707,7 +4728,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 disposeControls=window.createRoom3DControls({B,camera,canvas,scene,overlay,points:surface,height,lookAt:{x:wx,z:wz}});
                 scene.imageProcessingConfiguration.toneMappingEnabled=true;
                 scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;
-                scene.imageProcessingConfiguration.exposure=1.02*1.1; // Room exposure +10%; LED diffuser settings stay independent.
+                scene.imageProcessingConfiguration.exposure=1.16;
                 scene.imageProcessingConfiguration.contrast=1.02;
                 camera.maxZ = 65;
                 const hemi = new B.HemisphericLight('reflected-daylight', new B.Vector3(-.18, 1, .28), scene);
@@ -4751,10 +4772,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     interior.setStepLight(stepLightInput.checked);
                     drawBlueprintCanvas();
                 });
+                const applyStepTone=()=>interior.setStepTone(B.Color3.FromHexString(room3dLedColor(stepToneInput.value)));
+                applyStepTone();
+                stepToneInput.addEventListener('change',()=>{
+                    if(!room.ceilingStep)return;
+                    room.ceilingStep.tone=stepToneInput.value;
+                    applyStepTone();drawBlueprintCanvas();
+                });
                 const whiteFixture = material('fixture-white', '#ecebe9', .43);
                 const blackFixture = material('fixture-black', '#252627', .44);
                 const lit = material('light-face', '#d6d1c8', .39);
-                const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:32});glow.intensity=.28;
+                const glow=new B.GlowLayer('fixtureGlow',scene,{blurKernelSize:20});glow.intensity=.22;
                 [...interior.contourLightMeshes,...interior.stepLightMeshes].forEach(mesh=>glow.addIncludedOnlyMesh(mesh));
                 let ledMeshes = [], ledLights = [], ledMaterialCurrent = null;
                 const ledImageProcessing=new B.ImageProcessingConfiguration();
@@ -4771,15 +4799,46 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const ledMaterial=material('ledStrip',roomLedColor(room),.45);ledMaterialCurrent=ledMaterial;
                     // Срезы под углом дают общий ровный стык без торчащих концов.
                     const halfWidth=.0175;
+                    // Cut all branches at common points around each junction.
+                    const junctions=[];
+                    const joins=ledSegments.map(()=>[null,null]);
+                    ledSegments.forEach(([a,b],index)=>{
+                        const len=Math.hypot(b.x-a.x,b.y-a.y);
+                        if(len/ppm<.001)return;
+                        for(const [end,p,q] of [[0,a,b],[1,b,a]]){
+                            const lower=!!ledSegments[index].lower;
+                            let node=junctions.find(other=>other.lower===lower&&Math.hypot(other.p.x-p.x,other.p.y-p.y)<1e-5);
+                            if(!node){node={p,lower,rays:[]};junctions.push(node);}
+                            node.rays.push({index,end,angle:Math.atan2(q.y-p.y,q.x-p.x),length:len/ppm});
+                        }
+                    });
+                    function makeLedMesh(name,positions,indices){
+                        const mesh=new B.Mesh(name,scene),data=new B.VertexData();
+                        data.positions=positions;data.indices=indices;data.normals=[];
+                        B.VertexData.ComputeNormals(positions,indices,data.normals);
+                        data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
+                    }
+                    for(const {p,rays,lower} of junctions){
+                        if(rays.length<2)continue;
+                        rays.sort((a,b)=>a.angle-b.angle);
+                        const limit=Math.min(halfWidth*3,...rays.map(ray=>ray.length*.46));
+                        const corners=rays.map((ray,i)=>{
+                            let gap=rays[(i+1)%rays.length].angle-ray.angle;
+                            if(i===rays.length-1)gap+=2*Math.PI;
+                            const bisector=ray.angle+gap/2;
+                            const radius=Math.min(limit,halfWidth/Math.max(.001,Math.sin(gap/2)));
+                            return {x:p.x/ppm+Math.cos(bisector)*radius,z:p.y/ppm+Math.sin(bisector)*radius};
+                        });
+                        rays.forEach((ray,i)=>{joins[ray.index][ray.end]=[corners[i],corners[(i+rays.length-1)%rays.length]];});
+                        if(rays.length<3)continue;
+                        const y=height-(lower?layout.drop:0)-.001;
+                        const positions=[p.x/ppm,y,p.y/ppm,...corners.flatMap(c=>[c.x,y,c.z])];
+                        const indices=rays.flatMap((_,i)=>[0,i+1,(i+1)%rays.length+1]);
+                        makeLedMesh('ledJunction',positions,indices);
+                    }
                     function ledJoin(point,other,segmentIndex){
                         const dx=other.x-point.x,dy=other.y-point.y,length=Math.hypot(dx,dy),nx=-dy/length,ny=dx/length;
-                        const neighbors=[];
-                        ledSegments.forEach((segment,i)=>{if(i===segmentIndex||segment.lower!==ledSegments[segmentIndex].lower)return;const [p,q]=segment;if(Math.hypot(p.x-point.x,p.y-point.y)<1e-5)neighbors.push(q);else if(Math.hypot(q.x-point.x,q.y-point.y)<1e-5)neighbors.push(p);});
-                        if(neighbors.length!==1)return {x:nx*halfWidth,z:ny*halfWidth};
-                        const ux=neighbors[0].x-point.x,uy=neighbors[0].y-point.y,ul=Math.hypot(ux,uy);if(ul<1e-8)return {x:nx*halfWidth,z:ny*halfWidth};
-                        const mx=nx+uy/ul,my=ny-ux/ul,den=mx*nx+my*ny;
-                        if(Math.abs(den)<1e-8)return {x:nx*halfWidth,z:ny*halfWidth};
-                        return {x:mx*halfWidth/den,z:my*halfWidth/den};
+                        return blueprintLedEndCut(room,point,other,{x:nx*halfWidth,z:ny*halfWidth},ledSegments,segmentIndex);
                     }
                     ledMaterial.unlit = true;
                     ledMaterial.imageProcessingConfiguration=ledImageProcessing;
@@ -4787,12 +4846,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ledSegments.forEach(([a,b],index)=>{
                         const x1=a.x/ppm,z1=a.y/ppm,x2=b.x/ppm,z2=b.y/ppm,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
                         const ledHeight=height-(ledSegments[index].lower?layout.drop:0);
-                        const v1=ledJoin(a,b,index),v2=ledJoin(b,a,index),y=ledHeight-.001;
-                        const [aPlus,aMinus]=blueprintLedEndCut(room,a,b,v1,ledSegments,index);
-                        const [bPlus,bMinus]=blueprintLedEndCut(room,b,a,v2,ledSegments,index);
-                        const mesh=new B.Mesh('ledStrip'+index,scene),data=new B.VertexData();
-                        data.positions=[aPlus.x,y,aPlus.z,aMinus.x,y,aMinus.z,bMinus.x,y,bMinus.z,bPlus.x,y,bPlus.z];
-                        data.indices=[0,2,1,1,2,3];data.normals=[];B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
+                        const y=ledHeight-.001;
+                        const [aPlus,aMinus]=joins[index][0]||ledJoin(a,b,index);
+                        const [bPlus,bMinus]=joins[index][1]||ledJoin(b,a,index);
+                        makeLedMesh('ledStrip'+index,[aPlus.x,y,aPlus.z,aMinus.x,y,aMinus.z,bMinus.x,y,bMinus.z,bPlus.x,y,bPlus.z],[0,2,1,1,2,3]);
                         const ledLight = new B.SpotLight('ledLight'+index,
                             new B.Vector3((x1+x2)/2,ledHeight-.04,(z1+z2)/2), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
                         ledLight.range = 5;
@@ -4806,10 +4863,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const applyBrightness = () => {
                     const ledColor = B.Color3.FromHexString(room3dLedColor(room.lightTone));
                     const day = sceneMode === 'day';
-                    hemi.intensity = day ? .84 : .17;
+                    hemi.intensity = day ? .89 : .21;
                     interior.setDaylight(day);
                     interior.setContour(contourEnabled, brightness, B.Color3.FromHexString(room3dLedColor(contourToneInput.value)));
-                    const ledPower = ledEnabled ? brightness : 0;
+                    const ledPower = ledEnabled ? brightness*1.15 : 0;
                     for (const source of [...ledLights, ...manualLedLights]) {
                         source.setEnabled(ledPower > 0);
                         source.diffuse.copyFrom(ledColor);
@@ -5745,6 +5802,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.closePath();ctx.fillStyle='#17976f29';ctx.fill();ctx.strokeStyle=tier.light?'#70ebc4':'#589e87';ctx.lineWidth=2;ctx.stroke();
                     ctx.restore();
                     if(isSelectedRoom){
+                        if(blueprintState.tool==='move'){
+                            ctx.save();ctx.fillStyle='#74ebca';ctx.strokeStyle='#14262a';ctx.lineWidth=2;
+                            for(const p of CeilingStep.handles(tier.box)){
+                                ctx.fillRect(p.x-6,p.y-6,12,12);ctx.strokeRect(p.x-6,p.y-6,12,12);
+                            }
+                            ctx.restore();
+                        }
                         const vertices=WallCurve.contour(room).points;
                         const frameSegments=tier.frame.map((p,i)=>[p,tier.frame[(i+1)%tier.frame.length]]);
                         blueprintLedWallDimensions({vertices},frameSegments).forEach(d=>drawLedWallDimension({...d,wallLetter:'Уровень'},'ceiling-step:'+d.side,'Отступ уровня'));
@@ -6266,6 +6330,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             // На Android один тап по canvas может вызвать touchstart и
             // затем синтетический mousedown. Не обрабатываем его второй раз.
             let lastTouchAt = 0;
+            let ceilingDrag=null;
             const onDown = (e) => {
                 if (e.button !== undefined && e.button !== 0) return;
                 if (e.type === 'touchstart') {
@@ -6276,6 +6341,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 const pos = getCoords(e);
                 if(blueprintState.tool==='curve'){WallCurve.down(pos);return;}
+                if(blueprintState.tool==='move'){
+                    const room=activeBlueprintRoom(),tier=room.ceilingStep?.enabled?CeilingStep.geometry(room):null;
+                    const handle=tier&&CeilingStep.handles(tier.box).find(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=17);
+                    if(handle){
+                        ceilingDrag={room,side:handle.side,pos,box:tier.box,settings:{...room.ceilingStep}};
+                        canvas.style.cursor=handle.side==='left'||handle.side==='right'?'ew-resize':'ns-resize';
+                        return;
+                    }
+                }
                 const selectionFilter=document.getElementById('bp-selection-filter')?.value||'all';
                 const allowItem=item=>selectionFilter==='all'||item.type===selectionFilter||(selectionFilter==='other'&&!['track','led_strip'].includes(item.type));
                 const allowWalls=selectionFilter==='all'||selectionFilter==='walls';
@@ -6466,6 +6540,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onMove = (e) => {
+                if(ceilingDrag){
+                    if(e.cancelable)e.preventDefault();
+                    const p=getCoords(e),{room,side,pos}=ceilingDrag;
+                    if(Math.hypot(p.x-pos.x,p.y-pos.y)>3)CeilingStep.resize(room,ceilingDrag,side,p.x-pos.x,p.y-pos.y);
+                    return;
+                }
                 if(blueprintState.tool==='curve'&&WallCurve.dragging){if(e.cancelable)e.preventDefault();WallCurve.move(getCoords(e));return;}
                 if(presetDrag){
                     if(e.cancelable)e.preventDefault();const pos=getCoords(e),ppm=blueprintState.pxPerMeter;
@@ -6545,6 +6625,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onUp = () => {
+                if(ceilingDrag){ceilingDrag=null;canvas.style.cursor='';return;}
                 if(blueprintState.tool==='curve'&&WallCurve.up())return;
                 const hadGesture=presetDrag||ledCreation||stripDrag||trackDrag||pan||ringResize||ledResize||openingDrag||blueprintState.draggingVertexIdx!==-1||blueprintState.draggingItemIdx!==-1||blueprintState.draggingPolygon;
                 if(!hadGesture)return;

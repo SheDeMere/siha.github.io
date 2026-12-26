@@ -40,6 +40,7 @@
         plaster.bump.level=.42;
         const lower=tier?height-tier.drop:height;
         const stepLightMeshes=[];
+        let stepLightMaterial=null;
         function horizontalSurface(name, y, surface, up, outline=points, holes=[]) {
             const vertices=[...outline,...holes.flat()];
             let offset=outline.length;
@@ -71,9 +72,11 @@
                 horizontalSurface('lower-ceiling-ring',lower,ceiling,false,ring.outer,[ring.inner]);
                 horizontalSurface('upper-ceiling-circle',height,ceiling,false,ring.inner);
             }
-            const light=material('ceiling-step-led','#ffe6bd',.8);
+            const light=stepLightMaterial=material('ceiling-step-led','#ffce99',.8);
             light.unlit=true;light.backFaceCulling=false;
-            light.emissiveColor=B.Color3.FromHexString('#ffd393').scale(1.3);
+            light.imageProcessingConfiguration=new B.ImageProcessingConfiguration();
+            light.imageProcessingConfiguration.toneMappingEnabled=false;
+            light.emissiveColor=B.Color3.FromHexString('#ffb76e');
             function rim(name,loop,bottom,top,surface){
                 const mesh=new B.Mesh(name,scene),data=new B.VertexData();
                 data.positions=[];data.indices=[];data.normals=[];data.uvs=[];
@@ -88,13 +91,20 @@
             }
             for(const loop of [tier.frame,...tier.rings.flatMap(r=>[r.outer,r.inner])]){
                 rim('ceiling-step-riser',loop,lower,height,ceiling);
-                const sign=tier.rings.some(r=>r.outer===loop)?-1:1;
-                const lightLoop=loop.map((p,i)=>{
-                    const a=loop[(i+loop.length-1)%loop.length],b=loop[(i+1)%loop.length];
+                // The underside of the diffuser stays visible from the room.
+                const diffuser=new B.Mesh('ceiling-step-light',scene),data=new B.VertexData();
+                data.positions=[];data.indices=[];data.normals=[];data.uvs=[];
+                for(let i=0;i<loop.length;i++){
+                    const p=loop[i],a=loop[(i+loop.length-1)%loop.length],b=loop[(i+1)%loop.length];
                     const len=Math.hypot(b.x-a.x,b.z-a.z)||1;
-                    return {x:p.x-sign*(b.z-a.z)*.0015/len,z:p.z+sign*(b.x-a.x)*.0015/len};
-                });
-                const diffuser=rim('ceiling-step-light',lightLoop,lower+.005,lower+.018,light);
+                    const nx=-(b.z-a.z)/len*.009,nz=(b.x-a.x)/len*.009;
+                    const j=i*2,k=((i+1)%loop.length)*2;
+                    data.positions.push(p.x+nx,lower-.003,p.z+nz,p.x-nx,lower-.003,p.z-nz);
+                    data.indices.push(j,k,j+1,j+1,k,k+1);
+                    data.uvs.push(i/loop.length,0,i/loop.length,1);
+                }
+                B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);
+                data.applyToMesh(diffuser);diffuser.material=light;
                 diffuser.setEnabled(tier.light);stepLightMeshes.push(diffuser);
             }
         }
@@ -256,6 +266,11 @@
             ceiling,
             stepLightMeshes,
             setStepLight(enabled){for(const mesh of stepLightMeshes)mesh.setEnabled(enabled);},
+            setStepTone(color){
+                if(!stepLightMaterial)return;
+                stepLightMaterial.albedoColor.copyFrom(color);
+                stepLightMaterial.emissiveColor.copyFrom(color);
+            },
             setWallFinish(finishName,color){
                 wall.albedoColor.copyFrom(color);
                 wall.albedoTexture=finishName==='smooth'?null:plaster.color;
@@ -265,7 +280,7 @@
             contourLightMeshes: coveMeshes.filter(mesh=>mesh.material===cove),
             setDaylight(day) {
                 for (const light of windowLights) light.intensity = day ? 2.8 : 0;
-                scene.environmentIntensity = day ? .16 : .015;
+                scene.environmentIntensity = day ? .18 : .021;
                 if (sky) sky.setEnabled(day);
             },
             setContour(active, brightness, color) {
