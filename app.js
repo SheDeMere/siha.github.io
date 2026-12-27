@@ -5713,7 +5713,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             for(const room of blueprintState.rooms){
                 room.vertices.forEach((p,i)=>{obstacle(p,undefined,10);obstacle(p,room.vertices[(i+1)%room.vertices.length]);});
                 for(const item of room.items){
-                    if(item.type==='track'||item.type==='curtain')obstacle(...blueprintTrackEnds(item),item.type==='curtain'?10:6);
+                    if(item.type==='track'||item.type==='curtain')obstacle(...blueprintTrackEnds(item),item.type==='curtain'?14:6);
                     else if(item.type==='led_strip')obstacle(...blueprintStripEnds(item),7);
                     else if(item.type==='ceiling_ring'){
                         ringObstacle(item,item.outerRadiusM*blueprintState.pxPerMeter);
@@ -6415,6 +6415,18 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const pos = getCoords(e);
                 if(blueprintState.tool==='curve'){WallCurve.down(pos);return;}
                 if(blueprintState.tool==='move'){
+                    const currentRoom=activeBlueprintRoom();
+                    const curtainHandle=blueprintTrackHandles(currentRoom)
+                        .filter(h=>h.item.type==='curtain')
+                        .sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y))
+                        .find(h=>Math.hypot(h.x-pos.x,h.y-pos.y)<=8);
+                    if(curtainHandle){
+                        const ends=blueprintTrackEnds(curtainHandle.item);
+                        const index=Math.hypot(pos.x-ends[0].x,pos.y-ends[0].y)<Math.hypot(pos.x-ends[1].x,pos.y-ends[1].y)?0:1;
+                        trackDrag={room:currentRoom,item:curtainHandle.item,anchor:ends[1-index],
+                            grabOffset:{x:pos.x-ends[index].x,y:pos.y-ends[index].y}};
+                        canvas.style.cursor='crosshair';return;
+                    }
                     if(blueprintDimensionsAreVisible()){
                         const offsetHit=blueprintState.ceilingOffsetBounds?.find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
                         if(offsetHit){CeilingStep.editOffset(offsetHit.room,offsetHit.editor);return;}
