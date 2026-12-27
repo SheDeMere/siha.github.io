@@ -132,7 +132,13 @@ const SketchProject=(()=>{
     const msg=SketchValidator.check(g);if(msg)return showToast(msg);
     apply(g,o);drawBlueprintCanvas();
   }
-  return {graph,origin,screen,install,detach,metrics,edit,drag,translate,diagonal,topology,constraints};
+  function rotateCoordinates(cos,sin){
+    for(const p of graph().p){
+      const {x,y}=p;
+      p.x=x*cos-y*sin;p.y=x*sin+y*cos;
+    }
+  }
+  return {graph,origin,screen,install,detach,metrics,edit,drag,translate,diagonal,topology,constraints,rotateCoordinates};
 })();
 const SketchCAD=(()=>{
   const G=SketchGeometry,S=SketchSolver,P=SketchProject;
@@ -341,7 +347,7 @@ const WallCurve=(()=>{
 
 // The room perimeter and rings sit lower than the rounded central field.
 const CeilingStep=(()=>{
-    const defaults={enabled:false,width:0,length:0,drop:15,radius:25,light:true,rings:0,tone:'warm'};
+    const defaults={enabled:false,width:0,length:0,drop:7,radius:25,light:true,outerLight:true,rings:0,tone:'warm'};
     function roomAxes(room){
         let longest=0,angle=0;
         room.vertices.forEach((a,i)=>{
@@ -396,7 +402,7 @@ const CeilingStep=(()=>{
             const circle=r=>Array.from({length:128},(_,i)=>({x:ring.x+r*Math.cos(i*Math.PI/64),y:ring.y+r*Math.sin(i*Math.PI/64)}));
             rings.push({center:ring,radius:outer,outer:circle(outer),inner:circle(inner)});
         }
-        return {frame,rings,box:{x,y,width,length,axes},drop:Math.min(.6,Math.max(.03,settings.drop/100||.15)),light:settings.light!==false};
+        return {frame,rings,box:{x,y,width,length,axes},radius,drop:Math.min(.6,Math.max(.03,settings.drop/100||.07)),light:settings.light!==false,outerLight:settings.outerLight!==false};
     }
     function sync(room){
         const form=document.getElementById('bp-ceiling-step-form');
@@ -404,14 +410,17 @@ const CeilingStep=(()=>{
         const settings={...defaults,...room.ceilingStep};
         settings.rings=room.items.filter(item=>item.ceilingStepReference).length;
         for(const key of Object.keys(defaults)){
-            if(typeof defaults[key]==='boolean')form.elements.namedItem(key).checked=settings[key];
-            else form.elements.namedItem(key).value=key==='rings'?String(settings[key]):settings[key]||'';
+            const field=form.elements.namedItem(key);
+            if(!field)continue;
+            if(typeof defaults[key]==='boolean')field.checked=settings[key];
+            else field.value=key==='rings'?String(settings[key]):settings[key]||'';
         }
     }
     function update(form){
         const room=activeBlueprintRoom(),fields=form.elements;
-        const settings={...room.ceilingStep,enabled:fields.enabled.checked,light:fields.light.checked,rings:Number(fields.namedItem('rings').value),tone:fields.namedItem('tone').value};
-        for(const name of ['width','length','drop','radius'])settings[name]=Math.max(0,Number(fields.namedItem(name).value)||0);
+        const settings={...defaults,...room.ceilingStep,enabled:fields.enabled.checked,light:fields.light.checked,
+            outerLight:fields.namedItem('outerLight').checked,rings:Number(fields.namedItem('rings').value),
+            tone:fields.namedItem('tone').value,radius:Math.max(0,Number(fields.namedItem('radius').value)||0)};
         if(settings.enabled&&!geometry(room,settings)){
             showToast('Центральное поле должно помещаться внутри комнаты. Уменьшите ширину или длину.');
             sync(room);return;
@@ -471,6 +480,28 @@ const CeilingStep=(()=>{
         const vertices=WallCurve.contour(room).points.map(axes.toLocal);
         const segments=layout.frame.map((p,i)=>[axes.toLocal(p),axes.toLocal(layout.frame[(i+1)%layout.frame.length])]);
         return blueprintLedWallDimensions({vertices},segments).map(d=>({...d,from:axes.toWorld(d.from),to:axes.toWorld(d.to)}));
+    }
+    function showMeasurements(room,layout){
+        const pane=document.getElementById('bp-ceiling-measurements');
+        if(!pane)return;
+        pane.hidden=!layout;
+        pane.replaceChildren();
+        if(!layout)return;
+        const meters=pixels=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(pixels/blueprintState.pxPerMeter)+' м';
+        const add=text=>{const row=document.createElement('p');row.textContent=text;pane.append(row);};
+        const {width,length}=layout.box;
+        add('Периметр уровня · '+meters(2*(width+length)+(2*Math.PI-8)*layout.radius));
+        layout.rings.forEach(({center,radius},i)=>{
+            add('Кольцо '+(i+1)+' · наружный '+meters(2*Math.PI*radius));
+            add('Кольцо '+(i+1)+' · внутренний '+meters(2*Math.PI*center.innerRadiusM*blueprintState.pxPerMeter));
+        });
+        for(const dimension of offsets(room,layout).filter(d=>d.side==='left'||d.side==='right')){
+            const button=document.createElement('button');
+            button.type='button';button.className='cad-secondary';
+            button.textContent=(dimension.side==='left'?'Слева · ':'Справа · ')+dimension.distanceCm+' см';
+            button.onclick=()=>editOffset(room,dimension);
+            pane.append(button);
+        }
     }
     function resize(room,start,side,dx,dy){
         const scale=100/blueprintState.pxPerMeter;
@@ -611,6 +642,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,applyReference,handles,offsets,resize,ringGap,editOffset,isLower,splitLines};
+    return {geometry,sync,update,to3d,applyReference,handles,offsets,showMeasurements,resize,ringGap,editOffset,isLower,splitLines};
 })();
 

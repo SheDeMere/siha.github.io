@@ -40,6 +40,7 @@
         plaster.bump.level=.42;
         const lower=tier?height-tier.drop:height;
         const stepLightMeshes=[];
+        let outerStepMesh=null;
         let stepLightMaterial=null;
         function horizontalSurface(name, y, surface, up, outline=points, holes=[]) {
             const vertices=[...outline,...holes.flat()];
@@ -74,6 +75,7 @@
             }
             const light=stepLightMaterial=material('ceiling-step-led','#ffce99',.8);
             light.unlit=true;light.backFaceCulling=false;
+            light.zOffset=-2;
             light.imageProcessingConfiguration=new B.ImageProcessingConfiguration();
             light.imageProcessingConfiguration.toneMappingEnabled=false;
             light.emissiveColor=B.Color3.FromHexString('#ffb76e');
@@ -97,15 +99,17 @@
                 for(let i=0;i<loop.length;i++){
                     const p=loop[i],a=loop[(i+loop.length-1)%loop.length],b=loop[(i+1)%loop.length];
                     const len=Math.hypot(b.x-a.x,b.z-a.z)||1;
-                    const nx=-(b.z-a.z)/len*.009,nz=(b.x-a.x)/len*.009;
+                    const nx=-(b.z-a.z)/len*.012,nz=(b.x-a.x)/len*.012;
                     const j=i*2,k=((i+1)%loop.length)*2;
-                    data.positions.push(p.x+nx,lower-.003,p.z+nz,p.x-nx,lower-.003,p.z-nz);
+                    data.positions.push(p.x+nx,lower-.009,p.z+nz,p.x-nx,lower-.009,p.z-nz);
                     data.indices.push(j,k,j+1,j+1,k,k+1);
                     data.uvs.push(i/loop.length,0,i/loop.length,1);
                 }
                 B.VertexData.ComputeNormals(data.positions,data.indices,data.normals);
                 data.applyToMesh(diffuser);diffuser.material=light;
-                diffuser.setEnabled(tier.light);stepLightMeshes.push(diffuser);
+                if(loop===tier.frame)outerStepMesh=diffuser;
+                diffuser.setEnabled(tier.light&&(diffuser!==outerStepMesh||tier.outerLight!==false));
+                stepLightMeshes.push(diffuser);
             }
         }
         floorMesh.receiveShadows = true;
@@ -265,7 +269,7 @@
         return {
             ceiling,
             stepLightMeshes,
-            setStepLight(enabled){for(const mesh of stepLightMeshes)mesh.setEnabled(enabled);},
+            setStepLight(enabled,outerEnabled=true){for(const mesh of stepLightMeshes)mesh.setEnabled(enabled&&(mesh!==outerStepMesh||outerEnabled));},
             setStepTone(color){
                 if(!stepLightMaterial)return;
                 stepLightMaterial.albedoColor.copyFrom(color);
