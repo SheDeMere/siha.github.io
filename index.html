@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-81">
+    <link rel="stylesheet" href="styles.css?v=20261219-84">
     <link rel="stylesheet" href="room3d-controls.css?v=4">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -69,7 +69,7 @@
             <p id="bp-save-status" role="status" aria-live="polite" style="color:#8899aa;font-size:13px;margin-bottom:10px"></p>
             <div class="cad-titlebar"><div><span class="cad-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>План помещения</h1><p>Построение контура, размеры и размещение элементов</p></div><div class="cad-unit-badge"><span></span> ЕДИНИЦЫ · СМ</div></div>
             <div class="cad-room-row">
-                <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button><button type="button" onclick="closeBlueprintPage()" class="cad-secondary cad-exit" aria-label="Выйти из чертёжника">Выход</button></div>
+                <div class="cad-room-bar"><button type="button" onclick="startNewBlueprint()" class="cad-primary">Новый чертёж</button><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button><button type="button" onclick="closeBlueprintPage()" class="cad-secondary cad-exit" aria-label="Выйти из чертёжника">Выход</button></div>
             </div>
             <div class="cad-ribbon" aria-label="Формы помещения"><button type="button" id="ss-open" onclick="SmartSketch.open()">Умный чертёж</button><button type="button" id="ss-locks" hidden onclick="SketchProject.constraints()">Фиксации</button><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" id="bp-dimensions-toggle" onclick="toggleBlueprintDimensions()" aria-pressed="true" title="Показать или скрыть размеры и их редактирование">Размеры: вкл</button><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
             <div class="cad-layout">
@@ -337,6 +337,7 @@
                             </div>
                         </div>
 
+                        <div id="custom-service-sliders" class="siha-custom-sliders" style="display:contents"></div>
                         <div class="space-y-3 pt-4 border-t border-stone-100">
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div><span class="text-xs font-bold text-stone-800 block">Питание для светодиодной ленты</span><span id="lbl-led-power-price" class="text-xs text-stone-500">Цена не указана</span></div>
@@ -360,7 +361,6 @@
                             </div>
                         </div>
 
-                        <div id="custom-service-sliders" style="display:contents"></div>
                         <!-- Периметр (Скрытый функционал без ползунка) -->
                         <div class="hidden">
                             <span id="perimeter-val-label">0</span>
@@ -496,14 +496,6 @@
                     </div>
                 </div>
 
-                <!-- Блок помощи мастера -->
-                <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200/80 text-xs text-emerald-950 flex items-start gap-3">
-                    <span class="text-xl">👷‍♂️</span>
-                    <div>
-                        <span class="font-bold block text-stone-900">Нужен совет технолога?</span>
-                        <span>Технолог бесплатно приедет с лазерным дальномером и чемоданом образцов профилей и светильников.</span>
-                    </div>
-                </div>
             </div>
 
         </div>
@@ -1289,10 +1281,10 @@
     </script>
     <script src="sketch-geometry.js?v=67"></script>
     <script src="sketch-ink.js"></script>
-    <script src="sketch-project.js?v=83"></script>
+    <script src="sketch-project.js?v=84"></script>
     <script src="sketch.js?v=68"></script>
     <link rel="stylesheet" href="sketch.css?v=68">
-    <script src="app.js?v=20261219-83"></script>
+    <script src="app.js?v=20261219-84"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261217-40"></script>

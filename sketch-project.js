@@ -377,8 +377,8 @@ const CeilingStep=(()=>{
         const width=(settings.width||((right-left)/scale)*.7)*scale;
         const length=(settings.length||((bottom-top)/scale)*.85)*scale;
         const radius=Math.min(Math.max(0,settings.radius)*scale,width/2,length/2);
-        const x=(left+right-width)/2;
-        const y=(top+bottom-length)/2;
+        const x=(left+right-width)/2+(Number(settings.shiftXCm)||0)*scale;
+        const y=(top+bottom-length)/2+(Number(settings.shiftYCm)||0)*scale;
         const frame=[];
         for(const [cx,cy,start] of [[x+width-radius,y+radius,-Math.PI/2],[x+width-radius,y+length-radius,0],[x+radius,y+length-radius,Math.PI/2],[x+radius,y+radius,Math.PI]]){
             const count=radius>0?10:0;
@@ -520,6 +520,21 @@ const CeilingStep=(()=>{
         if(curtainLength>0)add('Гардины',curtainLength);
         pane.replaceChildren(...rows);
     }
+    function move(room,start,dx,dy){
+        const scale=100/blueprintState.pxPerMeter;
+        const local=start.box.axes.projectDelta(dx,dy);
+        const settings={...start.settings,
+            shiftXCm:(Number(start.settings.shiftXCm)||0)+local.x*scale,
+            shiftYCm:(Number(start.settings.shiftYCm)||0)+local.y*scale
+        };
+        const shifted=new Map(start.rings.map(({item,x,y})=>[item,{...item,x:x+dx,y:y+dy}]));
+        const preview=geometry({...room,items:room.items.map(item=>shifted.get(item)||item)},settings);
+        if(!preview||[...shifted.values()].some(item=>!preview.rings.some(ring=>ring.center===item)))return false;
+        room.ceilingStep=settings;
+        for(const [item,position] of shifted){item.x=position.x;item.y=position.y;}
+        drawBlueprintCanvas();
+        return true;
+    }
     function resize(room,start,side,dx,dy){
         const scale=100/blueprintState.pxPerMeter;
         const sign=side==='left'||side==='top'?-1:1;
@@ -584,12 +599,12 @@ const CeilingStep=(()=>{
             const dx=(b.x-a.x)*factor,dy=(b.y-a.y)*factor;
             return placeRings(room,layout,new Map([[a,moveRing(a,axes,-dx,-dy)],[b,moveRing(b,axes,dx,dy)]]));
         }
-        const horizontal=dimension.side==='left'||dimension.side==='right';
+        const horizontal=dimension.kind==='width'||dimension.side==='left'||dimension.side==='right';
         const sign=dimension.side==='left'||dimension.side==='top'?1:-1;
         if(!dimension.ring){
             const settings={...defaults,...room.ceilingStep,
                 rings:room.items.filter(item=>item.ceilingStepReference).length,
-                width:width/scale-(horizontal?2*delta:0),
+                width:dimension.kind==='width'?targetCm:width/scale-(horizontal?2*delta:0),
                 length:dimension.kind==='length'?targetCm:length/scale-(horizontal?0:2*delta)
             };
             if(settings.width<20||settings.length<20)return false;
@@ -616,7 +631,7 @@ const CeilingStep=(()=>{
         const form=overlay.querySelector('form'),input=form.querySelector('input'),status=form.querySelector('p');
         input.value=String(dimension.distanceCm).replace('.',',');
         const close=()=>overlay.remove();
-        const title=dimension.kind==='length'?'Длина уровня':dimension.pair?'Расстояние между кольцами':'Отступ';
+        const title=dimension.kind==='width'?'Ширина уровня':dimension.kind==='length'?'Длина уровня':dimension.pair?'Расстояние между кольцами':'Отступ';
         form.setAttribute('aria-label',title);
         form.querySelector('label').textContent=title;
         form.querySelector('button[type=button]').onclick=close;
@@ -630,8 +645,8 @@ const CeilingStep=(()=>{
             }
             const applied=dimension.apply?dimension.apply(Number(value)):adjustOffset(room,dimension,Number(value));
             if(!applied){
-                status.textContent=dimension.kind==='length'
-                    ?'Длина должна быть от 20 см и помещаться в комнате вместе с кольцами.'
+                status.textContent=dimension.kind==='length'||dimension.kind==='width'
+                   ?'Размер должен быть от 20 см. Уровень и кольца должны помещаться в комнате.'
                     :'При таком отступе контуры выходят за границу или пересекаются.';return;
             }
             close();sync(room);drawBlueprintCanvas();
@@ -662,6 +677,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,handles,offsets,measurements,showMeasurements,resize,ringGap,editOffset,isLower,splitLines};
+    return {geometry,sync,update,to3d,handles,offsets,measurements,showMeasurements,move,resize,ringGap,editOffset,isLower,splitLines};
 })();
 
