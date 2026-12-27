@@ -590,7 +590,7 @@ const CeilingStep=(()=>{
             const settings={...defaults,...room.ceilingStep,
                 rings:room.items.filter(item=>item.ceilingStepReference).length,
                 width:width/scale-(horizontal?2*delta:0),
-                length:length/scale-(horizontal?0:2*delta)
+                length:dimension.kind==='length'?targetCm:length/scale-(horizontal?0:2*delta)
             };
             if(settings.width<20||settings.length<20)return false;
             const preview={...room};
@@ -616,7 +616,7 @@ const CeilingStep=(()=>{
         const form=overlay.querySelector('form'),input=form.querySelector('input'),status=form.querySelector('p');
         input.value=String(dimension.distanceCm).replace('.',',');
         const close=()=>overlay.remove();
-        const title=dimension.pair?'Расстояние между кольцами':'Отступ';
+        const title=dimension.kind==='length'?'Длина уровня':dimension.pair?'Расстояние между кольцами':'Отступ';
         form.setAttribute('aria-label',title);
         form.querySelector('label').textContent=title;
         form.querySelector('button[type=button]').onclick=close;
@@ -628,8 +628,11 @@ const CeilingStep=(()=>{
             if(!/^\d+(?:\.\d+)?$/.test(value)){
                 status.textContent='Введите неотрицательное число в сантиметрах.';return;
             }
-            if(!adjustOffset(room,dimension,Number(value))){
-                status.textContent='При таком отступе контуры выходят за границу или пересекаются.';return;
+            const applied=dimension.apply?dimension.apply(Number(value)):adjustOffset(room,dimension,Number(value));
+            if(!applied){
+                status.textContent=dimension.kind==='length'
+                    ?'Длина должна быть от 20 см и помещаться в комнате вместе с кольцами.'
+                    :'При таком отступе контуры выходят за границу или пересекаются.';return;
             }
             close();sync(room);drawBlueprintCanvas();
         };

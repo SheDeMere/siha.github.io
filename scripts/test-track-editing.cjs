@@ -7,6 +7,7 @@ function fixture(ppm=80){
  const canvas={style:{},getBoundingClientRect:()=>({left:35,top:140}),addEventListener:(type,fn)=>canvasEvents[type]=fn};
  const c={Math,Number,Date,blueprintDimensionsAreVisible:()=>!state.hideDimensions,blueprintState:state,document:{getElementById:()=>canvas},window:{addEventListener:(type,fn)=>events[type]=fn},activeBlueprintRoom:()=>room,blueprintLedResizeHandles:()=>[],selectBlueprintRoom:()=>{},drawBlueprintCanvas:()=>{},showToast:()=>{},setBlueprintTool:t=>{state.tool=t;state.ledStart=null;state.ledPreview=null;},getWallLetterLabel:i=>'ABCD'[i]};
  vm.createContext(c);
+ vm.runInContext(source.slice(source.indexOf('        function blueprintOffsetOwner('),source.indexOf('        function updateBlueprintDimensionsButton(')),c);
  vm.runInContext(source.slice(source.indexOf('        function blueprintContainsPoint('),source.indexOf('        function nearestBlueprintWall(')),c);
  vm.runInContext(source.slice(source.indexOf('        function distToSegment('),source.indexOf('        // Сохраняет противоположную')),c);
  vm.runInContext(source.slice(source.indexOf('        function blueprintStripEnds('),source.indexOf('        function applyBlueprintToCalculator(')),c);c.initBlueprintCanvas();
