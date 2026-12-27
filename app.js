@@ -847,6 +847,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             curtainLength: 0,
             lightLinesShade: LIGHT_LINES_LIST[0] ? LIGHT_LINES_LIST[0].id : 'll_warm',
             lightLinesLengthCm: 0,
+            ceilingMeasurements: null,
             // Дополнительные углы свыше четырёх. Явно инициализируем,
             // чтобы кнопка «+» никогда не превращала значение в NaN.
             corners: 0,
@@ -3746,6 +3747,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function clearEstimate() {
             ['area','perimeter','ledPowerCount','shadowDiffuserCount','powerGrilleCount','rubberInsertLength','shadowProfileLength','floatingContourLength','recessedTrackLength','magneticTrackLength','curtainLength','lightLinesLengthCm','corners','pipes','ledLength','baseTotalPrice','discountAmount','totalPrice'].forEach(key=>calcState[key]=0);
             calcState.lampVariants={};calcState.selectedExtraServices={};calcState.serviceQuantities={};calcState.breakdown=[];
+            calcState.ceilingMeasurements=null;
             ['chandelier','optCornice','optMask','optVent','optFire'].forEach(key=>calcState[key]=false);
             isPerimeterManuallyEdited=false;
             for(const name of ['area','perimeter','rubber-insert','shadow-profile','floating-contour','recessed-track','magnetic-track','curtain','light-lines']){
@@ -3757,6 +3759,19 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             renderExtraServicesGrid();syncCategoryCountersUI();
             if(window.activeLampCategory)renderLampVariantsGrid(window.activeLampCategory);
             updateLampModalSummary();calculateTotal();showToast('Смета очищена');
+        }
+
+        function ceilingEstimateRows(){
+            const lengths=calcState.ceilingMeasurements;
+            if(!lengths)return [];
+            const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+            return [
+                ['Периметр двухуровневого потолка',lengths.level],
+                ['Внешний периметр колец',lengths.ringOuter],
+                ['Внутренний периметр колец',lengths.ringInner]
+            ].filter(([,length])=>length>0).map(([name,length])=>({
+                name:name+' ('+format.format(length)+' м.п.)',cost:null
+            }));
         }
 
         function calculateTotal() {
@@ -3955,6 +3970,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
             });
 
+            breakdown.push(...ceilingEstimateRows());
             calcState.baseTotalPrice = total;
             calcState.totalPrice = total;
             calcState.discountAmount = 0;
@@ -3964,7 +3980,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const perM2El = document.getElementById('price-per-m2');
             const breakdownEl = document.getElementById('breakdown-list');
 
-            if (total === 0) {
+            if (total === 0 && !breakdown.length) {
                 totalEl.textContent = '0 ₽';
                 perM2El.textContent = '0 ₽ / м²';
                 breakdownEl.innerHTML = `
@@ -3981,7 +3997,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 breakdownEl.innerHTML = breakdown.map(item => `
                     <div class="flex justify-between items-center text-xs py-1.5 border-b border-emerald-200/60 last:border-0">
                         <span class="text-stone-700 pr-2">${item.name}</span>
-                        <span class="font-extrabold text-emerald-800 whitespace-nowrap">${item.cost.toLocaleString('ru-RU')} ₽</span>
+                        <span class="font-extrabold text-emerald-800 whitespace-nowrap">${item.cost==null?'Цена не задана':item.cost.toLocaleString('ru-RU')+' ₽'}</span>
                     </div>
                 `).join('');
             }
@@ -4026,7 +4042,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function sendCalculationToWhatsApp() {
-            if (calcState.totalPrice === 0) {
+            if (calcState.totalPrice === 0 && !ceilingEstimateRows().length) {
                 requestMeasurementInWhatsApp();
                 return;
             }
@@ -4037,6 +4053,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             msg += ` Площадь: ${calcState.area} м²\n`;
             msg += ` Периметр: ${calcState.perimeter} м.п.\n`;
+            for(const item of ceilingEstimateRows())msg += ' '+item.name+' · цена не задана\n';
             msg += ` Полотно: ${getFabricById(calcState.fabricKey)?.shortName || getFabricById(calcState.fabricKey)?.name || 'Матовое'}\n`;
 
             ['gx53', 'tube', 'track'].forEach(catKey => {
@@ -4093,7 +4110,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function copyEstimateToClipboard() {
-            if (calcState.totalPrice === 0) {
+            if (calcState.totalPrice === 0 && !ceilingEstimateRows().length) {
                 showToast('Сначала заполните параметры калькулятора');
                 return;
             }
@@ -4106,7 +4123,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             text += `Полотно: ${getFabricById(calcState.fabricKey)?.shortName || getFabricById(calcState.fabricKey)?.name}\n`;
             text += `------------------------------------\n`;
             calcState.breakdown.forEach(item => {
-                text += `• ${item.name}: ${item.cost.toLocaleString('ru-RU')} ₽\n`;
+                const cost=item.cost==null?'цена не задана':item.cost.toLocaleString('ru-RU')+' ₽';
+                text += `• ${item.name}: ${cost}\n`;
             });
             text += `------------------------------------\n`;
             text += `ИТОГО К ОПЛАТЕ: ${calcState.totalPrice.toLocaleString('ru-RU')} ₽\n`;
@@ -6760,6 +6778,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function applyBlueprintToCalculator() {
             const metrics = getBlueprintMetrics();
+            calcState.ceilingMeasurements=typeof CeilingStep==='undefined'?null:CeilingStep.measurements(blueprintState.rooms);
 
             // 1. Площадь
             calcState.area = metrics.area;

@@ -473,6 +473,28 @@ const CeilingStep=(()=>{
         const segments=layout.frame.map((p,i)=>[axes.toLocal(p),axes.toLocal(layout.frame[(i+1)%layout.frame.length])]);
         return blueprintLedWallDimensions({vertices},segments).map(d=>({...d,from:axes.toWorld(d.from),to:axes.toWorld(d.to)}));
     }
+    function measurements(rooms){
+        let level=0,ringOuter=0,ringInner=0;
+        const rings=[];
+        for(const room of rooms){
+            const layout=geometry(room);
+            if(layout){
+                const {width,length}=layout.box;
+                level+=(2*(width+length)+(2*Math.PI-8)*layout.radius)/blueprintState.pxPerMeter;
+            }
+            for(const item of room.items){
+                if(item.type!=='ceiling_ring')continue;
+                const outer=Number(item.outerRadiusM),inner=Number(item.innerRadiusM);
+                const outerLength=Number.isFinite(outer)&&outer>0?2*Math.PI*outer:0;
+                const innerLength=Number.isFinite(inner)&&inner>0?2*Math.PI*inner:0;
+                if(!outerLength&&!innerLength)continue;
+                rings.push({outer:outerLength,inner:innerLength});
+                ringOuter+=outerLength;
+                ringInner+=innerLength;
+            }
+        }
+        return {level,ringOuter,ringInner,rings};
+    }
     function showMeasurements(rooms){
         const pane=document.getElementById('bp-plan-ceiling-summary');
         if(!pane)return;
@@ -486,26 +508,15 @@ const CeilingStep=(()=>{
             row.append(label,value);
             rows.push(row);
         };
-        let total=0,curtainLength=0,ringNumber=0;
-        for(const room of rooms){
-            const layout=geometry(room);
-            if(layout){
-                const {width,length}=layout.box;
-                total+=(2*(width+length)+(2*Math.PI-8)*layout.radius)/blueprintState.pxPerMeter;
-            }
-            for(const item of room.items){
-                if(item.type==='curtain')curtainLength+=blueprintTrackLengthM(item);
-                if(item.type!=='ceiling_ring')continue;
-                const outer=Number(item.outerRadiusM),inner=Number(item.innerRadiusM);
-                if(!(outer>0||inner>0))continue;
-                const name='Кольцо '+(++ringNumber);
-                if(outer>0)add(name+' · внешний периметр',2*Math.PI*outer);
-                if(inner>0)add(name+' · внутренний периметр',2*Math.PI*inner);
-            }
-        }
-        const ringRows=rows.splice(0);
-        if(total>0)add('Периметр уровня',total);
-        rows.push(...ringRows);
+        const {level,rings}=measurements(rooms);
+        if(level>0)add('Периметр уровня',level);
+        rings.forEach(({outer,inner},i)=>{
+            const name='Кольцо '+(i+1);
+            if(outer>0)add(name+' · внешний периметр',outer);
+            if(inner>0)add(name+' · внутренний периметр',inner);
+        });
+        const curtainLength=rooms.flatMap(room=>room.items).filter(item=>item.type==='curtain')
+            .reduce((sum,item)=>sum+blueprintTrackLengthM(item),0);
         if(curtainLength>0)add('Гардины',curtainLength);
         pane.replaceChildren(...rows);
     }
@@ -648,6 +659,6 @@ const CeilingStep=(()=>{
             });
         });
     }
-    return {geometry,sync,update,to3d,handles,offsets,showMeasurements,resize,ringGap,editOffset,isLower,splitLines};
+    return {geometry,sync,update,to3d,handles,offsets,measurements,showMeasurements,resize,ringGap,editOffset,isLower,splitLines};
 })();
 
