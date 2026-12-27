@@ -5852,7 +5852,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.restore();
                 };
                 const tier=room.ceilingStep?.enabled?CeilingStep.geometry(room):null;
-                if(isSelectedRoom&&typeof CeilingStep!=='undefined')CeilingStep.showMeasurements(room,tier);
                 if(tier){
                     ctx.save();ctx.beginPath();
                     tier.frame.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
@@ -5977,7 +5976,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.lineWidth = 2;
                     ctx.strokeRect(-7, -7, 14, 14);
                 } else if (item.type === 'track'||item.type==='curtain') {
-                    const curtain=item.type==='curtain',edge=curtain?8:4;
+                    const curtain=item.type==='curtain',edge=curtain?6.5:4;
                     const lengthM=blueprintTrackLengthM(item),half=lengthM*40;
                     ctx.rotate(Number(item.angle)||0);ctx.scale(blueprintState.pxPerMeter/80,blueprintState.pxPerMeter/80);
                     ctx.fillStyle=curtain?'#07090b':'#b9c9d4';ctx.fillRect(-half,-edge,half*2,edge*2);
@@ -6127,9 +6126,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (areaEl) areaEl.textContent = (approximate?'≈ ':'')+`${metrics.area.toFixed(1)} м²`;
             if (perimEl) perimEl.textContent = (approximate?'≈ ':'')+`${metrics.perimeter.toFixed(1)} м.п.`;
             if (cornersEl) cornersEl.textContent = `${metrics.corners} шт.`;
-            if (itemsEl) itemsEl.textContent = `${allBlueprintItems().length} шт.`;
-            if (tracksEl) tracksEl.textContent = `${metrics.trackLengthM} м`;
-            if (lightLinesEl) lightLinesEl.textContent = `${metrics.lightLinesLengthCm} см`;
+            const items=allBlueprintItems();
+            for(const [element,value,unit] of [
+                [itemsEl,items.length,'шт.'],
+                [tracksEl,metrics.trackLengthM,'м'],
+                [lightLinesEl,metrics.lightLinesLengthCm,'см']
+            ]){
+                if(!element)continue;
+                element.textContent=value+' '+unit;
+                element.parentElement.hidden=!value;
+            }
+            if(typeof CeilingStep!=='undefined')CeilingStep.showMeasurements(blueprintState.rooms);
         }
 
         function distToSegment(px, py, x1, y1, x2, y2) {
@@ -6311,7 +6318,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return room.items.filter(item=>item.type==='track'||item.type==='curtain').flatMap(item=>{
                 const angle=Number(item.angle)||0,c=Math.cos(angle),s=Math.sin(angle);
                 const half=blueprintTrackLengthM(item)*40;
-                const edge=item.type==='curtain'?8:4;
+                const edge=item.type==='curtain'?6.5:4;
                 return [-half,half].flatMap(x=>[-edge,edge].map(y=>({item,x:item.x+(x*c-y*s)*scale,y:item.y+(x*s+y*c)*scale,offset:Math.atan2(y,x)})));
             });
         }

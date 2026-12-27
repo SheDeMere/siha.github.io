@@ -1810,7 +1810,6 @@ body.bg-stone-50 {
 #blueprint-page-view #bp-ceiling-step-form input[type=checkbox] {
     width:22px; height:22px; min-height:22px; padding:0; accent-color:#70ebc4;
 }
-#bp-ceiling-step-form button { width:100%; margin-top:6px; }
 #room3d-step-tone-option[hidden], #room3d-step-option[hidden] { display:none; }
 #blueprint-page-view #bp-ceiling-step-form select,
 .room3d-overlay .room3d-interior-panel select {
@@ -1830,6 +1829,5 @@ body.bg-stone-50 {
     content:""; position:absolute; right:13px; bottom:15px; width:6px; height:6px;
     border:solid #78cbe7; border-width:0 2px 2px 0; transform:rotate(45deg); pointer-events:none;
 }
-#bp-ceiling-measurements p { margin:6px 0; color:#bfd9e5; font-size:12px; }
-#bp-ceiling-measurements { margin-top:8px; border-top:1px solid #496273; }
-#blueprint-page-view.cad-paper #bp-ceiling-measurements p { color:#244154; }
+.cad-plan-ceiling-summary { display:contents; }
+#blueprint-page-view .cad-property[hidden] { display:none; }

@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-79">
+    <link rel="stylesheet" href="styles.css?v=20261219-81">
     <link rel="stylesheet" href="room3d-controls.css?v=4">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -97,7 +97,7 @@
                     </div>
                     <div class="cad-statusbar"><span><i></i> <span id="bp-accuracy">ЧЕРТЁЖ ГОТОВ</span></span><span>LED: сетка 10 см</span><span>Единицы: см</span></div>
                 </section>
-                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Элементы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property"><span>Световые линии</span><strong id="bp-stat-light-lines">0 см</strong></div><div class="cad-property"><span>Магнитный трек</span><strong id="bp-stat-tracks">0 м</strong></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Готовый рисунок<select id="bp-led-pattern" onchange="updateBlueprintLedPreset(this.value)"><option value="none">Без линий</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="double_diamond">Двойной ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option><option value="broken_frame">Разорванная рамка</option><option value="corners">Встречные уголки</option><option value="nested_corners">Вложенные уголки</option><option value="staggered">Смещённые линии</option></select></label><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label></div><details class="cad-led-properties">
+                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Элементы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property"><span>Световые линии</span><strong id="bp-stat-light-lines">0 см</strong></div><div class="cad-property"><span>Магнитный трек</span><strong id="bp-stat-tracks">0 м</strong></div><div id="bp-plan-ceiling-summary" class="cad-plan-ceiling-summary"></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Готовый рисунок<select id="bp-led-pattern" onchange="updateBlueprintLedPreset(this.value)"><option value="none">Без линий</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="double_diamond">Двойной ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option><option value="broken_frame">Разорванная рамка</option><option value="corners">Встречные уголки</option><option value="nested_corners">Вложенные уголки</option><option value="staggered">Смещённые линии</option></select></label><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label></div><details class="cad-led-properties">
                         <summary>Двухуровневый потолок</summary>
                         <form id="bp-ceiling-step-form" onchange="CeilingStep.update(this)">
                             <label>Два уровня<input name="enabled" type="checkbox"></label>
@@ -106,11 +106,6 @@
 
                             <label>Радиус углов, см<input name="radius" type="number" min="0" step="any" value="25"></label>
                             <label>Кольца<select name="rings"><option value="0">Без колец</option><option value="1">Одно кольцо</option><option value="2">Два кольца</option></select></label>
-                            <label>Подсветка ступени<input name="light" type="checkbox" checked></label>
-                            <label>Внешний контур уровня<input name="outerLight" type="checkbox" checked></label>
-                            <label>Температура ступени<select name="tone"><option value="warm">2700 K · Тёплая</option><option value="neutral">4000 K · Нейтральная</option><option value="cool">6500 K · Холодная</option></select></label>
-                            <button type="button" class="cad-secondary" onclick="CeilingStep.applyReference()">Макет с двумя кольцами</button>
-                            <div id="bp-ceiling-measurements" hidden></div>
                         </form>
                     </details><div class="cad-property-note">Площадь и периметр суммируются по всем комнатам. Для редактирования выберите комнату; размер стены меняется нажатием на подпись.</div><button type="button" onclick="applyBlueprintToCalculator(true)" class="cad-apply">Применить к смете</button></aside>
             </div>
@@ -1287,10 +1282,10 @@
     </script>
     <script src="sketch-geometry.js?v=67"></script>
     <script src="sketch-ink.js"></script>
-    <script src="sketch-project.js?v=79"></script>
+    <script src="sketch-project.js?v=81"></script>
     <script src="sketch.js?v=68"></script>
     <link rel="stylesheet" href="sketch.css?v=68">
-    <script src="app.js?v=20261219-80"></script>
+    <script src="app.js?v=20261219-81"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261217-40"></script>
