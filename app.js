@@ -5760,6 +5760,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         try{blueprintState.hideDimensions=JSON.parse(localStorage.getItem('siha_bp_hide_dimensions')||'false')===true;}catch(e){}
         updateBlueprintDimensionsButton();
         // Place dimension labels in screen coordinates after the drawing is rendered.
+        function blueprintWallWinding(points){
+            const area=points.reduce((sum,a,i)=>{
+                const b=points[(i+1)%points.length];
+                return sum+a.x*b.y-a.y*b.x;
+            },0);
+            return area<0?-1:1;
+        }
         function layoutBlueprintLabels(labels, obstacles, width, height) {
             const placed = [];
             const overlap = (a,b) => Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
@@ -5789,7 +5796,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 });
             }
             return [...labels].sort((a,b)=>(a.priority||0)-(b.priority||0)).map(label=>{
-                const {x,y,w,h}=label;
+                const {x,y,w,h,outward}=label;
                 let best=null,score=Infinity;
                 const candidates=[[0,0]];
                 for(let radius=1;radius<=12;radius++){
@@ -5798,7 +5805,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 for(const [dx,dy] of candidates){
                     const box={x:clamp(x+dx-w/2,3,Math.max(3,width-w-3)),y:clamp(y+dy-h/2,3,Math.max(3,height-h-3)),w,h};
-                    const distance=Math.hypot(box.x+w/2-x,box.y+h/2-y);
+                    let distance=Math.hypot(box.x+w/2-x,box.y+h/2-y);
+                    if(distance>=score)continue;
+                    if(outward){
+                        const {nx,ny,wall,contour}=outward;
+                        const support=(Math.abs(nx)*w+Math.abs(ny)*h)/2;
+                        const projection=(box.x+w/2-wall.x)*nx+(box.y+h/2-wall.y)*ny;
+                        const inside=[[box.x,box.y],[box.x+w,box.y],[box.x,box.y+h],[box.x+w,box.y+h]]
+                            .some(([cx,cy])=>blueprintContainsPoint(contour,cx,cy));
+                        if(inside)distance+=2000000;
+                        if(projection<support+3)distance+=1000000+100*(support+3-projection);
+                    }
                     if(distance>=score)continue;
                     const expanded={x:box.x-3,y:box.y-3,w:w+6,h:h+6};
                     const collisions=placed.reduce((sum,p)=>sum+overlap(expanded,p),0);
@@ -5885,7 +5902,16 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const labelAt=(text,x,y,options={})=>{
                 const font=options.font||'bold 10px sans-serif';
                 ctx.save();ctx.font=font;const width=ctx.measureText(text).width+12;ctx.restore();
-                labels.push({text,x,y,w:width,h:options.h||18,font,anchor:options.anchor||{x,y},
+                const height=options.h||18,outward=options.outward;
+                if(outward){
+                    const {nx,ny,wall}=outward;
+                    const support=(Math.abs(nx)*width+Math.abs(ny)*height)/2;
+                    const available=(x-wall.x)*nx+(y-wall.y)*ny;
+                    const shift=Math.max(0,support+12-available);
+                    x+=nx*shift;
+                    y+=ny*shift;
+                }
+                labels.push({text,x,y,w:width,h:height,font,outward,anchor:options.anchor||{x,y},
                     color:options.color||'#ffdda1',fill:options.fill||'#182a35',border:options.border,
                     priority:options.priority||0,onPlace:options.onPlace,opacity:options.opacity??1,leader:options.leader!==false});
             };
@@ -6127,28 +6153,34 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 blueprintState.diagonals = validDiagonals;
 
                 if(room.smart)SketchCAD.draw(ctx,room,labelAt,obstacle);
-                else if(showDimensions)for (let i = 0; i < pts.length; i++) {
-                    const j = (i + 1) % pts.length;
-                    const lenM = (pts[i].arcSweep?WallCurve.length(room,i):Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y)) / blueprintState.pxPerMeter;
-                    const lenCm = Math.round(lenM * 1000) / 10;
-                    const wallLetter = getWallLetterLabel(i);
-                    const label = `${wallLetter}: ${lenCm} см`;
-                    if(!dimensionVisible('wall:'+i,'Стена '+wallLetter+' · '+lenCm+' см'))continue;
+                else if(showDimensions){
+                    const contour=pts.some(p=>p.arcSweep)?WallCurve.contour(room).points:pts;
+                    const winding=blueprintWallWinding(contour);
+                    for (let i = 0; i < pts.length; i++) {
+                        const j = (i + 1) % pts.length;
+                        const lenM = (pts[i].arcSweep?WallCurve.length(room,i):Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y)) / blueprintState.pxPerMeter;
+                        const lenCm = Math.round(lenM * 1000) / 10;
+                        const wallLetter = getWallLetterLabel(i);
+                        const label = `${wallLetter}: ${lenCm} см`;
+                        if(!dimensionVisible('wall:'+i,'Стена '+wallLetter+' · '+lenCm+' см'))continue;
 
-                    ctx.font = 'bold 11px sans-serif';
-                    const tw = ctx.measureText(label).width + 14;
-                    const wallPx=lenM*blueprintState.pxPerMeter;
-                    const openings=room.items.filter(item=>(item.type==='window'||item.type==='door')&&item.wallIdx===i);
-                    const labelT=[.5,.18,.82].find(t=>openings.every(item=>{
-                        const opening=blueprintOpeningGeometry(room,item);
-                        return !opening||Math.abs(t*wallPx-Math.hypot(opening.center.x-pts[i].x,opening.center.y-pts[i].y))>(opening.widthPx+tw)/2+8;
-                    }))??.5;
-                    const midX=pts[i].arcSweep?WallCurve.data(room,i).handle.x:pts[i].x+(pts[j].x-pts[i].x)*labelT;
-                    const midY=pts[i].arcSweep?WallCurve.data(room,i).handle.y:pts[i].y+(pts[j].y-pts[i].y)*labelT;
-                    const dx=pts[j].x-pts[i].x,dy=pts[j].y-pts[i].y,len=Math.hypot(dx,dy)||1;
-                    labelAt(label,midX-dy/len*18,midY+dx/len*18,{anchor:{x:midX,y:midY},
-                        font:'bold 11px sans-serif',h:20,color:'#b7e5f2',fill:'#1c2730',border:'#456473',priority:0,
-                        onPlace:box=>blueprintState.wallLabelBounds.push({wallIdx:i,roomId:room.id,...box,lenCm,letter:wallLetter})});
+                        ctx.font = 'bold 11px sans-serif';
+                        const tw = ctx.measureText(label).width + 14;
+                        const wallPx=lenM*blueprintState.pxPerMeter;
+                        const openings=room.items.filter(item=>(item.type==='window'||item.type==='door')&&item.wallIdx===i);
+                        const labelT=[.5,.18,.82].find(t=>openings.every(item=>{
+                            const opening=blueprintOpeningGeometry(room,item);
+                            return !opening||Math.abs(t*wallPx-Math.hypot(opening.center.x-pts[i].x,opening.center.y-pts[i].y))>(opening.widthPx+tw)/2+8;
+                        }))??.5;
+                        const midX=pts[i].arcSweep?WallCurve.data(room,i).handle.x:pts[i].x+(pts[j].x-pts[i].x)*labelT;
+                        const midY=pts[i].arcSweep?WallCurve.data(room,i).handle.y:pts[i].y+(pts[j].y-pts[i].y)*labelT;
+                        const dx=pts[j].x-pts[i].x,dy=pts[j].y-pts[i].y,len=Math.hypot(dx,dy)||1;
+                        const anchor={x:midX,y:midY};
+                        labelAt(label,midX,midY,{anchor,
+                            outward:{nx:winding*dy/len,ny:-winding*dx/len,wall:anchor,contour},
+                            font:'bold 11px sans-serif',h:20,color:'#b7e5f2',fill:'#1c2730',border:'#456473',priority:0,
+                            onPlace:box=>blueprintState.wallLabelBounds.push({wallIdx:i,roomId:room.id,...box,lenCm,letter:wallLetter})});
+                    }
                 }
 
                 pts.forEach((p, idx) => {

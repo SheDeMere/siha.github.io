@@ -154,6 +154,7 @@ const SketchCAD=(()=>{
   function draw(ctx,room,label,obstacle){
     const g=P.graph(),index=room.smart.index,f=g.faces[index],o=P.origin();
     const pt=i=>P.screen(g.p[i],o),visible=blueprintDimensionsAreVisible();
+    const contour=WallCurve.contour(room).points,winding=blueprintWallWinding(contour);
     ctx.save();ctx.lineWidth=1;ctx.strokeStyle='#7dbac8';ctx.fillStyle='#7dbac8';
     const line=(a,b)=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();obstacle(a,b,1)};
     const arrow=(p,x,y)=>{
@@ -176,7 +177,7 @@ const SketchCAD=(()=>{
       }
       if(!visible)continue;
       const mid=G.along(A,B,t,.5);
-      let anchor=mid,x=mid.x,y=mid.y;
+      let anchor=mid,x=mid.x,y=mid.y,outward;
       if(angle){
         const theta=G.dir(B,pt(d))-G.sweep(g,b,d)/2+S.measure(g,c)*G.rad/2;
         x=B.x+Math.cos(theta)*39;y=B.y+Math.sin(theta)*39;anchor=B;
@@ -184,7 +185,10 @@ const SketchCAD=(()=>{
       else if(diag)obstacle(A,B);
       else{
         const len=G.dist(A,B)||1,ux=(B.x-A.x)/len,uy=(B.y-A.y)/len;
-        const offset=p=>({x:p.x+uy*24,y:p.y-ux*24});
+        const direction=extra?1:winding*(f[(f.indexOf(a)+1)%f.length]===b?1:-1);
+        const nx=uy*direction,ny=-ux*direction;
+        if(!extra)outward={nx,ny,wall:mid,contour};
+        const offset=p=>({x:p.x+nx*24,y:p.y+ny*24});
         const u=offset(A),v=offset(B);
         line(A,u);line(B,v);line(u,v);arrow(u,ux,uy);arrow(v,-ux,-uy);
         anchor=G.mix(u,v,.5);x=anchor.x;y=anchor.y;
@@ -196,7 +200,7 @@ const SketchCAD=(()=>{
       const fixed=g.locks.some(l=>S.id(l)===S.id(c)),color=fixed?'#ffd17e':'#8adbfa';
       const prefix=diag?'D ':c.kind==='radius'?'R ':t&&!angle?'⌒ ':'';
       label((g.approximate&&!fixed?'≈ ':'')+prefix+(+(S.measure(g,c)/10).toFixed(3))+' см',x,y,{
-        anchor,color,border:fixed?'#987a4a':'#41687b',priority:angle?2:0,
+        anchor,color,outward,border:fixed?'#987a4a':'#41687b',priority:angle?2:0,
         onPlace:box=>blueprintState.smartBounds.push({...box,c,room})
       });
     }
@@ -476,7 +480,6 @@ const CeilingStep=(()=>{
     }
     function measurements(rooms){
         let level=0,ringOuter=0,ringInner=0;
-        const rings=[];
         for(const room of rooms){
             const layout=geometry(room);
             if(layout){
@@ -489,12 +492,11 @@ const CeilingStep=(()=>{
                 const outerLength=Number.isFinite(outer)&&outer>0?2*Math.PI*outer:0;
                 const innerLength=Number.isFinite(inner)&&inner>0?2*Math.PI*inner:0;
                 if(!outerLength&&!innerLength)continue;
-                rings.push({outer:outerLength,inner:innerLength});
                 ringOuter+=outerLength;
                 ringInner+=innerLength;
             }
         }
-        return {level,ringOuter,ringInner,rings};
+        return {level,ringOuter,ringInner};
     }
     function showMeasurements(rooms){
         const pane=document.getElementById('bp-plan-ceiling-summary');
@@ -505,17 +507,14 @@ const CeilingStep=(()=>{
             const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong');
             row.className='cad-property';
             label.textContent=name;
-            value.textContent=number.format(length)+' м';
+            value.textContent=number.format(length)+'\u00a0м';
             row.append(label,value);
             rows.push(row);
         };
-        const {level,rings}=measurements(rooms);
+        const {level,ringOuter,ringInner}=measurements(rooms);
         if(level>0)add('Периметр уровня',level);
-        rings.forEach(({outer,inner},i)=>{
-            const name='Кольцо '+(i+1);
-            if(outer>0)add(name+' · внешний периметр',outer);
-            if(inner>0)add(name+' · внутренний периметр',inner);
-        });
+        const ringTotal=ringOuter+ringInner;
+        if(ringTotal>0)add('Общий периметр колец',ringTotal);
         const curtainLength=rooms.flatMap(room=>room.items).filter(item=>item.type==='curtain')
             .reduce((sum,item)=>sum+blueprintTrackLengthM(item),0);
         if(curtainLength>0)add('Гардины',curtainLength);
