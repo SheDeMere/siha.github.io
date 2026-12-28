@@ -6413,26 +6413,36 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const dx=Math.cos(angle)*half,dy=Math.sin(angle)*half;
             return [{x:item.x-dx,y:item.y-dy},{x:item.x+dx,y:item.y+dy}];
         }
+        function blueprintLedJointPoints(room, ignored){
+            return room.items.filter(item=>item!==ignored&&item.type==='led_strip').flatMap(blueprintStripEnds)
+                .concat(roomLedSegments(room).flat());
+        }
         function snapBlueprintLedPoint(point, anchor=null, axis=null, room=null, ignored=null) {
+            // Moving an existing end allows rotation, with a guide near either principal axis.
+            if(anchor&&!axis){
+                const dx=Math.abs(point.x-anchor.x),dy=Math.abs(point.y-anchor.y);
+                if(!ignored||Math.min(dx,dy)<=12)axis=dx>=dy?'x':'y';
+            }
+            const fixedAxis=axis==='x'?'y':axis==='y'?'x':null;
             if(room){
-                const targets=room.items.filter(item=>item!==ignored&&item.type==='led_strip').flatMap(blueprintStripEnds);
-                targets.push(...roomLedSegments(room).flat(),...room.vertices);
+                const targets=blueprintLedJointPoints(room,ignored).concat(room.vertices);
                 let nearest=null,limit=14;
                 for(const target of targets){
                     if(anchor&&Math.hypot(target.x-anchor.x,target.y-anchor.y)<.01)continue;
+                    if(fixedAxis&&Math.abs(target[fixedAxis]-anchor[fixedAxis])>1e-6)continue;
                     const distance=Math.hypot(target.x-point.x,target.y-point.y);
                     if(distance<=limit){nearest=target;limit=distance;}
                 }
-                if(nearest)return {...nearest};
+                if(nearest){
+                    const snapped={...nearest};
+                    if(fixedAxis)snapped[fixedAxis]=anchor[fixedAxis];
+                    return snapped;
+                }
             }
-            // Same 10 cm nodes as the visible drafting grid at every zoom level.
             const step=blueprintState.pxPerMeter/10;
-            const p={x:Math.round(point.x/step)*step,y:Math.round(point.y/step)*step};
-            if(anchor){
-                axis=axis||(Math.abs(p.x-anchor.x)>=Math.abs(p.y-anchor.y)?'x':'y');
-                if(axis==='x')p.y=anchor.y;else p.x=anchor.x;
-            }
-            return p;
+            const snapped={x:Math.round(point.x/step)*step,y:Math.round(point.y/step)*step};
+            if(fixedAxis)snapped[fixedAxis]=anchor[fixedAxis];
+            return snapped;
         }
         function setBlueprintStripEnds(room,item,a,b) {
             const length=Math.hypot(b.x-a.x,b.y-a.y);
@@ -6521,17 +6531,42 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             // Numeric input is exact: do not round the requested length to the drag grid.
             return (item.type!=='led_strip'?setBlueprintTrackEnds:setBlueprintStripEnds)(room,item,a,end);
         }
+        function alignBlueprintLedStrip(room,item,axis){
+            const [a,b]=blueprintStripEnds(item);
+            const targets=blueprintLedJointPoints(room,item);
+            const joined=point=>targets.some(target=>Math.hypot(point.x-target.x,point.y-target.y)<1e-5);
+            const startJoined=joined(a),endJoined=joined(b);
+            const fixedAxis=axis==='x'?'y':'x';
+            if(Math.abs(a[fixedAxis]-b[fixedAxis])<1e-6)return true;
+            if(startJoined&&endJoined){
+                showToast('Освободите один конец ленты, чтобы выровнять её.');
+                return false;
+            }
+            const [anchor,other]=endJoined?[b,a]:[a,b];
+            const length=Math.hypot(b.x-a.x,b.y-a.y);
+            const end={...anchor,[axis]:anchor[axis]+(other[axis]<anchor[axis]?-length:length)};
+            if(setBlueprintStripEnds(room,item,anchor,end))return true;
+            showToast('После выравнивания лента выйдет за границу комнаты.');
+            return false;
+        }
         function editBlueprintLinearItem(room,item) {
             if(!blueprintDimensionsAreVisible()||!room||!room.items.includes(item))return;
             const track=item.type!=='led_strip',length=Math.round((track?blueprintTrackLengthM(item):item.lengthM)*1000)/10;
             const title=item.type==='curtain'?'Длина гардины':track?'Длина трека':'Длина LED-ленты';
             const overlay=document.createElement('div');overlay.className='cad-dimension-overlay';
-            overlay.innerHTML=`<div class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-label="${title}"><div class="cad-dimension-header"><span class="cad-dimension-kicker">${title}</span></div><label class="cad-dimension-label" for="bp-linear-length">Точная длина</label><div class="cad-dimension-field"><input id="bp-linear-length" type="number" inputmode="decimal" min="${track?10:1}" max="100000" step="0.1" value="${length}"><span>см</span></div><p style="font-size:12px;margin:10px 0">Начало и угол сохраняются. Второй конец перемещается вдоль отрезка.</p><div class="cad-dimension-actions"><button type="button" data-cancel>Отмена</button><button type="button" data-apply>Применить</button></div></div>`;
+            const axes=track?'':'<div class="cad-dimension-actions"><button type="button" data-axis="y">Вертикально</button><button type="button" data-axis="x">Горизонтально</button></div>';
+            overlay.innerHTML=`<div class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-label="${title}"><div class="cad-dimension-header"><span class="cad-dimension-kicker">${title}</span></div><label class="cad-dimension-label" for="bp-linear-length">Точная длина</label><div class="cad-dimension-field"><input id="bp-linear-length" type="number" inputmode="decimal" min="${track?10:1}" max="100000" step="0.1" value="${length}"><span>см</span></div><p style="font-size:12px;margin:10px 0">Начало и угол сохраняются. Второй конец перемещается вдоль отрезка.</p>${axes}<div class="cad-dimension-actions"><button type="button" data-cancel>Отмена</button><button type="button" data-apply>Применить</button></div></div>`;
             document.body.appendChild(overlay);
             const input=overlay.querySelector('input'),close=()=>overlay.remove();
             const apply=()=>{input.setCustomValidity('');if(!input.checkValidity()){input.reportValidity();return;}if(!resizeBlueprintLinearItem(room,item,Number(input.value))){input.setCustomValidity('Отрезок такой длины выходит за пределы комнаты.');input.reportValidity();return;}close();drawBlueprintCanvas();};
             input.oninput=()=>input.setCustomValidity('');
             overlay.querySelector('[data-cancel]').onclick=close;overlay.querySelector('[data-apply]').onclick=apply;
+            for(const axis of ['x','y']){
+                const button=overlay.querySelector('[data-axis="'+axis+'"]');
+                if(button)button.onclick=()=>{
+                    if(alignBlueprintLedStrip(room,item,axis)){close();drawBlueprintCanvas();}
+                };
+            }
             overlay.onclick=e=>{if(e.target===overlay)close();};
             input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply();}if(e.key==='Escape')close();};
             input.focus();input.select();
@@ -6687,12 +6722,25 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(label){const room=blueprintState.rooms.find(r=>r.id===label.roomId);if(room){selectBlueprintRoom(room.id,false);editBlueprintLinearItem(room,label.item);}if(e.cancelable)e.preventDefault();return;}
                 }
                 if (blueprintState.tool === 'move') {
+                    let nearest=null,limit=22;
                     for(const room of blueprintState.rooms){
                         for(const item of room.items.filter(it=>it.type==='led_strip'&&allowItem(it))){
                             const ends=blueprintStripEnds(item);
-                            const hits=ends.map((p,index)=>({p,index,d:Math.hypot(p.x-pos.x,p.y-pos.y)})).sort((a,b)=>a.d-b.d);
-                            if(hits[0].d<=22){const anchor=ends[1-hits[0].index],end=ends[hits[0].index];selectBlueprintRoom(room.id,false);stripDrag={room,item,anchor,grabOffset:{x:pos.x-end.x,y:pos.y-end.y}};canvas.style.cursor='crosshair';if(e.cancelable)e.preventDefault();return;}
+                            for(const [index,end] of ends.entries()){
+                                const distance=Math.hypot(end.x-pos.x,end.y-pos.y);
+                                if(distance>limit||(nearest&&distance===limit))continue;
+                                nearest={room,item,end,anchor:ends[1-index]};
+                                limit=distance;
+                            }
                         }
+                    }
+                    if(nearest){
+                        const {room,item,end,anchor}=nearest;
+                        selectBlueprintRoom(room.id,false);
+                        stripDrag={room,item,anchor,grabOffset:{x:pos.x-end.x,y:pos.y-end.y}};
+                        canvas.style.cursor='crosshair';
+                        if(e.cancelable)e.preventDefault();
+                        return;
                     }
                 }
                 if (blueprintState.tool === 'move') {
@@ -6896,7 +6944,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(!ledCreation.axis)ledCreation.axis=Math.abs(pos.x-blueprintState.ledStart.x)>=Math.abs(pos.y-blueprintState.ledStart.y)?'x':'y';
                     blueprintState.ledPreview=snapBlueprintLedPoint(pos,blueprintState.ledStart,ledCreation.axis,ledCreation.room);drawBlueprintCanvas();return;
                 }
-                if(stripDrag){if(e.cancelable)e.preventDefault();const raw=getCoords(e),p=snapBlueprintLedPoint({x:raw.x-stripDrag.grabOffset.x,y:raw.y-stripDrag.grabOffset.y},null,null,stripDrag.room,stripDrag.item);setBlueprintStripEnds(stripDrag.room,stripDrag.item,stripDrag.anchor,p);drawBlueprintCanvas();return;}
+                if(stripDrag){
+                    if(e.cancelable)e.preventDefault();
+                    const {room,item,anchor,grabOffset}=stripDrag,raw=getCoords(e);
+                    const end=snapBlueprintLedPoint({x:raw.x-grabOffset.x,y:raw.y-grabOffset.y},anchor,null,room,item);
+                    if(setBlueprintStripEnds(room,item,anchor,end))drawBlueprintCanvas();
+                    return;
+                }
                 if(trackDrag){if(e.cancelable)e.preventDefault();const raw=getCoords(e),end=snapBlueprintLedPoint({x:raw.x-trackDrag.grabOffset.x,y:raw.y-trackDrag.grabOffset.y});setBlueprintTrackEnds(trackDrag.room,trackDrag.item,trackDrag.anchor,end);drawBlueprintCanvas();return;}
                 if(openingDrag){
                     if(e.cancelable)e.preventDefault();
