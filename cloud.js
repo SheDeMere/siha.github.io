@@ -157,9 +157,9 @@ let resolveCloudAccessKeys;
                 };
                 window.cloudSync.enabled = true;
                 window.cloudSync.readyPromise = Promise.resolve(true);
-                window.cloudSync.saveMasterPrices = async (masterCode, bucketObj) => {
+                window.cloudSync.saveMasterPrices = async (masterCode, bucketObj, {silent=false}={}) => {
                     if (window.cloudSync.readyPromise) await window.cloudSync.readyPromise;
-                    if (!auth.currentUser || !masterCode) return;
+                    if (!auth.currentUser || !masterCode) return false;
                     const normalizedCode = String(masterCode).trim().toUpperCase();
                     try {
                         await setDoc(getMasterDocRef(normalizedCode), {
@@ -176,14 +176,16 @@ let resolveCloudAccessKeys;
                             legacyShadowDiffuserPricePerMeter: bucketObj?.legacyShadowDiffuserPricePerMeter ?? null,
                             updatedAt: Date.now()
                         }, { merge: true });
-                        if (typeof showToast === 'function') {
+                        if (!silent&&typeof showToast === 'function') {
                             showToast('Личные цены сохранены в облачную БД');
                         }
+                        return true;
                     } catch (err) {
                         console.error('Ошибка сохранения цен мастера в облачную БД:', err);
-                        if (typeof showToast === 'function') {
+                        if (!silent&&typeof showToast === 'function') {
                             showToast('Ошибка записи цен мастера в облачную БД');
                         }
+                        return false;
                     }
                 };
 
@@ -305,13 +307,13 @@ let resolveCloudAccessKeys;
                             adminPin: getStoredAdminPin(),
                             updatedAt: Date.now()
                         }, { merge: true });
-                        if (typeof showToast === 'function') {
+                        if (!options.silent&&typeof showToast === 'function') {
                             showToast('Общий прайс сохранён в облачную БД');
                         }
                         return true;
                     } catch (err) {
                         console.error('Ошибка сохранения в облачную БД:', err);
-                        if (typeof showToast === 'function') {
+                        if (!options.silent&&typeof showToast === 'function') {
                             showToast('Ошибка записи в облачную БД');
                         }
                         return false;

@@ -640,7 +640,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function saveMasterPricesMapToCache() {
             try {
                 localStorage.setItem(STORAGE_KEY_MASTER_PRICES_MAP, JSON.stringify(window.MASTER_PRICES_MAP || {}));
-            } catch (e) {}
+                return true;
+            } catch (e) { return false; }
         }
 
         function getCurrentMasterKeyId() {
@@ -798,8 +799,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             saveLightLinesCatalogToCache();
         }
 
-        function persistCurrentPriceChangeToDb(changeFn) {
+        let priceConfirmationSequence=0;
+        function persistCurrentPriceChangeToDb(changeFn, confirmPrice=false) {
             const masterId = getCurrentMasterKeyId();
+            const wasAdmin=window.isAdminLoggedIn;
+            let storedLocally=false;
+            let writeCloud;
             if (masterId) {
                 if (!window.MASTER_PRICES_MAP[masterId]) {
                     window.MASTER_PRICES_MAP[masterId] = {
@@ -818,10 +823,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 const targetBucket = window.MASTER_PRICES_MAP[masterId];
                 changeFn(targetBucket, true);
-                saveMasterPricesMapToCache();
+                storedLocally=saveMasterPricesMapToCache();
                 applyEffectivePricesForCurrentSession();
-                if (window.cloudSync && window.cloudSync.saveMasterPrices) {
-                    window.cloudSync.saveMasterPrices(masterId, targetBucket);
+                if(window.cloudSync?.saveMasterPrices){
+                    writeCloud=()=>window.cloudSync.saveMasterPrices(masterId,targetBucket,{silent:confirmPrice});
                 }
             } else {
                 changeFn(null, false);
@@ -831,10 +836,32 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 saveExtraServicesToCache();
                 saveCurtainsCatalogToCache();
                 saveLightLinesCatalogToCache();
-                if (window.cloudSync && window.cloudSync.saveAll) {
-                    window.cloudSync.saveAll();
+                if(window.cloudSync?.saveAll){
+                    writeCloud=()=>window.cloudSync.saveAll({silent:confirmPrice});
                 }
             }
+            if(!confirmPrice){
+                if(writeCloud)writeCloud();
+                return;
+            }
+            const sequence=++priceConfirmationSequence;
+            const notify=saved=>{
+                if(sequence!==priceConfirmationSequence||getCurrentMasterKeyId()!==masterId||window.isAdminLoggedIn!==wasAdmin)return;
+                showToast(saved?'Цена сохранена в БД.':storedLocally
+                    ?'Цена сохранена на устройстве. Сохранение в БД не подтверждено.'
+                    :'Цена изменена в текущем сеансе. Сохранение в БД не подтверждено.');
+            };
+            if(navigator.onLine===false||!window.cloudSync?.enabled||!writeCloud){
+                notify(false);
+                return;
+            }
+            let timer;
+            const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),8000);});
+            const request=Promise.resolve().then(writeCloud).catch(()=>false);
+            Promise.race([request,deadline]).then(result=>{
+                clearTimeout(timer);
+                notify(result===true);
+            });
         }
 
         const calcState = {
@@ -1326,6 +1353,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function switchSubscriptionAccount() {
+            closeBlueprintPage();
             try { localStorage.removeItem(STORAGE_KEY_AUTH_CODE); } catch(e) {}
             window.activeMasterSession = null;
             window.subscriptionExpiredCode = null;
@@ -1398,6 +1426,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let deviceLoginAttempt = 0;
         async function applyUserAccessProfile(keyObj, manualDeviceLogin = false) {
             if (!keyObj) return;
+            if(blueprintDraftOwner&&blueprintDraftOwner!=='MASTER_'+String(keyObj.code).trim().toUpperCase()){
+                closeBlueprintPage();
+            }
             const attempt = ++deviceLoginAttempt;
             if (!window.isAdminLoggedIn) {
                 window.activeMasterSession = { ...keyObj, role: 'master' };
@@ -1497,6 +1528,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             // 1. Вход по PIN-коду администратора
             if (code === getStoredAdminPin().toUpperCase()) {
+                if(window.activeMasterSession)closeBlueprintPage();
                 if (errorEl) errorEl.classList.add('hidden');
                 saveAuthCodeToCache(code);
                 window.isAdminLoggedIn = true;
@@ -1538,6 +1570,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function lockSiteSession() {
+            closeBlueprintPage();
             deviceLoginAttempt++;
             clearSavedAuthCache();
             window.activeMasterSession = null;
@@ -1546,18 +1579,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             window.isMasterEditorMode = false;
             window.MASTER_PRICES_MAP = {};
             window.BLUEPRINTS_MAP = {};
-            blueprintState.rooms = [{id:'room_1',name:'Комната 1',vertices:[{x:100,y:100},{x:420,y:100},{x:420,y:340},{x:100,y:340}],items:[],diagonals:[]}];
-            blueprintState.activeRoomId='room_1';
-            blueprintState.pxPerMeter=80;blueprintState.zoom=1;
-            blueprintInitialViewCentered=false;
-            blueprintState.activeBlueprintId = null;
+            blueprintDraftOwner=null;
+            resetBlueprintWorkspace();
 
             const accessInput = document.getElementById('access-code-input');
             if (accessInput) accessInput.value = '';
             const adminPinInput = document.getElementById('admin-pin-input');
             if (adminPinInput) adminPinInput.value = '';
-            const bpNameInput = document.getElementById('blueprint-project-name');
-            if (bpNameInput) bpNameInput.value = '';
 
             if (typeof closeAdminModal === 'function') closeAdminModal();
             updateMasterPaymentButtonUI();
@@ -1763,6 +1791,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
             // 1. Проверка PIN-кода администратора
             if (entered === getStoredAdminPin().toUpperCase()) {
+                if(window.activeMasterSession)closeBlueprintPage();
                 window.isAdminLoggedIn = true;
                 window.isMasterEditorMode = false;
                 window.isSessionUnlocked = true;
@@ -2399,6 +2428,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function saveAdminEditedItem(e) {
             if (e) e.preventDefault();
+            const savePrice=change=>persistCurrentPriceChangeToDb(change,true);
 
             const itemType = document.getElementById('edit-item-type').value;
             const catKey = document.getElementById('edit-item-cat').value;
@@ -2417,7 +2447,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const item = FABRICS_LIST.find(f => f.id === itemId);
                 if (!item) return;
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.fabrics[itemId] = price;
                     } else {
@@ -2442,7 +2472,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 renderAdminFabricsList();
                 calculateTotal();
                 updateHeroQuickPrice();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на «${name}» сохранена в БД` : `Товар «${name}» обновлён`);
             } else if (itemType === 'lamp') {
                 const cat = LAMP_VARIANTS_CATALOG[catKey];
                 const item = cat && cat.items.find(v => v.id === itemId);
@@ -2450,7 +2479,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
                 const unit = document.getElementById('edit-item-unit').value || 'шт';
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.lamps[itemId] = price;
                     } else {
@@ -2473,12 +2502,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 calculateTotal();
                 updateHeroQuickPrice();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на «${name}» сохранена в БД` : `Товар «${name}» обновлён`);
             } else if (itemType === 'profile') {
                 const profObj = window.PRICES.profiles[itemId];
                 if (!profObj) return;
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.profiles[itemId] = price;
                     } else {
@@ -2490,12 +2518,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 populateAdminForm();
                 updateUiPriceLabels();
                 calculateTotal();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на профиль сохранена в БД` : `Профиль «${name}» обновлён`);
             } else if (itemType === 'led') {
                 const ledObj = window.PRICES.led[itemId];
                 if (!ledObj) return;
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.led[itemId] = price;
                     } else {
@@ -2507,7 +2534,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 populateAdminForm();
                 updateUiPriceLabels();
                 calculateTotal();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на LED-ленту сохранена в БД` : `LED-лента «${name}» обновлена`);
             } else if (itemType === 'service') {
                 const svc = getExtraServiceById(itemId);
                 if (!svc) return;
@@ -2516,7 +2542,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ? ((document.getElementById('edit-item-service-unit')?.value) || svc.unit || 'fixed')
                     : (svc.unit || 'fixed');
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.extras[itemId] = price;
                     } else {
@@ -2533,12 +2559,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 renderAdminExtraServicesList();
                 updateUiPriceLabels();
                 calculateTotal();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на услугу сохранена в БД` : `Услуга «${name}» обновлена`);
             } else if (itemType === 'curtain') {
                 const curtainItem = CURTAINS_LIST.find(c => c.id === itemId);
                 if (!curtainItem) return;
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.curtains[itemId] = price;
                     } else {
@@ -2551,12 +2576,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 renderAdminCurtainsList();
                 updateUiPriceLabels();
                 calculateTotal();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на гардину сохранена в БД` : `Гардина «${name}» обновлена`);
             } else if (itemType === 'lightline') {
                 const llItem = LIGHT_LINES_LIST.find(l => l.id === itemId);
                 if (!llItem) return;
 
-                persistCurrentPriceChangeToDb((bucket, isMaster) => {
+                savePrice((bucket, isMaster) => {
                     if (isMaster) {
                         bucket.lightLines[itemId] = price;
                     } else {
@@ -2568,7 +2592,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 renderAdminLightLinesList();
                 updateUiPriceLabels();
                 calculateTotal();
-                showToast(getCurrentMasterKeyId() ? `Ваша цена на световые линии сохранена в БД` : `Оттенок «${name}» обновлён`);
             } else if (itemType === 'key') {
                 const keyItem = window.ALLOWED_ACCESS_KEYS.find(k => k.code === itemId);
                 if (!keyItem) return;
@@ -5074,6 +5097,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if (blueprintDraftOwner !== getCurrentBlueprintOwnerId()) return;
             try {
                 localStorage.setItem('siha_blueprint_draft_' + blueprintDraftOwner, JSON.stringify({
+                    owner: blueprintDraftOwner,
                     rooms: blueprintState.rooms, activeRoomId: blueprintState.activeRoomId,
                     pxPerMeter: blueprintState.pxPerMeter, activeBlueprintId: blueprintState.activeBlueprintId,
                     roomHeightCm: blueprintState.roomHeightCm, ceilingFinish: blueprintState.ceilingFinish,
@@ -5083,12 +5107,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
         function restoreBlueprintDraft() {
             const owner = getCurrentBlueprintOwnerId();
-            if (blueprintDraftOwner === owner) return;
+            if (blueprintDraftOwner === owner) return false;
+            resetBlueprintWorkspace();
             blueprintDraftOwner = owner;
             try {
                 const draft = JSON.parse(localStorage.getItem('siha_blueprint_draft_' + owner) || 'null');
-                if (!draft || !Array.isArray(draft.rooms) || !draft.rooms.length || !draft.rooms.every(r => Array.isArray(r.vertices) && r.vertices.length >= 3 && r.vertices.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)))) return;
-                blueprintState.rooms = draft.rooms;
+                if (!draft || (draft.owner&&draft.owner!==owner) || !Array.isArray(draft.rooms) || !draft.rooms.length || !draft.rooms.every(r => Array.isArray(r.vertices) && r.vertices.length >= 3 && r.vertices.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)))) return true;
+                blueprintState.rooms = draft.rooms.map(room=>({...room,items:room.items||[],diagonals:room.diagonals||[]}));
                 blueprintState.activeRoomId = draft.rooms.some(r => r.id === draft.activeRoomId) ? draft.activeRoomId : draft.rooms[0].id;
                 blueprintState.pxPerMeter = Number(draft.pxPerMeter) > 0 ? Number(draft.pxPerMeter) : 80;
                 blueprintState.zoom = blueprintState.pxPerMeter / 80;
@@ -5097,8 +5122,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 blueprintState.ceilingFinish = draft.ceilingFinish || 'matte';
                 const input = document.getElementById('blueprint-project-name');
                 if (input) input.value = draft.name || '';
-                blueprintInitialViewCentered = false;
+                const heightInput=document.getElementById('bp-room-height');
+                if(heightInput)heightInput.value=blueprintState.roomHeightCm;
             } catch (e) { console.warn('Blueprint draft could not be restored', e); }
+            return true;
         }
         document.addEventListener('visibilitychange', () => { if (document.hidden) persistBlueprintDraft(); });
         window.addEventListener('pagehide', persistBlueprintDraft);
@@ -5187,6 +5214,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         async function saveCurrentBlueprintToProfile() {
             if (blueprintSaveInProgress) return;
             const ownerKey = getBlueprintOwnerKey();
+            if(blueprintDraftOwner!==ownerKey){
+                closeBlueprintPage();
+                showToast('Аккаунт сменился. Откройте чертёжник заново.');
+                return;
+            }
             const nameInp = document.getElementById('blueprint-project-name');
             const metrics = getBlueprintMetrics();
             const rawName = (nameInp ? nameInp.value : '').trim();
@@ -5453,24 +5485,36 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const page = document.getElementById('blueprint-page-view');
             if (!page) return;
             window.BLUEPRINTS_MAP = { ...loadBlueprintsMapFromCache(), ...window.BLUEPRINTS_MAP };
-            restoreBlueprintDraft();
+            const ownerChanged=restoreBlueprintDraft();
+            const owner=blueprintDraftOwner;
             page.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
             applyBlueprintDesign();
             updateBlueprintOwnerLabel();
             renderSavedBlueprintsList();
             setTimeout(() => {
+                if(owner!==getCurrentBlueprintOwnerId()||page.classList.contains('hidden'))return;
                 initBlueprintCanvas();
                 renderBlueprintRoomControls();
                 if (!blueprintInitialViewCentered) { alignBlueprintView(); resetBlueprintZoom(); centerBlueprintView(); blueprintInitialViewCentered=true; }
-                drawBlueprintCanvas();
+                if(ownerChanged)setBlueprintTool('move');
+                else drawBlueprintCanvas();
             }, 30);
         }
 
-        function startNewBlueprint(){
-            if(!confirm('Создать новый чертёж? Несохранённые изменения текущего чертежа будут сброшены.'))return;
+        function resetBlueprintWorkspace(){
+            clearTimeout(blueprintDraftTimer);
             const room=createInitialBlueprintRoom();
             blueprintState.rooms=[room];
+            blueprintState.activeRoomId=room.id;
+            blueprintState.tool='move';
+            blueprintState.draggingVertexIdx=-1;
+            blueprintState.draggingItemIdx=-1;
+            blueprintState.draggingPolygon=null;
+            blueprintState.selectedDiagonalStartIdx=-1;
+            blueprintState.ledStart=null;
+            blueprintState.ledPreview=null;
+            blueprintInitialViewCentered=false;
             blueprintState.activeBlueprintId=null;
             blueprintState.roomHeightCm=270;
             blueprintState.ceilingFinish='matte';
@@ -5485,9 +5529,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const projectName=document.getElementById('blueprint-project-name');
             if(projectName)projectName.value='';
             setBlueprintSaveStatus('');
-            selectBlueprintRoom(room.id,false);
+        }
+
+        function startNewBlueprint(){
+            if(!confirm('Создать новый чертёж? Несохранённые изменения текущего чертежа будут сброшены.'))return;
+            resetBlueprintWorkspace();
+            renderBlueprintRoomControls();
             setBlueprintTool('move');
             fitBlueprintRooms();
+            blueprintInitialViewCentered=true;
             persistBlueprintDraft();
             document.getElementById('blueprint-page-view')?.scrollTo(0,0);
         }
@@ -5587,6 +5637,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if(g.locks.length<count)g.approximate=true;
             }
             room.hiddenDimensionIds=[];
+            delete room.ceilingStep;
             blueprintState.selectedOffsetOwner=null;
             blueprintState.hoveredOffsetOwner=null;
             room.lightPattern='none';

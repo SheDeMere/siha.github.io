@@ -451,7 +451,8 @@ const CeilingStep=(()=>{
                 x:left+width*(vertical ? .5 : t)+(oldRings[i]?.stepOffsetX||0)*scale,
                 y:top+length*(vertical ? t : .5)+(oldRings[i]?.stepOffsetY||0)*scale
             }),
-            outerRadiusM:radius,innerRadiusM:radius*.6
+            outerRadiusM:oldRings[i]?.outerRadiusM??radius,
+            innerRadiusM:oldRings[i]?.innerRadiusM??radius*.6
         }));
         const items=room.items.filter(item=>!item.ceilingStepReference).concat(rings);
         const preview=geometry({...room,items},settings);
