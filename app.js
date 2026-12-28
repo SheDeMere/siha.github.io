@@ -1179,26 +1179,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         function clearSavedAuthCache(preserveBlueprints = true) {
             try {
-                const deviceId = localStorage.getItem('siha_device_id_v1');
-                const drawings = {};
-                if(preserveBlueprints)for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key===STORAGE_KEY_BLUEPRINTS_MAP||key==='siha_blueprint_outbox_v1'||key.startsWith('siha_blueprint_draft_'))drawings[key]=localStorage.getItem(key);}
-                const keysToRemove = [
-                    STORAGE_KEY_AUTH_CODE,
-                    STORAGE_KEY_ALLOWED_KEYS,
-                    STORAGE_KEY_FABRICS_CATALOG,
-                    STORAGE_KEY_LAMP_CATALOG,
-                    STORAGE_KEY_EXTRA_SERVICES,
-                    STORAGE_KEY_CURTAINS_CATALOG,
-                    STORAGE_KEY_LIGHT_LINES_CATALOG,
-                    STORAGE_KEY_MASTER_PRICES_MAP,
-                    STORAGE_KEY_BLUEPRINTS_MAP,
-                    STORAGE_KEY_ADMIN_PIN,
-                    'decarat_access_locked_v1'
-                ];
-                keysToRemove.forEach(k => localStorage.removeItem(k));
-                localStorage.clear();
-                if (deviceId) localStorage.setItem('siha_device_id_v1', deviceId);
-                Object.entries(drawings).forEach(([key,value])=>localStorage.setItem(key,value));
+                for(let index=localStorage.length-1;index>=0;index--){
+                    const key=localStorage.key(index);
+                    if(!key||key==='siha_device_id_v1')continue;
+                    if(preserveBlueprints&&(key===STORAGE_KEY_BLUEPRINTS_MAP||key==='siha_blueprint_outbox_v1'||key.startsWith('siha_blueprint_draft_')))continue;
+                    localStorage.removeItem(key);
+                }
             } catch (e) {}
             try {
                 sessionStorage.clear();
@@ -1315,7 +1301,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         let subscriptionRefreshInProgress = false;
         async function refreshActiveSubscription() {
             const code=String(window.activeMasterSession?.code || window.subscriptionExpiredCode || '').toUpperCase();
-            if (document.hidden || navigator.onLine === false || !code || window.isAdminLoggedIn || subscriptionRefreshInProgress || typeof refreshPublicAccessKeys !== 'function') return 'unavailable';
+            if (document.hidden || navigator.onLine === false || !code || window.isAdminLoggedIn || pendingDeviceLogin || subscriptionRefreshInProgress || typeof refreshPublicAccessKeys !== 'function') return 'unavailable';
             subscriptionRefreshInProgress=true;
             try {
                 const ok=await refreshPublicAccessKeys();
@@ -1332,12 +1318,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 window.activeMasterSession={...window.activeMasterSession,...updated,role:'master'};
                 if (enforceMasterDeviceBlock()) return 'blocked';
                 if (!isSubscriptionExpired(window.activeMasterSession) && !window.isSessionUnlocked) {
-                    saveAuthCodeToCache(updated.code);
-                    window.subscriptionExpiredCode = null;
-                    unlockSiteUI();
-                    applyUserAccessProfile(updated);
-                    updateLogoutButtonVisibility();
-                    return 'active';
+                    await applyUserAccessProfile(updated);
+                    return window.isSessionUnlocked?'active':'unavailable';
                 }
                 updateSubscriptionGate();
                 return isSubscriptionExpired(updated) ? 'expired' : 'active';
@@ -1353,6 +1335,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function switchSubscriptionAccount() {
+            deviceLoginAttempt++;
+            pendingDeviceLogin=null;
             closeBlueprintPage();
             try { localStorage.removeItem(STORAGE_KEY_AUTH_CODE); } catch(e) {}
             window.activeMasterSession = null;
@@ -1423,10 +1407,36 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 showToast('Аккаунт разблокирован. Следующий вход привяжет устройство заново.');
             } catch (e) { showToast('Не удалось разблокировать аккаунт: ' + e.message); }
         }
+        function accessWithDeadline(request,milliseconds){
+            let timer;
+            const deadline=new Promise((_,reject)=>{
+                timer=setTimeout(()=>reject(Object.assign(new Error('База не ответила вовремя'),{name:'AccessTimeout'})),milliseconds);
+            });
+            return Promise.race([request,deadline]).finally(()=>clearTimeout(timer));
+        }
+
         let deviceLoginAttempt = 0;
+        let pendingDeviceLogin=null;
         async function applyUserAccessProfile(keyObj, manualDeviceLogin = false) {
-            if (!keyObj) return;
-            if(blueprintDraftOwner&&blueprintDraftOwner!=='MASTER_'+String(keyObj.code).trim().toUpperCase()){
+            const code=String(keyObj?.code||'').trim().toUpperCase();
+            if(!code)return;
+            if(pendingDeviceLogin?.code===code){
+                const current=pendingDeviceLogin;
+                await current.promise;
+                if(!manualDeviceLogin||current.manual||window.isSessionUnlocked||window.isAdminLoggedIn||
+                    String(window.activeMasterSession?.code||'').trim().toUpperCase()!==code)return;
+                if(pendingDeviceLogin===current)pendingDeviceLogin=null;
+                return applyUserAccessProfile(keyObj,true);
+            }
+            if(pendingDeviceLogin&&!manualDeviceLogin)return;
+            const current={code,manual:manualDeviceLogin,promise:completeMasterLogin(keyObj,code,manualDeviceLogin)};
+            pendingDeviceLogin=current;
+            try{return await current.promise;}
+            finally{if(pendingDeviceLogin===current)pendingDeviceLogin=null;}
+        }
+
+        async function completeMasterLogin(keyObj,code,manualDeviceLogin) {
+            if(blueprintDraftOwner&&blueprintDraftOwner!=='MASTER_'+code){
                 closeBlueprintPage();
             }
             const attempt = ++deviceLoginAttempt;
@@ -1436,22 +1446,34 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 window.isMasterEditorMode = false;
                 lockSiteUI();
                 try {
-                    const code = String(keyObj.code).trim().toUpperCase();
+                    if(isSubscriptionExpired(keyObj)){updateSubscriptionGate();return;}
                     if (!manualDeviceLogin && localStorage.getItem('siha_device_reentry_' + code)) {
                         const error = document.getElementById('access-code-error');
                         if (error) { error.textContent = window.MASTER_DEVICE_SESSIONS?.[code]?.blocked ? 'Аккаунт заблокирован. Обратитесь к администратору.' : 'После разблокировки войдите вручную на выбранном устройстве.'; error.classList.remove('hidden'); }
                         return;
                     }
                     if (!window.cloudSync?.claimMasterDevice) throw new Error('Для проверки устройства нужен интернет');
-                    const deviceId = getMasterDeviceId();
+                    const storedDeviceId=localStorage.getItem('siha_device_id_v1');
+                    const deviceId=storedDeviceId||(navigator.locks
+                        ?await accessWithDeadline(navigator.locks.request('siha-device-id',getMasterDeviceId),1500)
+                        :getMasterDeviceId());
+                    if(attempt!==deviceLoginAttempt||window.isAdminLoggedIn)return;
+                    const knownDevice=window.MASTER_DEVICE_SESSIONS?.[code];
                     let record;
                     if (navigator.onLine === false) {
                         record = JSON.parse(localStorage.getItem('siha_device_verified_' + code) || 'null');
                         if (!record || record.deviceId !== deviceId || record.blocked) throw new Error('Для первого входа нужен интернет');
                     } else {
-                        record = await window.cloudSync.claimMasterDevice(keyObj.code, deviceId);
+                        record = await accessWithDeadline(
+                            window.cloudSync.claimMasterDevice(code,deviceId,manualDeviceLogin),8000
+                        );
                     }
-                    if (attempt !== deviceLoginAttempt || window.isAdminLoggedIn || window.activeMasterSession?.code !== keyObj.code) return;
+                    if(attempt!==deviceLoginAttempt||window.isAdminLoggedIn||String(window.activeMasterSession?.code||'').trim().toUpperCase()!==code)return;
+                    if(!record)throw new Error('Войдите вручную по PIN, чтобы подтвердить устройство.');
+                    const latestDevice=window.MASTER_DEVICE_SESSIONS?.[code];
+                    if(latestDevice?.blocked&&latestDevice.blockedAt!==knownDevice?.blockedAt&&!record.blocked){
+                        enforceMasterDeviceBlock();return;
+                    }
                     window.MASTER_DEVICE_SESSIONS = { ...window.MASTER_DEVICE_SESSIONS, [code]: record };
                     if (enforceMasterDeviceBlock()) return;
                     localStorage.setItem('siha_device_verified_' + code, JSON.stringify(record));
@@ -1459,13 +1481,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 } catch (e) {
                     if (attempt !== deviceLoginAttempt) return;
                     const error = document.getElementById('access-code-error');
-                        if (error) { error.textContent = 'Для первого входа и подтверждения устройства нужен интернет. Затем чертёжник и 3D доступны офлайн.'; error.classList.remove('hidden'); }
+                    if (error) {
+                        error.textContent=e.name==='AccessTimeout'
+                            ?'База не ответила вовремя. Повторите вход с этого устройства.'
+                            :e.message==='Войдите вручную по PIN, чтобы подтвердить устройство.'
+                                ?e.message:'Не удалось подтвердить устройство. Проверьте подключение и повторите вход.';
+                        error.classList.remove('hidden');
+                    }
                     return;
                 }
             }
-            window.isMasterEditorMode = true;
-            window.activeMasterSession = { ...keyObj, role: 'master' };
+            window.activeMasterSession = { ...keyObj,...window.activeMasterSession,role:'master' };
             if (!updateSubscriptionGate()) return;
+            saveAuthCodeToCache(code);
+            document.getElementById('access-code-error')?.classList.add('hidden');
             // A renewed session may still have the PIN gate underneath the expired screen.
             unlockSiteUI();
             window.subscriptionExpiredCode = null;
@@ -1504,9 +1533,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 // Ищем мастера по PIN-коду
                 const found = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === candidateCode);
                 if (found) {
-                    saveAuthCodeToCache(found.code);
-                    window.isSessionUnlocked = true;
-                    unlockSiteUI();
                     applyUserAccessProfile(found);
                     return;
                 }
@@ -1520,11 +1546,34 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
         }
 
-        async function verifyAccessCode(e) {
-            if (e) e.preventDefault();
+        let pinCheckInProgress=false;
+        async function runPinCheck(e,check){
+            e?.preventDefault();
+            if(pinCheckInProgress)return;
+            pinCheckInProgress=true;
+            const form=e?.currentTarget;
+            const button=form?.querySelector?.('button[type="submit"]');
+            if(button)button.disabled=true;
+            form?.setAttribute?.('aria-busy','true');
+            try{await check();}
+            finally{
+                pinCheckInProgress=false;
+                if(button)button.disabled=false;
+                form?.removeAttribute?.('aria-busy');
+            }
+        }
+
+        function verifyAccessCode(e){
+            return runPinCheck(e,verifyAccessCodeEntry);
+        }
+        async function verifyAccessCodeEntry() {
             const input = document.getElementById('access-code-input');
             const errorEl = document.getElementById('access-code-error');
             const code = (input ? input.value : '').trim().toUpperCase();
+            if(!code){
+                if(errorEl){errorEl.textContent='Введите PIN-код.';errorEl.classList.remove('hidden');}
+                return;
+            }
 
             // 1. Вход по PIN-коду администратора
             if (code === getStoredAdminPin().toUpperCase()) {
@@ -1555,12 +1604,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             // 2. Вход по PIN-коду мастера
             if (found) {
-                if (errorEl) errorEl.classList.add('hidden');
-                saveAuthCodeToCache(found.code);
-                window.isSessionUnlocked = true;
+                if(errorEl)errorEl.textContent='Подтверждаем устройство…';
                 window.isAdminLoggedIn = false;
-                unlockSiteUI();
-                await applyUserAccessProfile(found, true);
+                await applyUserAccessProfile(found,true);
                 updateLogoutButtonVisibility();
                 if (!window.isSessionUnlocked) return;
                 showToast(`Добро пожаловать, ${found.owner}! Загружены ваши личные цены.`);
@@ -1572,6 +1618,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function lockSiteSession() {
             closeBlueprintPage();
             deviceLoginAttempt++;
+            pendingDeviceLogin=null;
             clearSavedAuthCache();
             window.activeMasterSession = null;
             window.isSessionUnlocked = false;
@@ -1783,8 +1830,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             modal.style.display = 'none';
         }
 
-        async function handleAdminLogin(e) {
-            if (e) e.preventDefault();
+        function handleAdminLogin(e){
+            return runPinCheck(e,handleAdminLoginEntry);
+        }
+        async function handleAdminLoginEntry() {
             const pinInp = document.getElementById('admin-pin-input');
             const errEl = document.getElementById('admin-pin-error');
             const entered = (pinInp ? pinInp.value : '').trim().toUpperCase();
@@ -1832,13 +1881,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             if (foundMaster) {
                 window.isAdminLoggedIn = false;
-                window.isMasterEditorMode = true;
-                window.isSessionUnlocked = true;
-                saveAuthCodeToCache(foundMaster.code);
-                if (errEl) errEl.classList.add('hidden');
-                unlockSiteUI();
-                await applyUserAccessProfile(foundMaster, true);
-                if (!window.isSessionUnlocked) return;
+                if(errEl){errEl.textContent='Подтверждаем устройство…';errEl.classList.remove('hidden');}
+                await applyUserAccessProfile(foundMaster,true);
+                if (!window.isSessionUnlocked) {
+                    const error=document.getElementById('access-code-error');
+                    if(errEl)errEl.textContent=error?.textContent||'Не удалось подтвердить устройство.';
+                    return;
+                }
+                if(errEl)errEl.classList.add('hidden');
                 updateLogoutButtonVisibility();
 
                 document.getElementById('admin-auth-view').classList.add('hidden');

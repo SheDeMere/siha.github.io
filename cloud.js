@@ -17,9 +17,10 @@ let resolveCloudAccessKeys;
             const appId = typeof __app_id !== 'undefined' ? __app_id : 'decarat-prod-v1';
             const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/artifacts/${encodeURIComponent(appId)}/public/data/settings/main`;
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 8000);
+            const timer = setTimeout(() => controller.abort(), 5000);
             try {
-                const token = typeof window.cloudSync?.getIdToken === 'function' ? await window.cloudSync.getIdToken() : null;
+                const token = typeof window.cloudSync?.getIdToken === 'function'
+                    ? await accessWithDeadline(window.cloudSync.getIdToken(),1500).catch(()=>null) : null;
                 const headers = token ? { Authorization: 'Bearer ' + token } : {};
                 const response = await fetch(url, { cache: 'no-store', signal: controller.signal, headers });
                 if (!response.ok) { lastAccessConnectionError = `сервер ответил HTTP ${response.status}`; return false; }
@@ -48,16 +49,18 @@ let resolveCloudAccessKeys;
             } finally { clearTimeout(timer); }
         }
         async function waitForCloudAccessKeys(allowPublicRead = false) {
-            const ready = await Promise.race([cloudAccessKeysReady, new Promise(resolve => setTimeout(() => resolve(false), 10000))]);
-            if (ready || !allowPublicRead) return ready;
+            if(navigator.onLine===false)return false;
+            if(window.cloudSync.liveConnected)return true;
+            const ready=await accessWithDeadline(cloudAccessKeysReady,4000).catch(()=>false);
+            if(ready||!allowPublicRead)return ready;
             return refreshPublicAccessKeys();
         }
         window.cloudSync = {
             enabled: false,
-            claimMasterDevice: async (code, deviceId) => {
-                await cloudAccessKeysReady;
+            claimMasterDevice: async (code, deviceId, manual) => {
+                await accessWithDeadline(cloudAccessKeysReady,5000);
                 if (!window.cloudSync.enabled) throw new Error('Для проверки устройства нужен интернет');
-                return window.cloudSync.claimMasterDevice(code, deviceId);
+                return window.cloudSync.claimMasterDevice(code,deviceId,manual);
             },
             saveAll: async () => {},
             saveMasterPrices: async () => {},
@@ -116,7 +119,7 @@ let resolveCloudAccessKeys;
                 if (!user) { settleCloudAccessKeys(false); return; }
 
                 const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'main');
-                window.cloudSync.claimMasterDevice = async (code, deviceId) => {
+                window.cloudSync.claimMasterDevice = async (code,deviceId,manual) => {
                     if (!auth.currentUser) throw new Error('Нет подключения к БД');
                     const key = String(code).trim().toUpperCase();
                     return runTransaction(db, async transaction => {
@@ -127,6 +130,8 @@ let resolveCloudAccessKeys;
                         const previous = sessions[key];
                         if (previous?.blocked) return previous;
                         if (previous?.deviceId === deviceId) return previous;
+                        // Background restoration never binds a device or reports a new login.
+                        if(!manual)return null;
                         const next = previous?.deviceId
                             ? { ...previous, blocked: true, blockedAt: Date.now(), attemptedDeviceId: deviceId, reason: 'Попытка входа с другого устройства' }
                             : { deviceId, blocked: false, boundAt: Date.now() };
@@ -324,8 +329,10 @@ let resolveCloudAccessKeys;
                     window.cloudSync.liveConnected = !snapshot.metadata.fromCache;
                     if (snapshot.exists()) {
                         const data = snapshot.data();
-                        window.MASTER_DEVICE_SESSIONS = data.deviceSessions || {};
-                        if (typeof enforceMasterDeviceBlock === 'function') enforceMasterDeviceBlock();
+                        if(!snapshot.metadata.fromCache){
+                            window.MASTER_DEVICE_SESSIONS = data.deviceSessions || {};
+                            enforceMasterDeviceBlock();
+                        }
                         if (data.adminPin && typeof data.adminPin === 'string') {
                             try {
                                 localStorage.setItem(STORAGE_KEY_ADMIN_PIN, data.adminPin);
@@ -401,7 +408,7 @@ let resolveCloudAccessKeys;
 
                             if (window.isAccessRestricted && !hasValidSession && !window.isAdminLoggedIn) {
                                 lockSiteUI();
-                            } else if (!window.isAccessRestricted) {
+                            } else if (!window.isAccessRestricted&&!window.activeMasterSession&&!pinCheckInProgress) {
                                 unlockSiteUI();
                             }
                         }
@@ -413,23 +420,15 @@ let resolveCloudAccessKeys;
                             if (window.activeMasterSession && window.activeMasterSession.code) {
                                 const updatedUser = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === window.activeMasterSession.code.toUpperCase());
                                 if (updatedUser) {
-                                    applyUserAccessProfile(updatedUser, false);
-                                } else {
-                                    clearSavedAuthCache();
-                                    window.activeMasterSession = null;
-                                    window.isSessionUnlocked = false;
-                                    window.isMasterEditorMode = false;
+                                    window.activeMasterSession={...window.activeMasterSession,...updatedUser,role:'master'};
+                                } else if(!snapshot.metadata.fromCache&&!window.isAdminLoggedIn) {
+                                    switchSubscriptionAccount();
                                     updateMasterPaymentButtonUI();
                                     refreshPricesForSessionAndUi();
-                                    if (window.isAccessRestricted && !window.isAdminLoggedIn) lockSiteUI();
                                 }
-                            } else if (savedCode && savedCode !== getStoredAdminPin().toUpperCase()) {
+                            } else if (!snapshot.metadata.fromCache&&!pinCheckInProgress&&!window.isAdminLoggedIn&&savedCode&&savedCode!==getStoredAdminPin().toUpperCase()) {
                                 const cachedUser = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === savedCode);
-                                if (cachedUser) {
-                                    window.isSessionUnlocked = true;
-                                    unlockSiteUI();
-                                    applyUserAccessProfile(cachedUser, false);
-                                }
+                                if(cachedUser)applyUserAccessProfile(cachedUser,false);
                             }
 
                             renderAccessKeysList();
@@ -445,7 +444,7 @@ let resolveCloudAccessKeys;
                 });
 
                 const currentMasterCode = getCurrentMasterKeyId();
-                if (currentMasterCode) {
+                if (currentMasterCode&&window.isSessionUnlocked) {
                     window.cloudSync.loadMasterPrices(currentMasterCode);
                     window.cloudSync.loadMasterBlueprints(currentMasterCode);
                 } else if (window.isAdminLoggedIn) {
