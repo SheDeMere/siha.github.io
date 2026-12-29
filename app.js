@@ -5599,6 +5599,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function startNewBlueprint(){
             if(!confirm('Создать новый чертёж? Несохранённые изменения текущего чертежа будут сброшены.'))return;
             resetBlueprintWorkspace();
+            renderSavedBlueprintsList();
             renderBlueprintRoomControls();
             setBlueprintTool('move');
             fitBlueprintRooms();
