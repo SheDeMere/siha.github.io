@@ -4288,6 +4288,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         ['vertices','items','diagonals'].forEach(key=>Object.defineProperty(blueprintState,key,{get(){return activeBlueprintRoom()[key];},set(value){activeBlueprintRoom()[key]=value;},enumerable:true,configurable:true}));
         function allBlueprintVertices() { return blueprintState.rooms.flatMap(room=>room.vertices); }
         function allBlueprintItems() { return blueprintState.rooms.flatMap(room=>room.items); }
+        function blueprintRulerPoints(){
+            const ruler=blueprintState.ruler;
+            return ruler?[ruler.start,ruler.end,ruler.preview].filter(Boolean):[];
+        }
         function renderBlueprintRoomControls() {
             const locksButton=document.getElementById('ss-locks');
             if(locksButton)locksButton.hidden=!activeBlueprintRoom().smart;
@@ -4634,7 +4638,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if(!rect.width||!rect.height||!points.length)return;
             const xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),minY=Math.min(...ys),width=Math.max(...xs)-minX,height=Math.max(...ys)-minY;
             const ratio=Math.min(Math.max(60,rect.width-100)/Math.max(width,1),Math.max(60,rect.height-110)/Math.max(height,1));
-            [...points,...allBlueprintItems()].forEach(p=>{p.x=(p.x-minX)*ratio+50;p.y=(p.y-minY)*ratio+55;});
+            [...points,...allBlueprintItems(),...blueprintRulerPoints()].forEach(p=>{p.x=(p.x-minX)*ratio+50;p.y=(p.y-minY)*ratio+55;});
             blueprintState.pxPerMeter*=ratio;blueprintState.zoom=blueprintState.pxPerMeter/80;
             centerBlueprintView();updateBlueprintZoomUI();drawBlueprintCanvas();
         }
@@ -5360,6 +5364,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const list = (window.BLUEPRINTS_MAP && window.BLUEPRINTS_MAP[ownerKey]) || [];
             const found = list.find(b => b.id === bpId);
             if (!found) return;
+            resetBlueprintRuler();
 
             const oldFormat = !Array.isArray(found.vertices) && Array.isArray(found.points);
             const ratio = oldFormat ? blueprintState.pxPerMeter : blueprintState.pxPerMeter / (Number(found.pxPerMeter) || 80);
@@ -5434,7 +5439,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const cy=visibleCenter(pts.map(p=>p.y),rect.height);
             const ratio = nextZoom / blueprintState.zoom;
 
-            allBlueprintVertices().forEach(v => {
+            [...allBlueprintVertices(),...blueprintRulerPoints()].forEach(v => {
                 v.x = cx + (v.x - cx) * ratio;
                 v.y = cy + (v.y - cy) * ratio;
             });
@@ -5456,7 +5461,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const cy = rect.height / 2;
             const ratio = 1 / blueprintState.zoom;
 
-            allBlueprintVertices().forEach(v => {
+            [...allBlueprintVertices(),...blueprintRulerPoints()].forEach(v => {
                 v.x = cx + (v.x - cx) * ratio;
                 v.y = cy + (v.y - cy) * ratio;
             });
@@ -5514,7 +5519,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             if(Math.abs(turn)<1e-7||(!explicit&&Math.abs(turn)>5*Math.PI/180))return;
             const cos=Math.cos(turn),sin=Math.sin(turn),{x,y}=best.p;
             const items=allBlueprintItems();
-            for(const p of [...allBlueprintVertices(),...items]){
+            for(const p of [...allBlueprintVertices(),...items,...blueprintRulerPoints()]){
                 const dx=p.x-x,dy=p.y-y;
                 p.x=x+dx*cos-dy*sin;p.y=y+dx*sin+dy*cos;
             }
@@ -5536,7 +5541,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const dx = rect.width / 2 - (Math.min(...xs) + Math.max(...xs)) / 2;
             const dy = rect.height / 2 - (Math.min(...ys) + Math.max(...ys)) / 2;
             points.forEach(p => { p.x += dx; p.y += dy; });
-            allBlueprintItems().forEach(item => { item.x += dx; item.y += dy; });
+            [...allBlueprintItems(),...blueprintRulerPoints()].forEach(item => { item.x += dx; item.y += dy; });
             return true;
         }
 
@@ -5562,6 +5567,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function resetBlueprintWorkspace(){
+            resetBlueprintRuler();
             clearTimeout(blueprintDraftTimer);
             const room=createInitialBlueprintRoom();
             blueprintState.rooms=[room];
@@ -5602,6 +5608,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         function closeBlueprintPage() {
+            resetBlueprintRuler();
             persistBlueprintDraft();
             const page = document.getElementById('blueprint-page-view');
             if (!page) return;
@@ -5612,15 +5619,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         function setBlueprintTool(tool) {
             if (['tube', 'pipe', 'rotate_track'].includes(tool)) tool = 'move';
             blueprintState.ledPreview = null;
+            resetBlueprintRuler();
             if(blueprintState.tool!==tool){
                 blueprintState.selectedOffsetOwner=null;
                 blueprintState.hoveredOffsetOwner=null;
             }
             blueprintState.tool = tool;
+            if(tool==='ruler')showToast('Линейка: укажите две точки на плане');
             if(tool==='curve')showToast('Потяните жёлтую точку или нажмите для ввода прогиба');
             blueprintState.ledStart = null;
             blueprintState.selectedDiagonalStartIdx = -1;
-            ['move', 'curve', 'add_corner', 'diagonal', 'gx53', 'tube', 'track', 'curtain', 'rotate_track', 'led_strip', 'ceiling_ring', 'window', 'door', 'chandelier', 'pipe', 'erase'].forEach(t => {
+            ['move', 'curve', 'add_corner', 'diagonal', 'ruler', 'gx53', 'tube', 'track', 'curtain', 'rotate_track', 'led_strip', 'ceiling_ring', 'window', 'door', 'chandelier', 'pipe', 'erase'].forEach(t => {
                 const btn = document.getElementById(`bp-tool-${t}`);
                 if (!btn) return;
                 btn.classList.toggle('is-active', t === tool);
@@ -5637,6 +5646,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const canvas = document.getElementById('blueprint-canvas');
             const w = canvas ? canvas.clientWidth : 600;
             const h = canvas ? canvas.clientHeight : 480;
+            resetBlueprintRuler();
             const previous=blueprintState.vertices;
             const cx = blueprintState.rooms.length>1 ? (Math.min(...previous.map(p=>p.x))+Math.max(...previous.map(p=>p.x)))/2 : w/2;
             const cy = blueprintState.rooms.length>1 ? (Math.min(...previous.map(p=>p.y))+Math.max(...previous.map(p=>p.y)))/2 : h/2;
@@ -5695,6 +5705,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 g.locks=g.locks.filter(c=>c.kind!=='diag'||!removed.has(SketchGeometry.key(...c.ids)));
                 if(g.locks.length<count)g.approximate=true;
             }
+            resetBlueprintRuler();
             room.hiddenDimensionIds=[];
             delete room.ceilingStep;
             blueprintState.selectedOffsetOwner=null;
@@ -6366,6 +6377,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const b=blueprintState.ledPreview;ctx.save();ctx.strokeStyle='#fbbf24';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(b.x,b.y,8,0,Math.PI*2);ctx.fillStyle='#fbbf24';ctx.fill();ctx.font='bold 13px sans-serif';ctx.fillText('Б · '+Math.round(Math.hypot(b.x-a.x,b.y-a.y)/blueprintState.pxPerMeter*100)+' см',b.x+12,b.y-12);ctx.restore();
                 }
             }
+            drawBlueprintRuler(ctx,w,h);
             ctx.restore();
 
             if(transient)return;
@@ -6696,6 +6708,62 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             Object.assign(item,position);
             return true;
         }
+        function resetBlueprintRuler(){
+            blueprintState.ruler=null;
+            const status=document.getElementById('bp-ruler-status');
+            if(status)status.textContent='';
+        }
+
+        function snapBlueprintRulerPoint(point){
+            let target=null,limit=12;
+            for(const room of blueprintState.rooms){
+                const points=[...room.vertices];
+                for(const item of room.items){
+                    if(item.type==='led_strip')points.push(...blueprintStripEnds(item));
+                    else if(item.type==='track'||item.type==='curtain')points.push(...blueprintTrackEnds(item));
+                    else if(Number.isFinite(item.x)&&Number.isFinite(item.y))points.push(item);
+                }
+                for(const p of points){
+                    const distance=Math.hypot(p.x-point.x,p.y-point.y);
+                    if(distance<limit){target=p;limit=distance;}
+                }
+            }
+            if(target)return {x:target.x,y:target.y};
+            const step=blueprintState.pxPerMeter/100;
+            return {x:Math.round(point.x/step)*step,y:Math.round(point.y/step)*step};
+        }
+
+        function blueprintRulerText(a,b){
+            const cm=Math.hypot(b.x-a.x,b.y-a.y)*100/blueprintState.pxPerMeter;
+            return String(Math.round(cm*10)/10).replace('.',',')+' см';
+        }
+
+        function drawBlueprintRuler(ctx,width,height){
+            const ruler=blueprintState.ruler;
+            if(blueprintState.tool!=='ruler'||!ruler)return;
+            const a=ruler.start,b=ruler.end||ruler.preview;
+            ctx.save();
+            ctx.strokeStyle='#b9a2ff';ctx.fillStyle='#b9a2ff';ctx.lineWidth=1.5;
+            if(b){
+                ctx.setLineDash([6,4]);
+                ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            for(const p of b?[a,b]:[a]){
+                ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();
+            }
+            if(b){
+                const text=blueprintRulerText(a,b);
+                ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+                const w=ctx.measureText(text).width+14,h=20;
+                const x=Math.max(2,Math.min(width-w-2,(a.x+b.x-w)/2));
+                const y=Math.max(2,Math.min(height-h-2,(a.y+b.y)/2-h-8));
+                ctx.fillStyle='#211c33';ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+                ctx.fillStyle='#eee6ff';ctx.fillText(text,x+w/2,y+h/2);
+            }
+            ctx.restore();
+        }
+
         function initBlueprintCanvas() {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas || canvas._bpInitialized) return;
@@ -6771,6 +6839,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return;
                 }
                 const pos = getCoords(e);
+                if(blueprintState.tool==='ruler'){
+                    const point=snapBlueprintRulerPoint(pos),ruler=blueprintState.ruler;
+                    const status=document.getElementById('bp-ruler-status');
+                    if(!ruler||ruler.end){
+                        blueprintState.ruler={start:point};
+                        if(status)status.textContent='Первая точка установлена. Укажите вторую точку.';
+                    }else if(point.x!==ruler.start.x||point.y!==ruler.start.y){
+                        ruler.end=point;
+                        ruler.preview=null;
+                        if(status)status.textContent=blueprintRulerText(ruler.start,point);
+                    }
+                    drawBlueprintCanvas({transient:true});
+                    return;
+                }
                 if(blueprintState.tool==='curve'){WallCurve.down(pos);return;}
                 const selectionFilter=document.getElementById('bp-selection-filter')?.value||'all';
                 if(blueprintState.tool==='move'){
@@ -7129,14 +7211,35 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const newZoom=blueprintZoomTarget(Math.exp(Math.max(-.7,Math.min(.7,-e.deltaY*units*.0015))));
                 if(newZoom===oldZoom)return;
                 const ratio=newZoom/oldZoom;
-                [...allBlueprintVertices(),...allBlueprintItems()].forEach(p=>{p.x=pos.x+(p.x-pos.x)*ratio;p.y=pos.y+(p.y-pos.y)*ratio;});
+                [...allBlueprintVertices(),...allBlueprintItems(),...blueprintRulerPoints()].forEach(p=>{p.x=pos.x+(p.x-pos.x)*ratio;p.y=pos.y+(p.y-pos.y)*ratio;});
                 blueprintState.zoom=newZoom;blueprintState.pxPerMeter*=ratio;updateBlueprintZoomUI();drawBlueprintCanvas();
             }, {passive:false});
             canvas.addEventListener('mousemove',e=>{
+                if(blueprintState.tool==='ruler'){
+                    const ruler=blueprintState.ruler;
+                    if(!ruler||ruler.end)return;
+                    const point=snapBlueprintRulerPoint(getCoords(e));
+                    if(ruler.preview?.x===point.x&&ruler.preview?.y===point.y)return;
+                    ruler.preview=point;
+                    drawBlueprintCanvas({transient:true});
+                    return;
+                }
                 if(e.buttons||blueprintState.tool!=='move'||!blueprintDimensionsAreVisible())return;
                 changeOffsetHover(offsetOwnerAt(getCoords(e),document.getElementById('bp-selection-filter')?.value||'all'));
             });
-            canvas.addEventListener('mouseleave',()=>changeOffsetHover(null));
+            canvas.addEventListener('mouseleave',()=>{
+                if(blueprintState.ruler?.preview){
+                    blueprintState.ruler.preview=null;
+                    drawBlueprintCanvas({transient:true});
+                }
+                changeOffsetHover(null);
+            });
+            window.addEventListener('keydown',e=>{
+                if(e.key==='Escape'&&blueprintState.ruler&&!document.getElementById('blueprint-page-view').classList.contains('hidden')){
+                    resetBlueprintRuler();
+                    drawBlueprintCanvas({transient:true});
+                }
+            });
             canvas.addEventListener('mousedown', onDown);
             window.addEventListener('mousemove', onMove);
             window.addEventListener('mouseup', onUp);
