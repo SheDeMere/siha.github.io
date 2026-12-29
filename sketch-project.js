@@ -479,7 +479,7 @@ const CeilingStep=(()=>{
         return blueprintLedWallDimensions({vertices},segments).map(d=>({...d,from:axes.toWorld(d.from),to:axes.toWorld(d.to)}));
     }
     function measurements(rooms){
-        let level=0,ringOuter=0,ringInner=0;
+        let level=0,ringTotal=0;
         for(const room of rooms){
             const layout=geometry(room);
             if(layout){
@@ -491,12 +491,10 @@ const CeilingStep=(()=>{
                 const outer=Number(item.outerRadiusM),inner=Number(item.innerRadiusM);
                 const outerLength=Number.isFinite(outer)&&outer>0?2*Math.PI*outer:0;
                 const innerLength=Number.isFinite(inner)&&inner>0?2*Math.PI*inner:0;
-                if(!outerLength&&!innerLength)continue;
-                ringOuter+=outerLength;
-                ringInner+=innerLength;
+                ringTotal+=outerLength+innerLength;
             }
         }
-        return {level,ringOuter,ringInner};
+        return {level,ringTotal};
     }
     function showMeasurements(rooms){
         const pane=document.getElementById('bp-plan-ceiling-summary');
@@ -511,9 +509,8 @@ const CeilingStep=(()=>{
             row.append(label,value);
             rows.push(row);
         };
-        const {level,ringOuter,ringInner}=measurements(rooms);
+        const {level,ringTotal}=measurements(rooms);
         if(level>0)add('Периметр уровня',level);
-        const ringTotal=ringOuter+ringInner;
         if(ringTotal>0)add('Общий периметр колец',ringTotal);
         const curtainLength=rooms.flatMap(room=>room.items).filter(item=>item.type==='curtain')
             .reduce((sum,item)=>sum+blueprintTrackLengthM(item),0);

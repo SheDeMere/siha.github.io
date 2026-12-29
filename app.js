@@ -27,8 +27,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
 
         const CEILING_PROFILE_NAMES = {
             level: 'Периметр двухуровневого потолка',
-            ringOuter: 'Внешний периметр колец',
-            ringInner: 'Внутренний периметр колец'
+            ringTotal: 'Периметр колец'
         };
         const DEFAULT_PRICES = {
             fabrics: {
@@ -664,10 +663,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             BASE_SHARED_LIGHT_LINES = JSON.parse(JSON.stringify(LIGHT_LINES_LIST));
         }
 
+        function equalLegacyRingPrice(outer,inner){
+            return Number.isFinite(outer)&&outer>=0&&outer===inner?outer:null;
+        }
+
         function applyEffectivePricesForCurrentSession() {
+            const profiles=BASE_SHARED_PRICES.profiles??={};
+            if(!profiles.ringTotal){
+                profiles.ringTotal={...DEFAULT_PRICES.profiles.ringTotal,
+                    price:equalLegacyRingPrice(profiles.ringOuter?.price,profiles.ringInner?.price)};
+            }
             window.PRICES = JSON.parse(JSON.stringify(BASE_SHARED_PRICES));
-            if (!window.PRICES.profiles) window.PRICES.profiles = {};
-            if (!BASE_SHARED_PRICES.profiles) BASE_SHARED_PRICES.profiles = {};
             Object.keys(DEFAULT_PRICES.profiles).forEach(pKey => {
                 if (!window.PRICES.profiles[pKey]) {
                     window.PRICES.profiles[pKey] = JSON.parse(JSON.stringify(DEFAULT_PRICES.profiles[pKey]));
@@ -738,6 +744,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
 
                 if (custom.profiles && typeof custom.profiles === 'object') {
+                    const {ringTotal,ringOuter,ringInner}=custom.profiles;
+                    const legacyPrice=equalLegacyRingPrice(ringOuter,ringInner);
+                    if(ringTotal==null&&legacyPrice!==null)window.PRICES.profiles.ringTotal.price=legacyPrice;
                     Object.keys(window.PRICES.profiles).forEach(pKey => {
                         if (window.PRICES.profiles[pKey] && typeof custom.profiles[pKey] === 'number') {
                             window.PRICES.profiles[pKey].price = custom.profiles[pKey];
