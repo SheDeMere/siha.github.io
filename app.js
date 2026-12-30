@@ -5953,7 +5953,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             for(const room of blueprintState.rooms){
                 room.vertices.forEach((p,i)=>{obstacle(p,undefined,10);obstacle(p,room.vertices[(i+1)%room.vertices.length]);});
                 for(const item of room.items){
-                    if(item.type==='track'||item.type==='curtain')obstacle(...blueprintTrackEnds(item),item.type==='curtain'?14:6);
+                    if(item.type==='track'||item.type==='curtain')obstacle(...blueprintTrackEnds(item),6);
                     else if(item.type==='led_strip')obstacle(...blueprintStripEnds(item),7);
                     else if(item.type==='ceiling_ring'){
                         ringObstacle(item,item.outerRadiusM*blueprintState.pxPerMeter);
@@ -6246,7 +6246,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ctx.lineWidth = 2;
                     ctx.strokeRect(-7, -7, 14, 14);
                 } else if (item.type === 'track'||item.type==='curtain') {
-                    const curtain=item.type==='curtain',edge=curtain?6.5:4;
+                    const curtain=item.type==='curtain',edge=4;
                     const lengthM=blueprintTrackLengthM(item),half=lengthM*40;
                     ctx.rotate(Number(item.angle)||0);ctx.scale(blueprintState.pxPerMeter/80,blueprintState.pxPerMeter/80);
                     ctx.fillStyle=curtain?'#07090b':'#b9c9d4';ctx.fillRect(-half,-edge,half*2,edge*2);
@@ -6613,7 +6613,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return room.items.filter(item=>item.type==='track'||item.type==='curtain').flatMap(item=>{
                 const angle=Number(item.angle)||0,c=Math.cos(angle),s=Math.sin(angle);
                 const half=blueprintTrackLengthM(item)*40;
-                const edge=item.type==='curtain'?6.5:4;
+                const edge=4;
                 return [-half,half].flatMap(x=>[-edge,edge].map(y=>({item,x:item.x+(x*c-y*s)*scale,y:item.y+(x*s+y*c)*scale,offset:Math.atan2(y,x)})));
             });
         }
