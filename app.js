@@ -6364,11 +6364,18 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             ctx.globalAlpha=1;
             if(blueprintState.tool==='curve')WallCurve.draw(ctx,activeBlueprintRoom());
             ctx.restore();
-            if(blueprintState.tool==='move'&&blueprintState.draggingItemIdx>=0){
-                ctx.save();ctx.strokeStyle='#ff50db';ctx.lineWidth=1.5;ctx.setLineDash([6,3]);
-                blueprintAlignmentGuides(activeBlueprintRoom(),blueprintState.draggingItemIdx).forEach(({from,to})=>{
-                    ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
-                });ctx.restore();
+            if(blueprintState.tool==='move'&&(blueprintState.draggingVertexIdx>=0||blueprintState.draggingItemIdx>=0)){
+                const room=activeBlueprintRoom();
+                const guides=blueprintState.draggingVertexIdx>=0
+                    ?blueprintVertexGuides(room,blueprintState.draggingVertexIdx)
+                    :blueprintAlignmentGuides(room,blueprintState.draggingItemIdx);
+                if(guides.length){
+                    ctx.save();ctx.strokeStyle='#ff50db';ctx.lineWidth=1.5;ctx.setLineDash([6,3]);
+                    for(const {from,to} of guides){
+                        ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+                    }
+                    ctx.restore();
+                }
             }
             if (blueprintState.tool === 'led_strip' && blueprintState.ledStart) {
                 const a=blueprintState.ledStart;
@@ -6765,6 +6772,38 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             ctx.restore();
         }
 
+        function snapBlueprintVertex(room,index,point,fallback=point){
+            const result={...fallback};
+            for(const axis of ['x','y']){
+                let limit=9;
+                room.vertices.forEach((other,i)=>{
+                    const distance=Math.abs(point[axis]-other[axis]);
+                    if(i===index||distance>=limit)return;
+                    result[axis]=other[axis];
+                    limit=distance;
+                });
+            }
+            const overlaps=position=>room.vertices.some((other,i)=>i!==index&&Math.hypot(position.x-other.x,position.y-other.y)<1e-4);
+            if(!overlaps(result))return result;
+            return overlaps(fallback)?room.vertices[index]:fallback;
+        }
+
+        function blueprintVertexGuides(room,index){
+            const point=room.vertices[index];
+            if(!point)return [];
+            const guides=[];
+            for(const [axis,along] of [['x','y'],['y','x']]){
+                const aligned=room.vertices.filter((other,i)=>i!==index&&Math.abs(point[axis]-other[axis])<1e-4);
+                if(!aligned.length)continue;
+                const coordinates=[point,...aligned].map(p=>p[along]);
+                guides.push({
+                    from:{...point,[along]:Math.min(...coordinates)-20},
+                    to:{...point,[along]:Math.max(...coordinates)+20}
+                });
+            }
+            return guides;
+        }
+
         function initBlueprintCanvas() {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas || canvas._bpInitialized) return;
@@ -6986,6 +7025,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     const vIdx = allowWalls ? pts.findIndex(p => Math.hypot(p.x - pos.x, p.y - pos.y) <= 16) : -1;
                     if (vIdx !== -1) {
                         blueprintState.draggingVertexIdx = vIdx;
+                        drawBlueprintCanvas({transient:true});
                         return;
                     }
                     const iIdx = blueprintState.items.findIndex(it => allowItem(it)&&itemHit(it,pos));
@@ -7171,12 +7211,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     blueprintState.vertices.forEach((v, i) => { v.x = drag.vertices[i].x + dx; v.y = drag.vertices[i].y + dy; });
                     blueprintState.items.forEach((v, i) => { v.x = drag.items[i].x + dx; v.y = drag.items[i].y + dy; });
                 } else if (blueprintState.draggingVertexIdx !== -1) {
-                    if(activeBlueprintRoom().smart)SketchProject.drag(activeBlueprintRoom(),blueprintState.draggingVertexIdx,pos.x,pos.y);
-                    else blueprintState.vertices[blueprintState.draggingVertexIdx] = {
-                        ...blueprintState.vertices[blueprintState.draggingVertexIdx],
-                        x: snap(pos.x),
-                        y: snap(pos.y)
-                    };
+                    const room=activeBlueprintRoom(),index=blueprintState.draggingVertexIdx;
+                    const position=snapBlueprintVertex(room,index,pos,room.smart?pos:{x:snap(pos.x),y:snap(pos.y)});
+                    if(room.smart)SketchProject.drag(room,index,position.x,position.y);
+                    else Object.assign(room.vertices[index],position);
                 } else if (blueprintState.draggingItemIdx !== -1) {
                     const item=blueprintState.items[blueprintState.draggingItemIdx];
                     if(item.type==='led_strip'||item.type==='track'||item.type==='curtain'){
