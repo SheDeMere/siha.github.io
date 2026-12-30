@@ -512,8 +512,7 @@ const CeilingStep=(()=>{
         const {level,ringTotal}=measurements(rooms);
         if(level>0)add('Периметр уровня',level);
         if(ringTotal>0)add('Общий периметр колец',ringTotal);
-        const curtainLength=rooms.flatMap(room=>room.items).filter(item=>item.type==='curtain')
-            .reduce((sum,item)=>sum+blueprintTrackLengthM(item),0);
+        const curtainLength=blueprintRailLengthM(rooms,'curtain');
         if(curtainLength>0)add('Гардины',curtainLength);
         pane.replaceChildren(...rows);
     }

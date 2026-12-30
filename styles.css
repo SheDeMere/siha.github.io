@@ -1374,7 +1374,7 @@ body.bg-stone-50 {
     #blueprint-page-view .cad-layout { height: calc(100% - 110px); }
     #blueprint-page-view .cad-canvas-wrap { height: calc(100% - 70px); min-height: 300px; }
     #blueprint-page-view .cad-properties { max-height: 112px; overflow: auto; padding: 8px; }
-    #blueprint-page-view .cad-property-note, #blueprint-page-view .cad-apply { display: none; }
+    #blueprint-page-view .cad-property-note { display: none; }
     #blueprint-page-view .cad-led-properties { margin: 4px 0; }
 }
 

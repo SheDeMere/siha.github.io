@@ -5733,6 +5733,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const lengthPx=blueprintState.rooms.reduce((total,room)=>total+roomLedRenderSegments(room).reduce((sum,[a,b])=>sum+Math.hypot(b.x-a.x,b.y-a.y),0),0);
             return Math.round(lengthPx/ppm*100);
         }
+        function blueprintRailLengthM(rooms,type){
+            return rooms.reduce((sum,room)=>sum+room.items.reduce(
+                (length,item)=>length+(item.type===type?blueprintTrackLengthM(item):0),0),0);
+        }
+
         function getBlueprintMetrics() {
             const ppm=blueprintState.pxPerMeter;let area=0,perimeter=0,corners=0,extraCorners=0;
             blueprintState.rooms.forEach(room=>{
@@ -5751,7 +5756,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     areaPx+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;perimPx+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}
                 area+=Math.abs(areaPx)/2/(ppm*ppm);perimeter+=perimPx/ppm;corners+=pts.length;extraCorners+=Math.max(0,pts.length-4);
             });
-            return {area:Math.round(area*10000)/10000,perimeter:Math.round(perimeter*1000)/1000,corners,extraCorners,lightLinesLengthCm:blueprintLightLinesLengthCm(),trackLengthM:Math.round(blueprintState.rooms.reduce((sum,room)=>sum+room.items.filter(item=>item.type==='track').reduce((n,item)=>n+blueprintTrackLengthM(item),0),0)*1000)/1000};
+            const lengthM=type=>Math.round(blueprintRailLengthM(blueprintState.rooms,type)*1000)/1000;
+            return {area:Math.round(area*10000)/10000,perimeter:Math.round(perimeter*1000)/1000,
+                corners,extraCorners,lightLinesLengthCm:blueprintLightLinesLengthCm(),
+                trackLengthM:lengthM('track'),curtainLengthM:lengthM('curtain')};
         }
 
         function blueprintDimensionsAreVisible() { return !blueprintState.hideDimensions; }
@@ -7358,6 +7366,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const trackInput=document.getElementById('input-magnetic-track');
             if(trackInput)trackInput.value=metrics.trackLengthM;
             applyMagneticTrackLength(metrics.trackLengthM,false);
+            const curtainInput=document.getElementById('input-curtain');
+            if(curtainInput){
+                curtainInput.max=Math.max(Number(curtainInput.max)||500,metrics.curtainLengthM);
+                curtainInput.value=metrics.curtainLengthM;
+            }
+            applyCurtainLength(metrics.curtainLengthM,false);
             // Replace the estimate quantity, so repeated transfers never double it.
             const linesInput=document.getElementById('input-light-lines');
             if(linesInput)linesInput.max=Math.max(50000,metrics.lightLinesLengthCm);
@@ -7366,7 +7380,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             calculateTotal();
             closeBlueprintPage();
             document.getElementById('calculator')?.scrollIntoView({ behavior: 'smooth' });
-            showToast(`Данные с чертежа (${metrics.area} м², ${metrics.perimeter} м.п., световые линии ${metrics.lightLinesLengthCm} см, трек ${metrics.trackLengthM} м) перенесены в смету!`);
+            showToast(`Данные с чертежа (${metrics.area} м², ${metrics.perimeter} м.п., световые линии ${metrics.lightLinesLengthCm} см, трек ${metrics.trackLengthM} м${metrics.curtainLengthM?', гардина '+metrics.curtainLengthM+' м':''}) перенесены в смету!`);
         }
 
         function buildBlueprintSnapshotCanvas() {
