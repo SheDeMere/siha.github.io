@@ -1680,8 +1680,11 @@ body.bg-stone-50 {
     position:relative; z-index:5; gap:8px; flex-wrap:wrap; padding:6px 10px;
 }
 #blueprint-page-view .cad-drawing-actions {
-    display:flex; align-items:center; gap:6px; margin-left:auto;
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-left:auto;
 }
+#blueprint-page-view .cad-history-actions { display:flex; gap:4px; }
+#blueprint-page-view .cad-history-actions svg { width:16px; height:16px; }
+#blueprint-page-view .cad-history-actions button:disabled { opacity:.4; cursor:default; }
 #blueprint-page-view .cad-drawing-actions .cad-primary,
 #blueprint-page-view .cad-drawing-actions .cad-secondary,
 #blueprint-page-view .cad-actions-menu summary {

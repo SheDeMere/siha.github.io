@@ -4902,10 +4902,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 });
                 if (closed) return;
                 const ceiling = interior.ceiling;
-                const applyWallFinish=()=>{
+                const applyWallFinish=(event)=>{
                     room.wallColor=wallColorInput.value;
                     room.wallFinish=wallFinishInput.value;
                     interior.setWallFinish(room.wallFinish,B.Color3.FromHexString(room.wallColor));
+                    if(event)recordBlueprintHistory();
                     persistBlueprintDraft();
                 };
                 applyWallFinish();
@@ -5364,6 +5365,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const list = (window.BLUEPRINTS_MAP && window.BLUEPRINTS_MAP[ownerKey]) || [];
             const found = list.find(b => b.id === bpId);
             if (!found) return;
+            resetBlueprintHistory();
             resetBlueprintRuler();
 
             const oldFormat = !Array.isArray(found.vertices) && Array.isArray(found.points);
@@ -5451,7 +5453,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.zoom = nextZoom;
             blueprintState.pxPerMeter = 80 * nextZoom;
             updateBlueprintZoomUI();
-            drawBlueprintCanvas();
+            drawBlueprintCanvas({viewOnly:true});
         }
 
         function resetBlueprintZoom() {
@@ -5473,7 +5475,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             blueprintState.zoom = 1;
             blueprintState.pxPerMeter = 80;
             updateBlueprintZoomUI();
-            drawBlueprintCanvas();
+            drawBlueprintCanvas({viewOnly:true});
         }
 
         function updateBlueprintZoomUI() {
@@ -5529,7 +5531,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 const dx=Number(r.lightShiftXCm)||0,dy=Number(r.lightShiftYCm)||0;
                 r.lightShiftXCm=dx*cos-dy*sin;r.lightShiftYCm=dx*sin+dy*cos;
             }
-            if(explicit){centerBlueprintView();drawBlueprintCanvas();}
+            if(explicit){centerBlueprintView();drawBlueprintCanvas({viewOnly:true});}
         }
         function centerBlueprintView() {
             const canvas = document.getElementById('blueprint-canvas');
@@ -5560,13 +5562,17 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if(owner!==getCurrentBlueprintOwnerId()||page.classList.contains('hidden'))return;
                 initBlueprintCanvas();
                 renderBlueprintRoomControls();
-                if (!blueprintInitialViewCentered) { alignBlueprintView(); resetBlueprintZoom(); centerBlueprintView(); blueprintInitialViewCentered=true; }
+                if (!blueprintInitialViewCentered) {
+                    alignBlueprintView();resetBlueprintZoom();centerBlueprintView();
+                    drawBlueprintCanvas({viewOnly:true});blueprintInitialViewCentered=true;
+                }
                 if(ownerChanged)setBlueprintTool('move');
                 else drawBlueprintCanvas();
             }, 30);
         }
 
         function resetBlueprintWorkspace(){
+            resetBlueprintHistory();
             resetBlueprintRuler();
             clearTimeout(blueprintDraftTimer);
             const room=createInitialBlueprintRoom();
@@ -5603,6 +5609,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             renderBlueprintRoomControls();
             setBlueprintTool('move');
             fitBlueprintRooms();
+            resetBlueprintHistory();
+            recordBlueprintHistory();
             blueprintInitialViewCentered=true;
             persistBlueprintDraft();
             document.getElementById('blueprint-page-view')?.scrollTo(0,0);
@@ -5859,7 +5867,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 return {...label,box:best};
             });
         }
-        function drawBlueprintCanvas({transient=false}={}) {
+        function drawBlueprintCanvas({transient=false,viewOnly=false}={}) {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas) return;
             const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -6422,6 +6430,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 element.parentElement.hidden=!value;
             }
             if(typeof CeilingStep!=='undefined')CeilingStep.showMeasurements(blueprintState.rooms);
+            recordBlueprintHistory(viewOnly);
         }
 
         function distToSegment(px, py, x1, y1, x2, y2) {
@@ -6812,6 +6821,68 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             return guides;
         }
 
+        const blueprintHistory={past:[],future:[],current:null,dragging:false};
+
+        function updateBlueprintHistoryButtons(){
+            for(const [id,entries] of [['bp-undo-button',blueprintHistory.past],['bp-redo-button',blueprintHistory.future]]){
+                const button=document.getElementById(id);
+                if(button)button.disabled=blueprintHistory.dragging||!entries.length;
+            }
+        }
+
+        function resetBlueprintHistory(){
+            blueprintHistory.past=[];
+            blueprintHistory.future=[];
+            blueprintHistory.current=null;
+            blueprintHistory.dragging=false;
+            updateBlueprintHistoryButtons();
+        }
+
+        function recordBlueprintHistory(viewOnly=false){
+            if(blueprintHistory.dragging)return;
+            const {rooms,activeRoomId,pxPerMeter,roomHeightCm,ceilingFinish}=blueprintState;
+            const current={rooms:JSON.stringify(rooms),activeRoomId,pxPerMeter,roomHeightCm,ceilingFinish};
+            const before=blueprintHistory.current;
+            if(!viewOnly&&before&&(before.rooms!==current.rooms||
+                before.roomHeightCm!==roomHeightCm||before.ceilingFinish!==ceilingFinish)){
+                blueprintHistory.past.push(before);
+                if(blueprintHistory.past.length>50)blueprintHistory.past.shift();
+                blueprintHistory.future=[];
+            }
+            blueprintHistory.current=current;
+            updateBlueprintHistoryButtons();
+        }
+
+        function applyBlueprintHistory(redo=false){
+            if(blueprintHistory.dragging)return;
+            recordBlueprintHistory();
+            const from=redo?blueprintHistory.future:blueprintHistory.past;
+            const to=redo?blueprintHistory.past:blueprintHistory.future;
+            const snapshot=from.pop();
+            if(!snapshot)return;
+            to.push(blueprintHistory.current);
+            blueprintState.rooms=JSON.parse(snapshot.rooms);
+            blueprintState.roomHeightCm=snapshot.roomHeightCm;
+            blueprintState.ceilingFinish=snapshot.ceilingFinish;
+            const canvas=document.getElementById('blueprint-canvas');
+            const cx=canvas.clientWidth/2,cy=canvas.clientHeight/2;
+            const ratio=blueprintState.pxPerMeter/snapshot.pxPerMeter;
+            for(const point of [...allBlueprintVertices(),...allBlueprintItems()]){
+                point.x=cx+(point.x-cx)*ratio;
+                point.y=cy+(point.y-cy)*ratio;
+            }
+            selectBlueprintRoom(snapshot.activeRoomId,false);
+            const heightInput=document.getElementById('bp-room-height');
+            if(heightInput)heightInput.value=snapshot.roomHeightCm;
+            blueprintState.selectedOffsetOwner=null;
+            blueprintState.hoveredOffsetOwner=null;
+            blueprintState.selectedDiagonalStartIdx=-1;
+            blueprintState.ledStart=null;
+            blueprintState.ledPreview=null;
+            resetBlueprintRuler();
+            drawBlueprintCanvas({viewOnly:true});
+        }
+
         function initBlueprintCanvas() {
             const canvas = document.getElementById('blueprint-canvas');
             if (!canvas || canvas._bpInitialized) return;
@@ -7143,6 +7214,12 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onMove = (e) => {
+                if(!blueprintHistory.dragging&&(ceilingDrag||presetDrag||stripDrag||trackDrag||openingDrag||ledResize||pan||
+                    ringResize||(blueprintState.tool==='curve'&&WallCurve.dragging)||blueprintState.draggingVertexIdx>=0||
+                    blueprintState.draggingItemIdx>=0||blueprintState.draggingPolygon)){
+                    blueprintHistory.dragging=true;
+                    updateBlueprintHistoryButtons();
+                }
                 if(ceilingDrag){
                     if(e.cancelable)e.preventDefault();
                     const p=getCoords(e),{room,side,pos}=ceilingDrag;
@@ -7236,10 +7313,20 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             };
 
             const onUp = () => {
-                if(ceilingDrag){ceilingDrag=null;canvas.style.cursor='';return;}
-                if(blueprintState.tool==='curve'&&WallCurve.up())return;
+                const wasDragging=blueprintHistory.dragging,viewOnly=Boolean(pan);
+                blueprintHistory.dragging=false;
+                if(ceilingDrag){
+                    ceilingDrag=null;canvas.style.cursor='';drawBlueprintCanvas();return;
+                }
+                if(blueprintState.tool==='curve'&&WallCurve.up()){
+                    recordBlueprintHistory();
+                    return;
+                }
                 const hadGesture=presetDrag||ledCreation||stripDrag||trackDrag||pan||ringResize||ledResize||openingDrag||blueprintState.draggingVertexIdx!==-1||blueprintState.draggingItemIdx!==-1||blueprintState.draggingPolygon;
-                if(!hadGesture)return;
+                if(!hadGesture){
+                    if(wasDragging)recordBlueprintHistory(viewOnly);
+                    return;
+                }
                 if(ledCreation?.moved&&blueprintState.ledPreview){const item={};if(setBlueprintStripEnds(ledCreation.room,item,blueprintState.ledStart,blueprintState.ledPreview)){ledCreation.room.items.push(item);setBlueprintTool('move');}else showToast('Выберите точку Б внутри комнаты');}
                 ledCreation=null;stripDrag=null;presetDrag=null;blueprintState.ledPreview=null;
                 const editOpening=openingDrag&&!openingDrag.moved?openingDrag:null;
@@ -7247,7 +7334,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 blueprintState.draggingVertexIdx = -1;
                 blueprintState.draggingItemIdx = -1;
                 blueprintState.draggingPolygon = null;
-                drawBlueprintCanvas();
+                drawBlueprintCanvas({viewOnly});
                 if(editOpening)editBlueprintOpening(editOpening.room,editOpening.item);
             };
 
@@ -7259,7 +7346,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if(newZoom===oldZoom)return;
                 const ratio=newZoom/oldZoom;
                 [...allBlueprintVertices(),...allBlueprintItems(),...blueprintRulerPoints()].forEach(p=>{p.x=pos.x+(p.x-pos.x)*ratio;p.y=pos.y+(p.y-pos.y)*ratio;});
-                blueprintState.zoom=newZoom;blueprintState.pxPerMeter*=ratio;updateBlueprintZoomUI();drawBlueprintCanvas();
+                blueprintState.zoom=newZoom;blueprintState.pxPerMeter*=ratio;updateBlueprintZoomUI();drawBlueprintCanvas({viewOnly:true});
             }, {passive:false});
             canvas.addEventListener('mousemove',e=>{
                 if(blueprintState.tool==='ruler'){
@@ -7282,6 +7369,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 changeOffsetHover(null);
             });
             window.addEventListener('keydown',e=>{
+                const page=document.getElementById('blueprint-page-view');
+                const key=e.key.toLowerCase();
+                if(!page.classList.contains('hidden')&&(e.ctrlKey||e.metaKey)&&!e.altKey&&
+                    !document.querySelector('.room3d-overlay')&&
+                    !e.target?.closest?.('input,textarea,select,[contenteditable],dialog,.cad-dimension-dialog')&&
+                    (key==='z'||key==='y')){
+                    e.preventDefault();
+                    applyBlueprintHistory(key==='y'||e.shiftKey);
+                }
                 if(e.key==='Escape'&&blueprintState.ruler&&!document.getElementById('blueprint-page-view').classList.contains('hidden')){
                     resetBlueprintRuler();
                     drawBlueprintCanvas({transient:true});
