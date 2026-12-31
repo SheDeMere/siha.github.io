@@ -4903,11 +4903,14 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 if (closed) return;
                 const ceiling = interior.ceiling;
                 const applyWallFinish=(event)=>{
-                    room.wallColor=wallColorInput.value;
-                    room.wallFinish=wallFinishInput.value;
-                    interior.setWallFinish(room.wallFinish,B.Color3.FromHexString(room.wallColor));
-                    if(event)recordBlueprintHistory();
-                    persistBlueprintDraft();
+                    const color=wallColorInput.value,finish=wallFinishInput.value;
+                    interior.setWallFinish(finish,B.Color3.FromHexString(color));
+                    if(event){
+                        room.wallColor=color;
+                        room.wallFinish=finish;
+                        recordBlueprintHistory();
+                        persistBlueprintDraft();
+                    }
                 };
                 applyWallFinish();
                 wallColorInput.addEventListener('input',applyWallFinish);
@@ -5047,7 +5050,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     scene.clearColor = sceneMode === 'night' ? nightSceneColor : baseSceneColor;
                     applyBrightness();
                 };
-                setFinish=()=>{room.ceilingFinish='matte';ceiling.albedoColor.set(1,1,1);ceiling.roughness=1;ceiling.metallic=0;ceiling.clearCoat.isEnabled=false;};
+                setFinish=()=>{ceiling.albedoColor.set(1,1,1);ceiling.roughness=1;ceiling.metallic=0;ceiling.clearCoat.isEnabled=false;};
                 setQuality=value=>{
                     const mode=['low','high','photo'].includes(value)?value:'high';
                     if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel({low:1,high:1,photo:.78}[mode]);
@@ -7371,12 +7374,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             window.addEventListener('keydown',e=>{
                 const page=document.getElementById('blueprint-page-view');
                 const key=e.key.toLowerCase();
+                const shortcut=key==='z'||key==='y'?key:{KeyZ:'z',KeyY:'y'}[e.code];
                 if(!page.classList.contains('hidden')&&(e.ctrlKey||e.metaKey)&&!e.altKey&&
                     !document.querySelector('.room3d-overlay')&&
                     !e.target?.closest?.('input,textarea,select,[contenteditable],dialog,.cad-dimension-dialog')&&
-                    (key==='z'||key==='y')){
+                    shortcut){
                     e.preventDefault();
-                    applyBlueprintHistory(key==='y'||e.shiftKey);
+                    applyBlueprintHistory(shortcut==='y'||e.shiftKey);
                 }
                 if(e.key==='Escape'&&blueprintState.ruler&&!document.getElementById('blueprint-page-view').classList.contains('hidden')){
                     resetBlueprintRuler();

@@ -7,7 +7,7 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-97">
+    <link rel="stylesheet" href="styles.css?v=20261219-98">
     <link rel="stylesheet" href="room3d-controls.css?v=4">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -1294,21 +1294,12 @@
     <script src="sketch-project.js?v=95"></script>
     <script src="sketch.js?v=68"></script>
     <link rel="stylesheet" href="sketch.css?v=68">
-    <script src="app.js?v=20261219-97"></script>
+    <script src="app.js?v=20261219-98"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261219-87"></script>
     <script>
       if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
-        let previousWorker = navigator.serviceWorker.controller;
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          const nextWorker = navigator.serviceWorker.controller;
-          if (previousWorker && nextWorker !== previousWorker) {
-            if (typeof persistBlueprintDraft === 'function') persistBlueprintDraft();
-            window.location.reload();
-          }
-          previousWorker = nextWorker;
-        });
         window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(registration => registration.update()).catch(error => console.warn('Offline cache:', error)));
       }
     </script>

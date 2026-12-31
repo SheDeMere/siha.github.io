@@ -1,10 +1,11 @@
-const CACHE = 'siha-offline-1.0.97';
+const CACHE = 'siha-offline-1.0.98';
 const CORE = ['./', 'index.html', 'app.js', 'cloud.js', 'styles.css', 'sketch-geometry.js', 'sketch-ink.js', 'sketch-project.js', 'sketch.js', 'sketch.css',
     'room3d-power.js', 'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js', 'textures/wall-normal.jpg',
     'gallery/ready-works.js', 'vendor/babylon.js', 'vendor/earcut.min.js',
     'vendor/babylonjs.loaders.min.js', 'models/white-room.glb', 'models/daylight.hdr'];
 self.addEventListener('install', event => {
-    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
+    // Let open tabs finish with their current worker, including pages that reload on controller changes.
+    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })))));
 });
 self.addEventListener('activate', event => {
     event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('siha-offline-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
