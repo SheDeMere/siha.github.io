@@ -433,9 +433,9 @@ const CeilingStep=(()=>{
         }
         drawBlueprintCanvas();
     }
-    function to3d(layout,ppm){
+    function to3d(layout,toWorld){
         if(!layout)return null;
-        const convert=loop=>loop.map(p=>({x:p.x/ppm,z:p.y/ppm}));
+        const convert=loop=>loop.map(toWorld);
         return {...layout,frame:convert(layout.frame),rings:layout.rings.map(r=>({outer:convert(r.outer),inner:convert(r.inner)}))};
     }
     function applySettings(room,settings){

@@ -4821,8 +4821,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 // режим использует больше сэмплов и сохраняет буфер для PNG-снимка.
                 if(engine.setHardwareScalingLevel)engine.setHardwareScalingLevel(1);
                 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.77,.78,.79,1);
-                const ppm=blueprintState.pxPerMeter, pts=room.vertices.map(p=>({x:p.x/ppm,z:p.y/ppm}));
-                const boundary=WallCurve.contour(room),surface=boundary.points.map(p=>({x:p.x/ppm,z:p.y/ppm}));
+                const ppm=blueprintState.pxPerMeter;
+                // The plan's downward Y points towards negative Z in Babylon's left-handed scene.
+                const toWorld=({x,y})=>({x:x/ppm,z:-y/ppm});
+                const pts=room.vertices.map(toWorld);
+                const boundary=WallCurve.contour(room),surface=boundary.points.map(toWorld);
                 if(pts.length<3)throw new Error('Для 3D необходимо не менее трёх углов.');
                 const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cz=pts.reduce((a,p)=>a+p.z,0)/pts.length;
                 const height=Math.max(2,Math.min(6,(blueprintState.roomHeightCm||270)/100));
@@ -4849,7 +4852,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     }, 0);
                     const inwardX = Math.sign(area) * (windowWall.p.z - windowWall.q.z) / windowWall.len;
                     const inwardZ = Math.sign(area) * (windowWall.q.x - windowWall.p.x) / windowWall.len;
-                    const outline = boundary.points.map(p => ({ x: p.x / ppm, y: p.y / ppm }));
+                    const outline = surface.map(p => ({ x: p.x, y: p.z }));
                     for (let distance = .48; distance <= 30; distance += .12) {
                         const within = distance + .3;
                         if (!blueprintContainsPoint(outline, wx + inwardX * within, wz + inwardZ * within)) break;
@@ -4895,7 +4898,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     return mesh;
                 }
                 const layout=CeilingStep.geometry(room);
-                const tier3d=CeilingStep.to3d(layout,ppm);
+                const tier3d=CeilingStep.to3d(layout,toWorld);
                 const interior = await window.buildWhiteRoom({
                     B, scene, points: surface, tier: tier3d, curvedRuns:boundary.indices.map((start,i)=>[start,boundary.indices[i+1]??surface.length]).filter(([a,b])=>b-a>1), height, openings: roomOpenings.map(item=>({...item,wallIdx:boundary.indices[item.wallIdx]})),
                     triangulate: window.earcut, material, box, isClosed: () => closed
@@ -4969,6 +4972,9 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     });
                     function makeLedMesh(name,positions,indices){
                         const mesh=new B.Mesh(name,scene),data=new B.VertexData();
+                        // The joins are solved on the plan. Reflect Z and keep the original face winding.
+                        for(let i=2;i<positions.length;i+=3)positions[i]=-positions[i];
+                        for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
                         data.positions=positions;data.indices=indices;data.normals=[];
                         B.VertexData.ComputeNormals(positions,indices,data.normals);
                         data.applyToMesh(mesh);mesh.material=ledMaterial;ledMeshes.push(mesh);glow.addIncludedOnlyMesh(mesh);
@@ -4999,14 +5005,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     ledMaterial.imageProcessingConfiguration=ledImageProcessing;
                     ledMaterial.backFaceCulling = false;
                     ledSegments.forEach(([a,b],index)=>{
-                        const x1=a.x/ppm,z1=a.y/ppm,x2=b.x/ppm,z2=b.y/ppm,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
+                        const start=toWorld(a),end=toWorld(b);
+                        if(Math.hypot(end.x-start.x,end.z-start.z)<.001)return;
                         const ledHeight=height-(ledSegments[index].lower?layout.drop:0);
                         const y=ledHeight-.004;
                         const [aPlus,aMinus]=joins[index][0]||ledJoin(a,b,index);
                         const [bPlus,bMinus]=joins[index][1]||ledJoin(b,a,index);
                         makeLedMesh('ledStrip'+index,[aPlus.x,y,aPlus.z,aMinus.x,y,aMinus.z,bMinus.x,y,bMinus.z,bPlus.x,y,bPlus.z],[0,2,1,1,2,3]);
                         const ledLight = new B.SpotLight('ledLight'+index,
-                            new B.Vector3((x1+x2)/2,ledHeight-.04,(z1+z2)/2), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
+                            new B.Vector3((start.x+end.x)/2,ledHeight-.04,(start.z+end.z)/2), new B.Vector3(0,-1,0), Math.PI * .94, 1, scene);
                         ledLight.range = 5;
                         ledLights.push(ledLight);
                     });
@@ -5072,13 +5079,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 };
                 saveSnapshot=()=>{try{engine.resize();engine.beginFrame();scene.render();engine.endFrame();const url=engine.getRenderingCanvas().toDataURL('image/png');const a=document.createElement('a');a.href=url;a.download='siha-3d-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';a.click();showToast('PNG-визуализация сохранена');}catch(e){showToast('Не удалось сохранить изображение');}};
                 const curtainMaterial=material('black-curtain-rail','#0b0d10',.72);
-                room.items.forEach((item,index)=>{const x=item.x/ppm,z=item.y/ppm;
+                room.items.forEach((item,index)=>{const {x,z}=toWorld(item);
                     const mountHeight=height-(CeilingStep.isLower(layout,item)?layout.drop:0);
                     const cylinder=(name,diameter,h,y,mat)=>{const mesh=B.MeshBuilder.CreateCylinder(name,{diameter,height:h,tessellation:32},scene);mesh.position=new B.Vector3(x,y,z);mesh.material=mat;return mesh;};
                     if(item.type==='gx53'){cylinder('gx53',.18,.025,mountHeight-.015,whiteFixture);cylinder('gx53Light',.135,.012,mountHeight-.035,lit);}
                     else if(item.type==='tube'){cylinder('tube',.09,.18,mountHeight-.09,blackFixture);cylinder('tubeLight',.065,.01,mountHeight-.185,lit);}
-                    else if(item.type==='curtain'){box('curtain-rail',blueprintTrackLengthM(item),.045,.09,x,mountHeight-.03,z,-(Number(item.angle)||0),curtainMaterial);}
-                    else if(item.type==='track'){const angle=Number(item.angle)||0;box('track',blueprintTrackLengthM(item),.045,.045,x,mountHeight-.03,z,-angle,blackFixture);[-.3*blueprintTrackLengthM(item),0,.3*blueprintTrackLengthM(item)].forEach(offset=>{const sx=x+offset*Math.cos(angle),sz=z+offset*Math.sin(angle);const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(sx,mountHeight-.115,sz);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(sx,mountHeight-.185,sz);lens.material=lit;});}
+                    else if(item.type==='curtain'){box('curtain-rail',blueprintTrackLengthM(item),.045,.09,x,mountHeight-.03,z,Number(item.angle)||0,curtainMaterial);}
+                    else if(item.type==='track'){const angle=Number(item.angle)||0;box('track',blueprintTrackLengthM(item),.045,.045,x,mountHeight-.03,z,angle,blackFixture);[-.3*blueprintTrackLengthM(item),0,.3*blueprintTrackLengthM(item)].forEach(offset=>{const sx=x+offset*Math.cos(angle),sz=z-offset*Math.sin(angle);const spot=B.MeshBuilder.CreateCylinder('trackSpot',{diameter:.075,height:.13,tessellation:24},scene);spot.position=new B.Vector3(sx,mountHeight-.115,sz);spot.material=blackFixture;const lens=B.MeshBuilder.CreateCylinder('trackLens',{diameter:.055,height:.01,tessellation:24},scene);lens.position=new B.Vector3(sx,mountHeight-.185,sz);lens.material=lit;});}
                     else if(item.type==='chandelier'){cylinder('chandelierMount',.09,.035,mountHeight-.02,whiteFixture);cylinder('chandelierCord',.012,.35,mountHeight-.2,blackFixture);cylinder('chandelier',.36,.1,mountHeight-.4,lit);}
                     else if(item.type==='pipe'){cylinder('pipe',.08,height,height/2,whiteFixture);}
                     if(['gx53','tube','track','chandelier'].includes(item.type)&&index<12){const spot=new B.SpotLight('fixtureLight'+index,new B.Vector3(x,mountHeight-.21,z),new B.Vector3(0,-1,0),Math.PI*.74,2,scene);spot.diffuse=new B.Color3(1,.9,.73);spot.range=5;fixtureLights.push(spot);}
