@@ -15,11 +15,10 @@ for(const name of ['ic_launcher','ic_launcher_round']){
         await rm(resolve(res,`mipmap-${density}/${name}.png`),{force:true});
     }
 }
-await writeFile(resolve(res,'values/ic_launcher_background.xml'),xml+'<resources><color name="ic_launcher_background">#041126</color></resources>\n');
-// 108dp adaptive foreground: 20dp safe margins protect the slanted ceiling under
-// circular, rounded-square and other Android launcher masks. No image crop.
-await writeFile(resolve(res,'drawable/siha_launcher_foreground.xml'),xml+'<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="20dp"><bitmap android:src="@drawable/siha_launcher_art" android:gravity="fill" android:filter="true" /></inset>\n');
+await writeFile(resolve(res,'values/ic_launcher_background.xml'),xml+'<resources><color name="ic_launcher_background">#0802BF</color></resources>\n');
+// The artwork already has padding; the additional inset keeps the monogram safe under adaptive masks.
+await writeFile(resolve(res,'drawable/siha_launcher_foreground.xml'),xml+'<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="12dp"><bitmap android:src="@drawable/siha_launcher_art" android:gravity="fill" android:filter="true" /></inset>\n');
 for(const name of ['ic_launcher','ic_launcher_round']){
     await writeFile(resolve(res,`mipmap-anydpi-v26/${name}.xml`),xml+'<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@drawable/siha_launcher_foreground"/></adaptive-icon>\n');
 }
-console.log('SIHA selected ceiling icon installed for legacy and adaptive Android launchers');
+console.log('SIHA monogram installed for legacy and adaptive Android launchers');

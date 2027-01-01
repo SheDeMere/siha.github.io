@@ -7,7 +7,8 @@
     <title>SIHA — потолки и свет</title>
 
     <!-- Стили интерфейса -->
-    <link rel="stylesheet" href="styles.css?v=20261219-98">
+    <link rel="icon" type="image/png" sizes="128x128" href="branding/siha-web-icon.png">
+    <link rel="stylesheet" href="styles.css?v=1.0.105">
     <link rel="stylesheet" href="room3d-controls.css?v=4">
 </head>
 <body class="bg-stone-50 text-stone-900">
@@ -16,7 +17,7 @@
     <div id="access-gate-overlay" style="display: flex;" class="siha-login-screen fixed inset-0 z-40 items-center justify-center p-4">
         <div class="siha-login-layout">
             <div class="siha-login-art" aria-hidden="true"><div class="siha-login-art-grid"></div><div class="siha-login-halo siha-login-halo-one"></div><div class="siha-login-halo siha-login-halo-two"></div><div class="siha-login-orbit siha-login-orbit-one"></div><div class="siha-login-orbit siha-login-orbit-two"></div><div class="siha-login-light-line"></div></div>
-            <div class="siha-login-brand"><span class="siha-login-mark">S</span><span class="siha-login-wordmark">SIHA</span><span class="siha-login-brand-tag">ПРОСТРАНСТВО И СВЕТ</span></div>
+            <div class="siha-login-brand"><img class="siha-login-mark" src="branding/siha-web-icon.png" alt=""><span class="siha-login-wordmark">SIHA</span><span class="siha-login-brand-tag">ПРОСТРАНСТВО И СВЕТ</span></div>
             <div class="siha-login-card">
                 <div class="siha-login-card-top"><span>SIHA / КАБИНЕТ</span><span class="siha-login-card-number">01</span></div>
                 <h1 class="siha-login-name">Добро<br><em>пожаловать.</em></h1>
@@ -25,7 +26,7 @@
                     <label class="siha-login-label" for="access-code-input">PIN-КОД</label>
                     <input type="password" id="access-code-input" aria-label="PIN-код" placeholder="Введите PIN-код" autocomplete="off">
                     <p id="access-code-error" class="siha-login-error hidden" role="alert" aria-live="polite">Неверный PIN-код</p>
-                    <button type="submit">Войти в кабинет</button>
+                    <button type="submit" class="siha-pin-submit" aria-label="Войти в кабинет"><span class="siha-pin-label">Войти в кабинет</span></button>
                 </form>
                 <div class="siha-login-card-bottom"><span class="siha-login-status-dot"></span> SIHA / ВАШЕ ПРОСТРАНСТВО</div>
             </div>
@@ -51,7 +52,7 @@
     <nav class="siha-nav sticky top-0 z-30" aria-label="Главная навигация">
         <div class="siha-nav-inner">
             <a href="#" class="siha-brand" aria-label="SIHA — на главную">
-                <span class="siha-brand-mark" aria-hidden="true">S</span>
+                <img class="siha-brand-mark" src="branding/siha-web-icon.png" alt="">
                 <span class="siha-brand-copy"><strong>SIHA</strong><small id="header-role-subtitle">Натяжные потолки &amp; свет</small></span>
             </a>
             <div class="siha-nav-links"><a href="#calculator">Калькулятор</a><a href="#catalog">Материалы</a><a href="#contacts">Контакты</a></div>
@@ -71,7 +72,10 @@
             <div class="cad-room-row">
                 <div class="cad-room-bar"><label for="bp-room-select">Комната</label><select id="bp-room-select" onchange="selectBlueprintRoom(this.value)"></select><label class="cad-sr-only" for="bp-room-name">Название комнаты</label><input id="bp-room-name" type="text" placeholder="Название комнаты" maxlength="80" onchange="renameBlueprintRoom(this.value)"><button type="button" onclick="addBlueprintRoom()" class="cad-primary">Добавить комнату</button><button type="button" onclick="openRoom3D()" class="cad-primary">3D вид комнаты</button><button type="button" onclick="removeBlueprintRoom()" class="cad-secondary">Удалить комнату</button><button type="button" onclick="closeBlueprintPage()" class="cad-secondary cad-exit" aria-label="Выйти из чертёжника">Выход</button></div>
             </div>
-            <div class="cad-ribbon" aria-label="Формы помещения"><button type="button" id="ss-open" onclick="SmartSketch.open()">Умный чертёж</button><button type="button" id="ss-locks" hidden onclick="SketchProject.constraints()">Фиксации</button><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" id="bp-dimensions-toggle" onclick="toggleBlueprintDimensions()" aria-pressed="true" title="Показать или скрыть размеры и их редактирование">Размеры: вкл</button><button type="button" onclick="rectifyBlueprint()">Выровнять</button><button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button></div>
+            <div class="cad-ribbon" aria-label="Формы помещения">
+                <div class="cad-ribbon-tools"><button type="button" id="ss-open" onclick="SmartSketch.open()">Умный чертёж</button><button type="button" id="ss-locks" hidden onclick="SketchProject.constraints()">Фиксации</button><span class="cad-ribbon-label">ФОРМА</span><button type="button" onclick="applyBlueprintPreset('rect')">Прямоугольник</button><button type="button" onclick="applyBlueprintPreset('lshape')">Г-образная</button><button type="button" onclick="applyBlueprintPreset('ushape')">П-образная</button><button type="button" onclick="applyBlueprintPreset('bevel')">Скошенный угол</button><span class="cad-ribbon-divider"></span><button type="button" id="bp-dimensions-toggle" onclick="toggleBlueprintDimensions()" aria-pressed="true" title="Показать или скрыть размеры и их редактирование">Размеры: вкл</button><button type="button" onclick="rectifyBlueprint()">Выровнять</button></div>
+                <button type="button" onclick="clearBlueprintCanvas()" class="cad-ribbon-clear">Очистить комнату</button>
+            </div>
             <div class="cad-layout">
                 <aside class="cad-toolbar" aria-label="Инструменты чертежника">
                     <span class="cad-panel-label">ИНСТРУМЕНТЫ</span>
@@ -99,6 +103,7 @@
                             </div>
                             <button type="button" id="bp-new-button" onclick="startNewBlueprint()" class="cad-secondary">Создать новый чертёж</button>
                             <button type="button" id="bp-save-button" onclick="saveCurrentBlueprintToProfile()" class="cad-primary">Сохранить чертёж</button>
+                            <button type="button" id="bp-properties-toggle" class="cad-secondary cad-properties-toggle" aria-controls="bp-properties-panel" aria-expanded="false" onclick="toggleBlueprintProperties()">Свойства</button>
                         </div>
                     </div>
                     <div id="bp-2d-view" class="cad-canvas-wrap"><canvas id="blueprint-canvas" class="w-full h-full block cursor-crosshair" aria-label="План помещения. Выберите инструмент и работайте с чертежом."></canvas>
@@ -107,7 +112,7 @@
                     <span id="bp-ruler-status" class="cad-sr-only" role="status"></span>
                     <div class="cad-statusbar"><span><i></i> <span id="bp-accuracy">ЧЕРТЁЖ ГОТОВ</span></span><span>LED: сетка 10 см</span><span>Единицы: см</span></div>
                 </section>
-                <aside class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Элементы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property"><span>Световые линии</span><strong id="bp-stat-light-lines">0 см</strong></div><div class="cad-property"><span>Магнитный трек</span><strong id="bp-stat-tracks">0 м</strong></div><div id="bp-plan-ceiling-summary" class="cad-plan-ceiling-summary"></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Готовый рисунок<select id="bp-led-pattern" onchange="updateBlueprintLedPreset(this.value)"><option value="none">Без линий</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="double_diamond">Двойной ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option><option value="broken_frame">Разорванная рамка</option><option value="corners">Встречные уголки</option><option value="nested_corners">Вложенные уголки</option><option value="staggered">Смещённые линии</option></select></label><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label></div><details class="cad-led-properties">
+                <aside id="bp-properties-panel" class="cad-properties" aria-label="Параметры чертежа"><div class="cad-properties-head"><span class="cad-panel-label">СВОЙСТВА</span><span class="cad-mini-icon">•••</span><button type="button" id="bp-properties-close" class="cad-secondary cad-properties-close" onclick="toggleBlueprintProperties(false)">Закрыть</button></div><div class="cad-properties-title">Весь план</div><div class="cad-property"><span>Площадь</span><strong id="bp-stat-area">0 м²</strong></div><div class="cad-property"><span>Периметр</span><strong id="bp-stat-perim">0 м.п.</strong></div><div class="cad-property"><span>Углы</span><strong id="bp-stat-corners">0 шт.</strong></div><div class="cad-property"><span>Элементы</span><strong id="bp-stat-items">0 шт.</strong></div><div class="cad-property"><span>Световые линии</span><strong id="bp-stat-light-lines">0 см</strong></div><div class="cad-property"><span>Магнитный трек</span><strong id="bp-stat-tracks">0 м</strong></div><div id="bp-plan-ceiling-summary" class="cad-plan-ceiling-summary"></div><div class="cad-led-properties"><span class="cad-panel-label">ПАРАМЕТРЫ LED</span><label>Готовый рисунок<select id="bp-led-pattern" onchange="updateBlueprintLedPreset(this.value)"><option value="none">Без линий</option><option value="line">Линия</option><option value="parallel">Две линии</option><option value="triple">Три линии</option><option value="frame">Прямоугольник</option><option value="double">Два прямоугольника</option><option value="cross">Пересечение</option><option value="triangle">Треугольник</option><option value="diamond">Ромб</option><option value="double_diamond">Двойной ромб</option><option value="hexagon">Шестиугольник</option><option value="zigzag">Зигзаг</option><option value="broken_frame">Разорванная рамка</option><option value="corners">Встречные уголки</option><option value="nested_corners">Вложенные уголки</option><option value="staggered">Смещённые линии</option></select></label><label>Ширина, см<input id="bp-led-length" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label><label>Высота, см<input id="bp-led-height" type="number" min="10" max="2000" step="1" placeholder="авто" oninput="updateBlueprintLedSettings()"></label></div><details class="cad-led-properties">
                         <summary>Двухуровневый потолок</summary>
                         <form id="bp-ceiling-step-form" onchange="CeilingStep.update(this)">
                             <label>Два уровня<input name="enabled" type="checkbox"></label>
@@ -517,9 +522,7 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-stone-800">
                 <div class="space-y-4 md:col-span-1">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl siha-footer-mark flex items-center justify-center text-white font-black text-xl shadow-lg">
-                            S
-                        </div>
+                        <img class="w-10 h-10 rounded-xl siha-footer-mark shadow-lg" src="branding/siha-web-icon.png" alt="">
                         <span class="text-2xl font-black text-white tracking-tight">SIHA</span>
                     </div>
                     <p class="text-xs text-stone-400 leading-relaxed">
@@ -648,10 +651,10 @@
             </div>
             <form onsubmit="handleAdminLogin(event)" class="space-y-4">
                 <input type="password" id="admin-pin-input" placeholder="Введите пин-код" class="w-full text-center tracking-widest text-lg font-bold py-2.5 px-4 rounded-xl border border-stone-300 uppercase">
-                <p id="admin-pin-error" class="text-xs text-red-500 text-center hidden">Неверный пин-код</p>
+                <p id="admin-pin-error" class="text-xs text-red-500 text-center hidden" role="alert">Неверный пин-код</p>
                 <div class="flex gap-2">
                     <button type="button" onclick="closeAdminModal()" class="w-1/2 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-600 transition">Отмена</button>
-                    <button type="submit" class="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition shadow">Войти</button>
+                    <button type="submit" class="siha-pin-submit w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition shadow" aria-label="Войти"><span class="siha-pin-label">Войти</span></button>
                 </div>
             </form>
         </div>
@@ -1294,7 +1297,7 @@
     <script src="sketch-project.js?v=99"></script>
     <script src="sketch.js?v=68"></script>
     <link rel="stylesheet" href="sketch.css?v=68">
-    <script src="app.js?v=20261219-99"></script>
+    <script src="app.js?v=1.0.105"></script>
 
     <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ ДАННЫХ FIREBASE FIRESTORE (АСИНХРОННО) -->
     <script src="cloud.js?v=20261219-87"></script>

@@ -1562,12 +1562,21 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             pinCheckInProgress=true;
             const form=e?.currentTarget;
             const button=form?.querySelector?.('button[type="submit"]');
+            const wasDisabled=button?.disabled??false;
             if(button)button.disabled=true;
             form?.setAttribute?.('aria-busy','true');
             try{await check();}
+            catch(error){
+                const message=form?.querySelector?.('[role="alert"]');
+                if(message){
+                    message.textContent='Не удалось выполнить вход. Попробуйте ещё раз.';
+                    message.classList.remove('hidden');
+                }
+                console.warn('Не удалось выполнить вход:',error);
+            }
             finally{
                 pinCheckInProgress=false;
-                if(button)button.disabled=false;
+                if(button)button.disabled=wasDisabled;
                 form?.removeAttribute?.('aria-busy');
             }
         }
@@ -1578,6 +1587,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         async function verifyAccessCodeEntry() {
             const input = document.getElementById('access-code-input');
             const errorEl = document.getElementById('access-code-error');
+            errorEl?.classList.add('hidden');
             const code = (input ? input.value : '').trim().toUpperCase();
             if(!code){
                 if(errorEl){errorEl.textContent='Введите PIN-код.';errorEl.classList.remove('hidden');}
@@ -1603,7 +1613,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
 
             // Дождаться серверного списка: локальный кэш может ещё не содержать новый PIN.
-            if (errorEl) { errorEl.textContent = 'Проверяем подключение к базе…'; errorEl.classList.remove('hidden'); }
             const connected = await waitForCloudAccessKeys(true);
             if (input && (input.value || '').trim().toUpperCase() !== code) return;
             const found = window.ALLOWED_ACCESS_KEYS.find(k => k.code.toUpperCase() === code);
@@ -1613,7 +1622,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             // 2. Вход по PIN-коду мастера
             if (found) {
-                if(errorEl)errorEl.textContent='Подтверждаем устройство…';
                 window.isAdminLoggedIn = false;
                 await applyUserAccessProfile(found,true);
                 updateLogoutButtonVisibility();
@@ -1845,6 +1853,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         async function handleAdminLoginEntry() {
             const pinInp = document.getElementById('admin-pin-input');
             const errEl = document.getElementById('admin-pin-error');
+            errEl?.classList.add('hidden');
             const entered = (pinInp ? pinInp.value : '').trim().toUpperCase();
 
             // 1. Проверка PIN-кода администратора
@@ -1890,11 +1899,13 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             }
             if (foundMaster) {
                 window.isAdminLoggedIn = false;
-                if(errEl){errEl.textContent='Подтверждаем устройство…';errEl.classList.remove('hidden');}
                 await applyUserAccessProfile(foundMaster,true);
                 if (!window.isSessionUnlocked) {
                     const error=document.getElementById('access-code-error');
-                    if(errEl)errEl.textContent=error?.textContent||'Не удалось подтвердить устройство.';
+                    if(errEl){
+                        errEl.textContent=error&&!error.classList.contains('hidden')&&error.textContent||'Не удалось подтвердить устройство.';
+                        errEl.classList.remove('hidden');
+                    }
                     return;
                 }
                 if(errEl)errEl.classList.add('hidden');
@@ -5626,11 +5637,22 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             document.getElementById('blueprint-page-view')?.scrollTo(0,0);
         }
 
+        function toggleBlueprintProperties(open,moveFocus=true) {
+            const toggle=document.getElementById('bp-properties-toggle');
+            const panel=document.getElementById('bp-properties-panel');
+            if(!toggle||!panel)return;
+            const expanded=open??(toggle.getAttribute('aria-expanded')!=='true');
+            toggle.setAttribute('aria-expanded',String(expanded));
+            panel.classList.toggle('is-open',expanded);
+            if(moveFocus)(expanded?document.getElementById('bp-properties-close'):toggle).focus({preventScroll:true});
+        }
+
         function closeBlueprintPage() {
             resetBlueprintRuler();
             persistBlueprintDraft();
             const page = document.getElementById('blueprint-page-view');
             if (!page) return;
+            toggleBlueprintProperties(false,false);
             page.classList.add('hidden');
             document.body.style.overflow = '';
         }
@@ -6559,7 +6581,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             // Moving an existing end allows rotation, with a guide near either principal axis.
             if(anchor&&!axis){
                 const dx=Math.abs(point.x-anchor.x),dy=Math.abs(point.y-anchor.y);
-                if(!ignored||Math.min(dx,dy)<=12)axis=dx>=dy?'x':'y';
+                const tolerance=Math.min(12,Math.max(dx,dy)*.35);
+                if(!ignored||Math.min(dx,dy)<=tolerance)axis=dx>=dy?'x':'y';
             }
             const fixedAxis=axis==='x'?'y':axis==='y'?'x':null;
             if(room){
@@ -6669,9 +6692,10 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             // Numeric input is exact: do not round the requested length to the drag grid.
             return (item.type!=='led_strip'?setBlueprintTrackEnds:setBlueprintStripEnds)(room,item,a,end);
         }
-        function alignBlueprintLedStrip(room,item,axis){
-            const [a,b]=blueprintStripEnds(item);
-            const targets=blueprintLedJointPoints(room,item);
+        function alignBlueprintLinearItem(room,item,axis){
+            const isStrip=item.type==='led_strip';
+            const [a,b]=isStrip?blueprintStripEnds(item):blueprintTrackEnds(item);
+            const targets=isStrip?blueprintLedJointPoints(room,item):[];
             const joined=point=>targets.some(target=>Math.hypot(point.x-target.x,point.y-target.y)<1e-5);
             const startJoined=joined(a),endJoined=joined(b);
             const fixedAxis=axis==='x'?'y':'x';
@@ -6683,8 +6707,8 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const [anchor,other]=endJoined?[b,a]:[a,b];
             const length=Math.hypot(b.x-a.x,b.y-a.y);
             const end={...anchor,[axis]:anchor[axis]+(other[axis]<anchor[axis]?-length:length)};
-            if(setBlueprintStripEnds(room,item,anchor,end))return true;
-            showToast('После выравнивания лента выйдет за границу комнаты.');
+            if((isStrip?setBlueprintStripEnds:setBlueprintTrackEnds)(room,item,anchor,end))return true;
+            showToast('После выравнивания отрезок выйдет за границу комнаты.');
             return false;
         }
         function editBlueprintLinearItem(room,item) {
@@ -6692,7 +6716,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             const track=item.type!=='led_strip',length=Math.round((track?blueprintTrackLengthM(item):item.lengthM)*1000)/10;
             const title=item.type==='curtain'?'Длина гардины':track?'Длина трека':'Длина LED-ленты';
             const overlay=document.createElement('div');overlay.className='cad-dimension-overlay';
-            const axes=track?'':'<div class="cad-dimension-actions"><button type="button" data-axis="y">Вертикально</button><button type="button" data-axis="x">Горизонтально</button></div>';
+            const axes='<div class="cad-dimension-actions"><button type="button" data-axis="y">Вертикально</button><button type="button" data-axis="x">Горизонтально</button></div>';
             overlay.innerHTML=`<div class="cad-dimension-dialog" role="dialog" aria-modal="true" aria-label="${title}"><div class="cad-dimension-header"><span class="cad-dimension-kicker">${title}</span></div><label class="cad-dimension-label" for="bp-linear-length">Точная длина</label><div class="cad-dimension-field"><input id="bp-linear-length" type="number" inputmode="decimal" min="${track?10:1}" max="100000" step="0.1" value="${length}"><span>см</span></div><p style="font-size:12px;margin:10px 0">Начало и угол сохраняются. Второй конец перемещается вдоль отрезка.</p>${axes}<div class="cad-dimension-actions"><button type="button" data-cancel>Отмена</button><button type="button" data-apply>Применить</button></div></div>`;
             document.body.appendChild(overlay);
             const input=overlay.querySelector('input'),close=()=>overlay.remove();
@@ -6702,7 +6726,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             for(const axis of ['x','y']){
                 const button=overlay.querySelector('[data-axis="'+axis+'"]');
                 if(button)button.onclick=()=>{
-                    if(alignBlueprintLedStrip(room,item,axis)){close();drawBlueprintCanvas();}
+                    if(alignBlueprintLinearItem(room,item,axis)){close();drawBlueprintCanvas();}
                 };
             }
             overlay.onclick=e=>{if(e.target===overlay)close();};
@@ -6984,6 +7008,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                 }
                 if(blueprintState.tool==='curve'){WallCurve.down(pos);return;}
                 const selectionFilter=document.getElementById('bp-selection-filter')?.value||'all';
+                const allowItem=item=>selectionFilter==='all'||item.type===selectionFilter||(selectionFilter==='other'&&!['track','led_strip'].includes(item.type));
                 if(blueprintState.tool==='move'){
                     const offsetHit=blueprintState.ceilingOffsetBounds?.find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
                     const owner=offsetOwnerAt(pos,selectionFilter);
@@ -6995,7 +7020,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(offsetHit&&blueprintDimensionsAreVisible()){CeilingStep.editOffset(offsetHit.room,offsetHit.editor);return;}
                     const currentRoom=activeBlueprintRoom();
                     const curtainHandle=blueprintTrackHandles(currentRoom)
-                        .filter(h=>h.item.type==='curtain')
+                        .filter(h=>h.item.type==='curtain'&&allowItem(h.item))
                         .sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y))
                         .find(h=>Math.hypot(h.x-pos.x,h.y-pos.y)<=8);
                     if(curtainHandle){
@@ -7003,7 +7028,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         const index=Math.hypot(pos.x-ends[0].x,pos.y-ends[0].y)<Math.hypot(pos.x-ends[1].x,pos.y-ends[1].y)?0:1;
                         trackDrag={room:currentRoom,item:curtainHandle.item,anchor:ends[1-index],
                             grabOffset:{x:pos.x-ends[index].x,y:pos.y-ends[index].y}};
-                        canvas.style.cursor='crosshair';return;
+                        canvas.style.cursor='crosshair';if(e.cancelable)e.preventDefault();return;
                     }
                     const room=activeBlueprintRoom(),tier=room.ceilingStep?.enabled?CeilingStep.geometry(room):null;
                     const handle=tier&&CeilingStep.handles(tier.box).find(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<=17);
@@ -7013,7 +7038,6 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                         return;
                     }
                 }
-                const allowItem=item=>selectionFilter==='all'||item.type===selectionFilter||(selectionFilter==='other'&&!['track','led_strip'].includes(item.type));
                 const allowWalls=selectionFilter==='all'||selectionFilter==='walls';
                 if(allowWalls&&blueprintDimensionsAreVisible()&&blueprintState.tool==='move'){
                     const hit=blueprintState.smartBounds?.find(b=>pos.x>=b.x&&pos.x<=b.x+b.w&&pos.y>=b.y&&pos.y<=b.y+b.h);
@@ -7260,7 +7284,15 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
                     if(setBlueprintStripEnds(room,item,anchor,end))drawBlueprintCanvas();
                     return;
                 }
-                if(trackDrag){if(e.cancelable)e.preventDefault();const raw=getCoords(e),end=snapBlueprintLedPoint({x:raw.x-trackDrag.grabOffset.x,y:raw.y-trackDrag.grabOffset.y});setBlueprintTrackEnds(trackDrag.room,trackDrag.item,trackDrag.anchor,end);drawBlueprintCanvas();return;}
+                if(trackDrag){
+                    if(e.cancelable)e.preventDefault();
+                    const {room,item,anchor,grabOffset}=trackDrag,raw=getCoords(e);
+                    // Rails use the same axis and grid as LED strips without joining nearby LED ends.
+                    const end=snapBlueprintLedPoint({x:raw.x-grabOffset.x,y:raw.y-grabOffset.y},anchor,null,null,item);
+                    setBlueprintTrackEnds(room,item,anchor,end);
+                    drawBlueprintCanvas();
+                    return;
+                }
                 if(openingDrag){
                     if(e.cancelable)e.preventDefault();
                     const pos=getCoords(e);
@@ -7403,7 +7435,11 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             window.addEventListener('touchend', onUp);
             window.addEventListener('touchcancel', () => {if(blueprintState.tool==='curve')WallCurve.up(true);ledCreation=null;stripDrag=null;onUp();});
             window.addEventListener('blur', onUp);
-            window.addEventListener('resize', () => { if (!document.getElementById('blueprint-page-view').classList.contains('hidden')) drawBlueprintCanvas(); });
+            if(typeof ResizeObserver==='function'){
+                new ResizeObserver(()=>drawBlueprintCanvas({transient:true})).observe(canvas);
+            }else{
+                window.addEventListener('resize', () => { if (!document.getElementById('blueprint-page-view').classList.contains('hidden')) drawBlueprintCanvas(); });
+            }
         }
 
         function applyBlueprintToCalculator() {

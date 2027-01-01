@@ -1836,3 +1836,83 @@ body.bg-stone-50 {
 }
 .cad-plan-ceiling-summary { display:contents; }
 #blueprint-page-view .cad-property[hidden] { display:none; }
+.siha-pin-submit { position:relative; }
+form[aria-busy="true"] .siha-pin-submit { cursor:wait; }
+#access-gate-overlay .siha-login-form button[type=submit] .siha-pin-label { font:inherit; }
+#access-gate-overlay .siha-login-form button[type=submit]:disabled { transform:none; }
+form[aria-busy="true"] .siha-pin-label { visibility:hidden; }
+form[aria-busy="true"] .siha-pin-submit::after {
+    content:""; position:absolute; inset:0; margin:auto; width:20px; height:20px;
+    border:2px solid #ffffff66; border-top-color:#fff; border-radius:50%;
+    animation:siha-pin-spin .75s linear infinite;
+}
+@keyframes siha-pin-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) {
+    form[aria-busy="true"] .siha-pin-submit::after { animation:none; }
+}
+#blueprint-page-view .cad-properties-toggle,
+#blueprint-page-view .cad-properties-close { display:none; }
+
+.cad-ribbon-tools { display:contents; }
+#blueprint-page-view .cad-ribbon { flex-wrap:nowrap; align-items:flex-start; gap:4px; padding:6px; }
+#blueprint-page-view .cad-ribbon-tools {
+    display:flex; align-items:center; min-width:0; gap:4px; overflow-x:auto;
+}
+#blueprint-page-view :is(.cad-ribbon button, #ss-open) {
+    flex:none; white-space:nowrap; min-height:36px; padding:0 7px; font-size:11px;
+}
+#blueprint-page-view .cad-ribbon-label { padding:0 4px; }
+#blueprint-page-view .cad-ribbon-divider { flex:none; margin:0 2px; }
+
+#blueprint-page-view .cad-drawing {
+    display:flex; flex:1 0 auto; flex-direction:column;
+}
+#blueprint-page-view .cad-canvas-wrap { flex:1 0 auto; }
+#blueprint-page-view .cad-canvas-wrap canvas { position:absolute; inset:0; }
+#blueprint-page-view .cad-drawing-bar,
+#blueprint-page-view .cad-statusbar { flex:none; }
+
+#blueprint-page-view .cad-properties {
+    display:block; min-height:0;
+    overflow-y:auto; overscroll-behavior-y:contain; padding:12px;
+    border-top:0; border-left:1px solid #39434e;
+}
+#blueprint-page-view .cad-properties-title { padding:8px 0; }
+#blueprint-page-view .cad-properties-head .cad-mini-icon,
+#blueprint-page-view .cad-property-note { display:none; }
+#blueprint-page-view .cad-property {
+    flex-direction:row; align-items:center; padding:8px 0;
+}
+#blueprint-page-view .cad-led-properties { margin:10px 0; padding:8px; }
+#blueprint-page-view .cad-led-properties:not(details) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#blueprint-page-view .cad-led-properties:not(details) > :is(.cad-panel-label, label:first-of-type) {
+    grid-column:1 / -1;
+}
+
+@media (min-width:760px) {
+    #blueprint-page-view .cad-layout {
+        grid-template-columns:clamp(112px, 15vw, 152px) minmax(0, 1fr) clamp(196px, 23vw, 230px);
+    }
+    #blueprint-page-view .cad-properties {
+        grid-column:3; grid-row:1; max-height:none; contain:size;
+    }
+}
+
+@media (max-width:759px) {
+    #blueprint-page-view .cad-layout { position:relative; }
+    #blueprint-page-view .cad-properties {
+        display:none; position:absolute; z-index:6; inset:0 0 auto auto;
+        width:min(240px, 82%); max-height:min(100%, max(240px, calc(100dvh - 100px)));
+        box-shadow:-8px 0 24px #0005;
+    }
+    #blueprint-page-view .cad-properties.is-open { display:block; }
+    #blueprint-page-view .cad-properties-toggle,
+    #blueprint-page-view .cad-properties-close { display:inline-flex; align-items:center; }
+    #blueprint-page-view .cad-properties-head {
+        position:sticky; top:-12px; z-index:1; margin:-12px -12px 0; padding:8px 12px; background:#222930;
+    }
+    #blueprint-page-view.cad-paper .cad-properties-head { background:#fff; }
+    #blueprint-page-view .cad-properties-close { min-height:40px; }
+}

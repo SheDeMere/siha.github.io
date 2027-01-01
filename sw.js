@@ -1,7 +1,7 @@
-const CACHE = 'siha-offline-1.0.99';
+const CACHE = 'siha-offline-1.0.105';
 const CORE = ['./', 'index.html', 'app.js', 'cloud.js', 'styles.css', 'sketch-geometry.js', 'sketch-ink.js', 'sketch-project.js', 'sketch.js', 'sketch.css',
     'room3d-power.js', 'room3d-controls.js', 'room3d-controls.css', 'room3d-interior.js', 'textures/wall-normal.jpg',
-    'gallery/ready-works.js', 'vendor/babylon.js', 'vendor/earcut.min.js',
+    'branding/siha-web-icon.png', 'gallery/ready-works.js', 'vendor/babylon.js', 'vendor/earcut.min.js',
     'vendor/babylonjs.loaders.min.js', 'models/white-room.glb', 'models/daylight.hdr'];
 self.addEventListener('install', event => {
     // Let open tabs finish with their current worker, including pages that reload on controller changes.
