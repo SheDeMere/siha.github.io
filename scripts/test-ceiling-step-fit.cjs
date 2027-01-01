@@ -22,6 +22,8 @@ const context = vm.createContext({
 for (const file of ['sketch-geometry.js', 'sketch-project.js']) {
     vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 }
+const app = fs.readFileSync('app.js', 'utf8');
+vm.runInContext(app.slice(app.indexOf('function blueprintLedWallDimensions('), app.indexOf('function isBlueprintLamp(')), context);
 const step = vm.runInContext('CeilingStep', context);
 const makeRoom = corners => ({items: [], vertices: corners.map(([x, y]) => ({x, y}))});
 
@@ -31,6 +33,14 @@ assert.equal(step.geometry(room, {enabled: true, radius: 25}), null);
 step.update(form);
 const layout = step.geometry(room);
 assert.ok(layout?.box.width > 0 && layout.box.length > 0, 'enable on the clipped room');
+const {x, y, width, length, axes} = layout.box;
+const center = axes.toWorld({x: x + width / 2, y: y + length / 2});
+assert.ok(Math.abs(center.x - 450 / 2) < 1e-8, 'equal left and right clearances');
+assert.ok(Math.abs(center.y - 417 / 2) < 1e-8, 'equal top and bottom clearances');
+const offsets = Object.fromEntries(step.offsets(room, layout).map(offset => [offset.side, offset.distanceCm]));
+assert.ok(offsets.left > 0 && offsets.top > 0);
+assert.equal(offsets.left, offsets.right, 'matching labels on the horizontal axis');
+assert.equal(offsets.top, offsets.bottom, 'matching labels on the vertical axis');
 assert.equal(toasts.length, 0);
 assert.equal(JSON.stringify(room.vertices), original);
 assert.equal(step.to3d(layout, ({x, y}) => [x, y]).frame.length, layout.frame.length);

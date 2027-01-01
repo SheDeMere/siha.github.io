@@ -431,7 +431,8 @@ const CeilingStep=(()=>{
             }
             if(best&&low<=bestSize)continue;
             best={dx,dy};bestSize=low;
-            if(bestSize===1)break;
+            // Prefer a centered field even when it must be smaller to clear the walls.
+            if((dx===0&&dy===0)||bestSize===1)break;
         }
         if(!best)return null;
         // Leave a small margin when the initial field had to shrink to fit.
