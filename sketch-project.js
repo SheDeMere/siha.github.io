@@ -371,32 +371,88 @@ const CeilingStep=(()=>{
             projectDelta(dx,dy){return {x:dx*cos+dy*sin,y:-dx*sin+dy*cos};}
         };
     }
-    function geometry(room,settings=room.ceilingStep){
-        if(!settings?.enabled)return null;
-        const boundary=WallCurve.contour(room).points;
-        const axes=roomAxes(room),localBoundary=boundary.map(axes.toLocal);
-        const xs=localBoundary.map(p=>p.x),ys=localBoundary.map(p=>p.y);
-        const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
-        const scale=blueprintState.pxPerMeter/100;
-        const width=(settings.width||((right-left)/scale)*.7)*scale;
-        const length=(settings.length||((bottom-top)/scale)*.85)*scale;
-        const radius=Math.min(Math.max(0,settings.radius)*scale,width/2,length/2);
-        const x=(left+right-width)/2+(Number(settings.shiftXCm)||0)*scale;
-        const y=(top+bottom-length)/2+(Number(settings.shiftYCm)||0)*scale;
+    function roomFootprint(room){
+        if(room.vertices.length<3)return null;
+        const axes=roomAxes(room);
+        const boundary=WallCurve.contour(room).points.map(axes.toLocal);
+        const xs=boundary.map(p=>p.x),ys=boundary.map(p=>p.y);
+        const width=Math.max(...xs)-Math.min(...xs),length=Math.max(...ys)-Math.min(...ys);
+        return {axes,boundary,width,length,cx:Math.min(...xs)+width/2,cy:Math.min(...ys)+length/2};
+    }
+    function roundedFrame(x,y,width,length,radius){
         const frame=[];
         for(const [cx,cy,start] of [[x+width-radius,y+radius,-Math.PI/2],[x+width-radius,y+length-radius,0],[x+radius,y+length-radius,Math.PI/2],[x+radius,y+radius,Math.PI]]){
             const count=radius>0?10:0;
             for(let i=0;i<=count;i++){
                 const a=start+(count?i/count:0)*Math.PI/2;
-                const point=axes.toWorld({x:cx+radius*Math.cos(a),y:cy+radius*Math.sin(a)});
+                const point={x:cx+radius*Math.cos(a),y:cy+radius*Math.sin(a)};
                 if(!frame.length||SketchGeometry.dist(point,frame.at(-1))>1e-6)frame.push(point);
             }
         }
         if(SketchGeometry.dist(frame[0],frame.at(-1))<1e-6)frame.pop();
-        if(!frame.every(p=>SketchGeometry.inside(p,boundary)))return null;
+        return frame;
+    }
+    function frameFits(frame,boundary){
+        if(frame.length<3||!frame.every(p=>SketchGeometry.inside(p,boundary)))return false;
         for(let i=0;i<frame.length;i++)for(let j=0;j<boundary.length;j++){
-            if(SketchGeometry.intersect(frame[i],frame[(i+1)%frame.length],boundary[j],boundary[(j+1)%boundary.length]))return null;
+            if(SketchGeometry.intersect(frame[i],frame[(i+1)%frame.length],boundary[j],boundary[(j+1)%boundary.length]))return false;
         }
+        return true;
+    }
+    function fitInitialSettings(room,settings){
+        const footprint=roomFootprint(room);
+        if(!footprint)return null;
+        const {boundary,cx,cy}=footprint;
+        const scale=blueprintState.pxPerMeter/100;
+        const min=20*scale;
+        const width=Math.max(min,settings.width?settings.width*scale:footprint.width*.7);
+        const length=Math.max(min,settings.length?settings.length*scale:footprint.length*.85);
+        const centers=[];
+        for(let row=-4;row<=4;row++)for(let col=-4;col<=4;col++){
+            const dx=col*footprint.width/10,dy=row*footprint.length/10;
+            centers.push({dx,dy});
+        }
+        centers.sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy));
+        let best=null,bestSize=0;
+        const size=(target,fraction)=>min+(target-min)*fraction;
+        for(const {dx,dy} of centers){
+            const fits=fraction=>{
+                const w=size(width,fraction),l=size(length,fraction);
+                const radius=Math.min(settings.radius*scale,w/2,l/2);
+                return frameFits(roundedFrame(cx+dx-w/2,cy+dy-l/2,w,l,radius),boundary);
+            };
+            if(!fits(bestSize))continue;
+            let low=bestSize,high=1;
+            if(fits(1))low=1;
+            else for(let i=0;i<10;i++){
+                const middle=(low+high)/2;
+                if(fits(middle))low=middle;
+                else high=middle;
+            }
+            if(best&&low<=bestSize)continue;
+            best={dx,dy};bestSize=low;
+            if(bestSize===1)break;
+        }
+        if(!best)return null;
+        // Leave a small margin when the initial field had to shrink to fit.
+        const fraction=bestSize===1?1:bestSize*.97;
+        return {...settings,width:size(width,fraction)/scale,length:size(length,fraction)/scale,
+            shiftXCm:best.dx/scale,shiftYCm:best.dy/scale};
+    }
+    function geometry(room,settings=room.ceilingStep){
+        if(!settings?.enabled)return null;
+        const footprint=roomFootprint(room);
+        if(!footprint)return null;
+        const {axes,boundary,cx,cy}=footprint;
+        const scale=blueprintState.pxPerMeter/100;
+        const width=settings.width?settings.width*scale:footprint.width*.7;
+        const length=settings.length?settings.length*scale:footprint.length*.85;
+        const radius=Math.min(Math.max(0,settings.radius)*scale,width/2,length/2);
+        const x=cx-width/2+(Number(settings.shiftXCm)||0)*scale;
+        const y=cy-length/2+(Number(settings.shiftYCm)||0)*scale;
+        const localFrame=roundedFrame(x,y,width,length,radius);
+        if(!frameFits(localFrame,boundary))return null;
+        const frame=localFrame.map(axes.toWorld);
         const rings=[];
         for(const ring of room.items.filter(it=>it.type==='ceiling_ring')){
             const outer=ring.outerRadiusM*blueprintState.pxPerMeter,inner=ring.innerRadiusM*blueprintState.pxPerMeter;
@@ -422,8 +478,11 @@ const CeilingStep=(()=>{
     }
     function update(form){
         const room=activeBlueprintRoom(),fields=form.elements;
-        const settings={...defaults,...room.ceilingStep,enabled:fields.enabled.checked,
+        let settings={...defaults,...room.ceilingStep,enabled:fields.enabled.checked,
             rings:Number(fields.namedItem('rings').value),radius:Math.max(0,Number(fields.namedItem('radius').value)||0)};
+        if(settings.enabled&&!room.ceilingStep?.enabled&&!geometry(room,settings)){
+            settings=fitInitialSettings(room,settings)||settings;
+        }
         if(settings.enabled&&!geometry(room,settings)){
             showToast('Центральное поле должно помещаться внутри комнаты. Уменьшите ширину или длину.');
             sync(room);return;
