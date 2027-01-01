@@ -51,9 +51,9 @@ let resolveCloudAccessKeys;
         async function waitForCloudAccessKeys(allowPublicRead = false) {
             if(navigator.onLine===false)return false;
             if(window.cloudSync.liveConnected)return true;
-            const ready=await accessWithDeadline(cloudAccessKeysReady,4000).catch(()=>false);
-            if(ready||!allowPublicRead)return ready;
-            return refreshPublicAccessKeys();
+            await accessWithDeadline(cloudAccessKeysReady,4000).catch(()=>false);
+            if(window.cloudSync.liveConnected)return true;
+            return allowPublicRead?refreshPublicAccessKeys():false;
         }
         window.cloudSync = {
             enabled: false,
@@ -63,9 +63,7 @@ let resolveCloudAccessKeys;
                 return window.cloudSync.claimMasterDevice(code,deviceId,manual);
             },
             saveAll: async () => {},
-            saveMasterPrices: async () => {},
             loadMasterPrices: async () => {},
-            deleteMasterPrices: async () => {},
             saveOwnerBlueprints: async (ownerId, list) => {
                 await cloudAccessKeysReady;
                 if (!window.cloudSync.enabled) throw new Error('Нет соединения с облачной БД');
@@ -99,7 +97,7 @@ let resolveCloudAccessKeys;
 
             cloudInitializationInProgress = true;
             try {
-                const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, runTransaction }] = await Promise.all([
+                const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, getDoc, onSnapshot, runTransaction }] = await Promise.all([
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
@@ -162,57 +160,35 @@ let resolveCloudAccessKeys;
                 };
                 window.cloudSync.enabled = true;
                 window.cloudSync.readyPromise = Promise.resolve(true);
-                window.cloudSync.saveMasterPrices = async (masterCode, bucketObj, {silent=false}={}) => {
-                    if (window.cloudSync.readyPromise) await window.cloudSync.readyPromise;
-                    if (!auth.currentUser || !masterCode) return false;
-                    const normalizedCode = String(masterCode).trim().toUpperCase();
-                    try {
-                        await setDoc(getMasterDocRef(normalizedCode), {
-                            masterCode: normalizedCode,
-                            fabrics: JSON.parse(JSON.stringify(bucketObj?.fabrics || {})),
-                            profiles: JSON.parse(JSON.stringify(bucketObj?.profiles || {})),
-                            led: JSON.parse(JSON.stringify(bucketObj?.led || {})),
-                            lamps: JSON.parse(JSON.stringify(bucketObj?.lamps || {})),
-                            extras: JSON.parse(JSON.stringify(bucketObj?.extras || {})),
-                            extraServicesCatalog: JSON.parse(JSON.stringify(bucketObj?.extraServicesCatalog || [])),
-                            curtains: JSON.parse(JSON.stringify(bucketObj?.curtains || {})),
-                            lightLines: JSON.parse(JSON.stringify(bucketObj?.lightLines || {})),
-                            shadowDiffuserUnitVersion: bucketObj?.shadowDiffuserUnitVersion || 2,
-                            legacyShadowDiffuserPricePerMeter: bucketObj?.legacyShadowDiffuserPricePerMeter ?? null,
-                            updatedAt: Date.now()
-                        }, { merge: true });
-                        if (!silent&&typeof showToast === 'function') {
-                            showToast('Личные цены сохранены в облачную БД');
-                        }
-                        return true;
-                    } catch (err) {
-                        console.error('Ошибка сохранения цен мастера в облачную БД:', err);
-                        if (!silent&&typeof showToast === 'function') {
-                            showToast('Ошибка записи цен мастера в облачную БД');
-                        }
-                        return false;
-                    }
+                const masterPriceBucket=data=>({
+                    fabrics:data.fabrics||{},profiles:data.profiles||{},led:data.led||{},lamps:data.lamps||{},
+                    extras:data.extras||{},curtains:data.curtains||{},lightLines:data.lightLines||{},
+                    extraServicesCatalog:Array.isArray(data.extraServicesCatalog)?data.extraServicesCatalog:[],
+                    shadowDiffuserUnitVersion:data.shadowDiffuserUnitVersion||0,
+                    legacyShadowDiffuserPricePerMeter:data.legacyShadowDiffuserPricePerMeter??null
+                });
+                window.cloudSync.syncMasterPriceChanges=async(masterCode,changes)=>{
+                    if(!auth.currentUser||!masterCode)throw new Error('Нет подключения к БД');
+                    const ref=getMasterDocRef(masterCode);
+                    return runTransaction(db,async transaction=>{
+                        const snap=await transaction.get(ref);
+                        const data=snap.data()||{};
+                        const next=masterPriceBucket(applyMasterPriceChanges(masterPriceBucket(data),changes));
+                        transaction.set(ref,{...data,...next,masterCode,updatedAt:Date.now()});
+                        return next;
+                    });
                 };
 
                 window.cloudSync.loadMasterPrices = async (masterCode) => {
                     if (!auth.currentUser || !masterCode) return;
                     const normalizedCode = String(masterCode).trim().toUpperCase();
+                    if(readPendingMasterPrices(normalizedCode))return syncPendingMasterPrices(normalizedCode);
+                    const before=window.MASTER_PRICES_MAP[normalizedCode];
                     try {
                         const snap = await getDoc(getMasterDocRef(normalizedCode));
+                        if(readPendingMasterPrices(normalizedCode)||window.MASTER_PRICES_MAP[normalizedCode]!==before)return;
                         if (snap.exists()) {
-                            const mData = snap.data();
-                            window.MASTER_PRICES_MAP[normalizedCode] = {
-                                fabrics: mData.fabrics || {},
-                                profiles: mData.profiles || {},
-                                led: mData.led || {},
-                                lamps: mData.lamps || {},
-                                extras: mData.extras || {},
-                                extraServicesCatalog: Array.isArray(mData.extraServicesCatalog) ? mData.extraServicesCatalog : [],
-                                curtains: mData.curtains || {},
-                                lightLines: mData.lightLines || {},
-                                shadowDiffuserUnitVersion: mData.shadowDiffuserUnitVersion || 0,
-                                legacyShadowDiffuserPricePerMeter: mData.legacyShadowDiffuserPricePerMeter ?? null
-                            };
+                            window.MASTER_PRICES_MAP[normalizedCode]=masterPriceBucket(snap.data());
                             saveMasterPricesMapToCache();
                             if (getCurrentMasterKeyId() === normalizedCode) {
                                 refreshPricesForSessionAndUi();
@@ -220,16 +196,6 @@ let resolveCloudAccessKeys;
                         }
                     } catch (err) {
                         console.error('Ошибка загрузки цен мастера из облачной БД:', err);
-                    }
-                };
-
-                window.cloudSync.deleteMasterPrices = async (masterCode) => {
-                    if (!auth.currentUser || !masterCode) return;
-                    const normalizedCode = String(masterCode).trim().toUpperCase();
-                    try {
-                        await deleteDoc(getMasterDocRef(normalizedCode));
-                    } catch (err) {
-                        console.error('Ошибка удаления цен мастера из облачной БД:', err);
                     }
                 };
 

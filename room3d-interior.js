@@ -252,11 +252,20 @@
                     part('door-jamb-left',start+.025,doorHeight/2,.05,doorHeight,.15,-.025,finish);
                     part('door-jamb-right',end-.025,doorHeight/2,.05,doorHeight,.15,-.025,finish);
                     part('door-frame-top',center,doorHeight-.025,width,.05,.15,-.025,finish);
-                    part('door-leaf',center,doorHeight/2,width-.09,doorHeight-.07,.045,.015,doorPaint);
+                    const swing=(opening.flip?-1:1)*Math.PI/6;
+                    const cos=Math.cos(swing),sin=Math.sin(swing);
+                    const leafX=ux*cos+nx*sin,leafZ=uz*cos+nz*sin;
+                    const faceX=nx*cos-ux*sin,faceZ=nz*cos-uz*sin;
+                    const hinge=at(start+.045,0);
+                    const leafWidth=width-.09,leafAngle=-Math.atan2(leafZ,leafX);
+                    const leafPart=(name,along,y,w,h,d,face,surface)=>box(name,w,h,d,
+                        hinge.x+along*leafX+face*faceX,y,hinge.z+along*leafZ+face*faceZ,leafAngle,surface);
+                    leafPart('door-leaf',leafWidth/2,doorHeight/2,leafWidth,doorHeight-.07,.045,0,doorPaint);
                     for(const panelY of [doorHeight*.32,doorHeight*.7]){
-                        part('door-panel',center,panelY,width-.25,doorHeight*.28,.008,.045,doorInset);
+                        leafPart('door-panel',leafWidth/2,panelY,Math.max(.02,width-.25),doorHeight*.28,.008,.025,doorInset);
                     }
-                    part('door-handle',end-.15,Math.min(1.03,doorHeight*.48),.1,.022,.06,.08,handleMetal);
+                    leafPart('door-handle',Math.max(leafWidth/2,leafWidth-.105),Math.min(1.03,doorHeight*.48),
+                        Math.min(.1,leafWidth),.022,.06,.05,handleMetal);
                 }
                 cursor=end;
             });
