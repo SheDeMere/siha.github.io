@@ -1850,6 +1850,30 @@ form[aria-busy="true"] .siha-pin-submit::after {
 @media (prefers-reduced-motion:reduce) {
     form[aria-busy="true"] .siha-pin-submit::after { animation:none; }
 }
+#access-gate-overlay .siha-login-cache-reset {
+    position:absolute; z-index:3; left:50%; transform:translateX(-50%);
+    bottom:max(4px, env(safe-area-inset-bottom, 0px));
+    min-height:32px; padding:0 12px; border-radius:5px; background:#080e19;
+    color:#aab8ca; font-size:11px; text-decoration:underline; text-underline-offset:2px;
+}
+#access-gate-overlay .siha-login-cache-reset:hover { color:#e7f1ff; }
+#access-gate-overlay .siha-login-cache-reset:focus-visible { outline:2px solid #63c7dd; }
+#access-gate-overlay .siha-login-cache-reset:disabled { opacity:.5; cursor:wait; }
+@media (max-height:600px) {
+    #access-gate-overlay.siha-login-screen {
+        flex-direction:column; justify-content:flex-start; overflow-y:auto;
+        padding-bottom:max(4px, env(safe-area-inset-bottom, 0px));
+    }
+    #access-gate-overlay.siha-login-screen::before,
+    #access-gate-overlay.siha-login-screen::after { display:none; }
+    #access-gate-overlay > .siha-login-layout { flex:none; margin-block:auto; }
+    #access-gate-overlay .siha-login-cache-reset {
+        position:relative; left:auto; bottom:auto; transform:none; flex:none; margin-top:4px;
+    }
+}
+@media (max-height:480px) {
+    #access-gate-overlay .siha-login-card-bottom { display:none; }
+}
 #blueprint-page-view .cad-properties-toggle,
 #blueprint-page-view .cad-properties-close { display:none; }
 

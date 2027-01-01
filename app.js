@@ -1556,14 +1556,35 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
         }
 
         let pinCheckInProgress=false;
+        function resetLoginCache(){
+            if(pinCheckInProgress||window.isSessionUnlocked)return;
+            try{
+                localStorage.removeItem(STORAGE_KEY_AUTH_CODE);
+                localStorage.removeItem(STORAGE_KEY_ALLOWED_KEYS);
+            }catch(error){
+                showToast('Не удалось сбросить кэш входа.');
+                return;
+            }
+            if(!window.cloudSync?.liveConnected)window.ALLOWED_ACCESS_KEYS=loadKeysListFromCache();
+            deviceLoginAttempt++;
+            pendingDeviceLogin=null;
+            window.activeMasterSession=null;
+            const input=document.getElementById('access-code-input');
+            if(input)input.value='';
+            document.getElementById('access-code-error')?.classList.add('hidden');
+            showToast('Кэш входа сброшен.');
+        }
+
         async function runPinCheck(e,check){
             e?.preventDefault();
             if(pinCheckInProgress)return;
             pinCheckInProgress=true;
             const form=e?.currentTarget;
             const button=form?.querySelector?.('button[type="submit"]');
+            const cacheReset=form?.id==='access-gate-form'?document.getElementById('access-cache-reset'):null;
             const wasDisabled=button?.disabled??false;
             if(button)button.disabled=true;
+            if(cacheReset)cacheReset.disabled=true;
             form?.setAttribute?.('aria-busy','true');
             try{await check();}
             catch(error){
@@ -1577,6 +1598,7 @@ const STORAGE_KEY_ADMIN_PIN = 'decarat_admin_pin_v1';
             finally{
                 pinCheckInProgress=false;
                 if(button)button.disabled=wasDisabled;
+                if(cacheReset)cacheReset.disabled=false;
                 form?.removeAttribute?.('aria-busy');
             }
         }
